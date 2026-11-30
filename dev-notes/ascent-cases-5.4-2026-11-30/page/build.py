@@ -9,7 +9,10 @@ import difflib, html, json, os, re, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 THESIS = r"C:\Users\eduar\Desktop\Tese\Thesis_Overleaf"
 SCR = r"C:\Users\eduar\AppData\Local\Temp\claude\8d0fbe531235107b\7cdbf62c-c14a-4e7c-aa76-01b938c10463\scratchpad\cases54\out"
-cur = open(os.path.join(THESIS, "Thesis_Implementation.tex"), encoding="utf8").read().splitlines()
+# every card diffs against the text the page was built on (dc32934); line ranges below refer to it
+BASE_COMMIT = "dc32934"
+cur = subprocess.run(["git", "-C", THESIS, "show", BASE_COMMIT + ":Thesis_Implementation.tex"],
+                     capture_output=True, text=True, encoding="utf8").stdout.splitlines()
 L = lambda a, b: "\n".join(cur[a - 1:b])          # 1-based, inclusive
 commit = subprocess.run(["git", "-C", THESIS, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 
@@ -108,11 +111,14 @@ def diff_html(a, b):
         elif op in ("insert", "replace"): out.append(B)
     return "".join(out)
 
+DONE = {k: "Implemented in the thesis, Overleaf c17d93a (2026-11-30)." for k in ("S-1", "S-2", "S-3", "S-4")}
+DONE["S-2"] += " The moved sentence was also taken out of current Case B (now line 299), and Figure common_phases was rendered into the thesis."
+
 cards = []
 for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10"]:
     title, new = blocks[cid]
     base = BASE[cid]
-    cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new,
+    cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new, done=DONE.get(cid, ""),
                       diff=diff_html(base, new) if base else "<ins>%s</ins>" % html.escape(new),
                       figs=[dict(f=f, label=l, status=s, note=n) for f, l, s, n in FIGS.get(cid, [])]))
 
@@ -126,7 +132,7 @@ for f in ["arch_variables_A.png", "arch_variables_B.png", "arch_variables_C.png"
 
 data = dict(cards=cards, q=[dict(id=a, t=b, q=c) for a, b, c in QUESTIONS], knock=KNOCK,
             removed=[dict(t=t, why=w, diff="<del>%s</del>" % html.escape(x)) for t, w, x in REMOVED],
-            removedFigs=REMOVED_FIGS, commit=commit)
+            removedFigs=REMOVED_FIGS, commit=BASE_COMMIT + " (S-1 to S-4 applied in " + commit + ")")
 page = open(os.path.join(HERE, "template.html"), encoding="utf8").read()
 page = page.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
 open(os.path.join(HERE, "ascent_cases_review.html"), "w", encoding="utf8").write(page)

@@ -44,6 +44,7 @@ article.rec.q{border-left-color:var(--warn)}
 .id{font:500 12.5px var(--mono);color:var(--muted)} .ttl{font-weight:600}
 .src{font-size:12.5px;color:var(--muted)}
 .why{margin:0;max-width:75ch}
+.done{margin:0;padding:6px 10px;border-radius:3px;background:var(--add-bg);color:var(--add);font-size:13.5px;font-weight:500}
 .tex{background:var(--code);border-radius:4px;padding:12px 14px;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:560px;overflow:auto}
 details>summary{cursor:pointer;color:var(--accent);font-size:13.5px}
 .figs{display:grid;gap:12px}
@@ -125,6 +126,7 @@ function fig(f){
 document.getElementById("cards").innerHTML = DATA.cards.map(c => `
 <article class="rec" data-id="${c.id}">
   <div class="head"><span class="id">${c.id}</span><span class="ttl">${esc(c.title)}</span><span class="src">${esc(c.src)}</span></div>
+  ${c.done ? `<p class="done">${esc(c.done)}</p>` : ""}
   <p class="why">${esc(c.why)}</p>
   <pre class="tex">${c.diff}</pre>
   <details><summary>Clean proposed LaTeX</summary><pre class="tex">${esc(c.new)}</pre></details>
