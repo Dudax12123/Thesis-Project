@@ -1,0 +1,133 @@
+r"""Build the "Ascent Cases Redesign" review page (Section 5.4), 2026-11-30.
+
+Reads the current thesis (Thesis_Implementation.tex) and the proposal (../proposed_5_4.tex),
+shows each card as a word diff against the text it replaces, and writes ascent_cases_review.html
+next to this file. Figures are copied into ./fig/ and published beside the page.
+"""
+import difflib, html, json, os, re, shutil, subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+THESIS = r"C:\Users\eduar\Desktop\Tese\Thesis_Overleaf"
+SCR = r"C:\Users\eduar\AppData\Local\Temp\claude\8d0fbe531235107b\7cdbf62c-c14a-4e7c-aa76-01b938c10463\scratchpad\cases54\out"
+cur = open(os.path.join(THESIS, "Thesis_Implementation.tex"), encoding="utf8").read().splitlines()
+L = lambda a, b: "\n".join(cur[a - 1:b])          # 1-based, inclusive
+commit = subprocess.run(["git", "-C", THESIS, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+prop = open(os.path.join(HERE, "..", "proposed_5_4.tex"), encoding="utf8").read()
+blocks = {}
+for m in re.finditer(r"^%% CARD (\S+) \| ([^\n]*)\n(.*?)(?=^%% CARD |\Z)", prop, re.S | re.M):
+    blocks[m.group(1)] = (m.group(2).strip(), m.group(3).strip("\n"))
+
+# the current text each card replaces (line ranges at the commit above)
+BASE = {
+    "S-1": L(175, 179),
+    "S-2": L(181, 195) + "\n\n" + L(291, 291),
+    "S-3": L(197, 217),
+    "S-4": L(219, 248),
+    "S-5": L(288, 311) + "\n\n" + L(279, 286) + "\n\n" + L(312, 319),
+    "S-6": L(350, 393),
+    "S-7": L(321, 348),
+    "S-8": "",
+    "S-9": L(396, 417),
+    "S-10": L(125, 128),
+}
+SRC = {
+    "S-1": "replaces lines 175–179",
+    "S-2": "replaces lines 181–195; its fourth paragraph is moved from current Case B (line 291)",
+    "S-3": "replaces lines 197–217",
+    "S-4": "replaces lines 219–248",
+    "S-5": "built from current Case B (lines 288–319) and two paragraphs of current Case A (lines 279–286)",
+    "S-6": "built from current Case D (lines 350–393)",
+    "S-7": "built from current Case C (lines 321–348)",
+    "S-8": "new subsection",
+    "S-9": "replaces lines 396–417",
+    "S-10": "replaces lines 125–128 of §5.2.4 Limitations",
+}
+WHY = {
+    "S-1": "Drops the story of a broad case narrowed step by step. States up front that A–C are the compared ascents and D is the model study, so each case has its role from the first paragraph.",
+    "S-2": "The common ascent now carries the two model choices (atmosphere, no rotation) and the hand-off at the stage change, with both reasons you gave: exit and staging are close in time, and closed-loop/optimal-control laws started before staging would have to predict across it. Revised 2026-11-30: the closeness of exit and staging is now sourced (Edberg & Costa 2022, p. 295; Falcon 9 webcast telemetry of EchoStar 23, Inmarsat-5 F4 and Intelsat 35e: 65 km at 155/158/159 s, MECO at 166/168/166 s), replacing the simulator's own number. The literature argument for an open-loop first stage moves here from current Case B, so it is stated once for all cases.",
+    "S-3": "Three rows added: Earth rotation, atmosphere, guidance hand-off. The two model rows say they change only in Case D. The lift-off sentence is kept.",
+    "S-4": "The pool every case draws from. 'Hand-off' leaves the pool (the common ascent fixes it) and 'guidance law' and 'law constants' split by stage, so c₁ and c₂ can be told apart in Cases A–C. The paragraph saying the law is the user's choice is dropped: each case now says which law each stage may fly.",
+    "S-5": "Current Case B becomes Case A. Its reason to exist: one fixed first stage, so the second-stage laws are compared on equal terms. The literature paragraph moved to the common ascent; the pontani multi-arc and percentage paragraphs come from current Case A, which is removed. The closing paragraph (closed-loop laws are made for direct insertion) is kept as the bridge to Case B.",
+    "S-6": "Current Case D becomes Case B. Bridge from A: the closed-loop laws are made for a direct insertion, so B flies them as designed and, set against A, shows what the coast is worth. 'The hand-off is MECO' is dropped (now common).",
+    "S-7": "Current Case C, generalised: the first stage may fly any open-loop law, the second stage always the optimal-control law. Bridge: A and B fix the form of the steering in both stages; C asks for the best second-stage steering and lets the first-stage program vary. With the gravity turn it is the reference for Case A. The design vector gains c₁ (7 to 10 variables). New schematic figure for its flight.",
+    "S-8": "New. Re-flies a Case A ascent with rotation on (D1) and without atmosphere (D2), re-optimising each, one model choice at a time. Written as a first draft since the case is still being discussed; see Q-3 and Q-4.",
+    "S-9": "The waterfall diagram goes, as you asked. A short table replaces it as the side-by-side view, and the arc-structure figure is redrawn for A, B and C. Your red closing note is kept as it is.",
+    "S-10": "The third bullet's argument now lives in the common ascent. Bullet 2 keeps the waypoint limitation and ends with one sentence pointing there; bullet 3 is removed.",
+}
+
+FIGS = {   # (file, label, status, note)
+    "S-2": [("common_phases.png", "fig:common_phases", "changed",
+             "The hand-off marker inside Stage 2 is gone: the stage-1 law box now spans kick→MECO, the stage-2 law box ignition→orbit, and 'hand-off' sits over the staging gap. 'architecture' → 'ascent case'.")],
+    "S-5": [("arch_variables_A.png", "fig:arch_vars_A", "changed", "Redrawn from current Fig. B with the per-stage pool."),
+            ("pso_coast_architecture.png", "fig:pso_coast_architecture", "unchanged", "Kept as it is; caption renamed.")],
+    "S-6": [("arch_variables_B.png", "fig:arch_vars_B", "changed", "Redrawn from current Fig. D."),
+            ("direct_architecture.png", "fig:direct_architecture", "unchanged", "Kept as it is; caption renamed.")],
+    "S-7": [("arch_variables_C.png", "fig:arch_vars_C", "changed", "c₁ joins the design vector; c₂ is not needed."),
+            ("ocp_coast_architecture.png", "fig:ocp_coast_architecture", "new", "The Case A schematic with its two legend entries renamed (open-loop law, optimal control).")],
+    "S-8": [("arch_variables_D.png", "fig:arch_vars_D", "new", "Defined panel names the base case and the two model changes.")],
+    "S-9": [("architecture_arc_structures.png", "fig:arc_structures", "changed", "Rows A, B, C; no altitude hand-off; Case C labelled open-loop law → optimal control.")],
+}
+REMOVED = [
+    ("Current Case A, Segmented Multi-Law Guidance (lines 250–286)",
+     "Removed. Its two-law idea survives as the per-stage laws of the common ascent; its altitude hand-off does not. Two of its paragraphs (multi-arc decomposition, timing as percentages) move to the new Case A.",
+     L(250, 278)),
+]
+REMOVED_FIGS = ["arch_waterfall.png (fig:arch_waterfall)", "segmented_waypoints.png (fig:segmented_waypoints)"]
+
+QUESTIONS = [
+    ("Q-1", "Gravity turn inside Case C",
+     "I wrote Case C so that the gravity turn counts as one of its open-loop first-stage laws, which makes 'C with the gravity turn' the reference for Case A (the current pmp_baseline). Keep that, or should C exclude the gravity turn?"),
+    ("Q-2", "Kick before an open-loop first-stage law",
+     "In Case C, a first-stage law such as the constant pitch rate or the linear tangent starts after the pitch-over kick, so γp stays in x beside c₁. Is that the intent, or should the law replace the kick?"),
+    ("Q-3", "Case D: which ascents are re-flown",
+     "Draft: one Case A ascent (gravity turn + one chosen law). Which second-stage law(s)? And should the Case C reference also be re-flown on both models, so each model has its own optimum to compare against?"),
+    ("Q-4", "Case D: re-optimise or replay",
+     "Draft: the design vector is searched again under each model, so D1 and D2 are the best ascents of their models. The alternative is to fly the base ascent's own x on the other model, which measures the miss of a plan built on the wrong model. Which one?"),
+    ("Q-5", "Case letters and labels",
+     "I kept the letters A–D with new meanings and kept the LaTeX labels of the subsections they grew from (ssec:pso_coast for A, ssec:direct for B, ssec:indirect_pmp_impl for C), so references from Chapters 3, 6, 7 and Appendix A still resolve. Fine, or rename the labels too?"),
+]
+KNOCK = [
+    "Code: Case C with an open-loop first-stage law other than the gravity turn is not implemented. The indirect solver's first stage is the gravity-turn kick only (indirect_pso_solver → ra.run_stage1). It needs c₁ in the PMP decision vector and the law in Stage 1.",
+    "Code: the results-matrix baseline flies a rotating Earth. Cases A–C need it off (ENABLE_EARTH_ROTATION = False), which means re-flying the matrix. That is due anyway after the drag polar (2026-11-30).",
+    "Chapter 6: its segmented section (§6.x, Thesis_Results.tex ≈ l.605) and gt_apogee rows belong to cases that no longer exist; the chapter needs restructuring around A–D.",
+    "Appendix A: \\ref{ssec:segmented} at lines 68, 75 and 189 (segmented schedule, reference cache, reference tracking) loses its target.",
+    "Chapter 5 elsewhere: §5.2.3 'at most two laws, both … aimed at orbit insertion' still holds. Fig. 5.3 caption and §5.3 need no change.",
+]
+
+# ---------------------------------------------------------------- diff
+TOK = re.compile(r"\s+|[^\s]+")
+def diff_html(a, b):
+    ta, tb = TOK.findall(a), TOK.findall(b)
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ta, tb, autojunk=False).get_opcodes():
+        A, B = html.escape("".join(ta[i1:i2])), html.escape("".join(tb[j1:j2]))
+        if op == "equal": out.append(A)
+        if op in ("delete", "replace") and A.strip(): out.append("<del>%s</del>" % A)
+        if op in ("insert", "replace") and B.strip(): out.append("<ins>%s</ins>" % B)
+        elif op in ("insert", "replace"): out.append(B)
+    return "".join(out)
+
+cards = []
+for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10"]:
+    title, new = blocks[cid]
+    base = BASE[cid]
+    cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new,
+                      diff=diff_html(base, new) if base else "<ins>%s</ins>" % html.escape(new),
+                      figs=[dict(f=f, label=l, status=s, note=n) for f, l, s, n in FIGS.get(cid, [])]))
+
+os.makedirs(os.path.join(HERE, "fig"), exist_ok=True)
+for c in cards:
+    for f in c["figs"]:
+        shutil.copy(os.path.join(SCR, f["f"]), os.path.join(HERE, "fig", f["f"]))
+for f in ["arch_variables_A.png", "arch_variables_B.png", "arch_variables_C.png", "arch_variables_D.png",
+          "arch_waterfall.png", "common_phases.png", "architecture_arc_structures.png"]:
+    shutil.copy(os.path.join(THESIS, "Figures", f), os.path.join(HERE, "fig", "cur_" + f))
+
+data = dict(cards=cards, q=[dict(id=a, t=b, q=c) for a, b, c in QUESTIONS], knock=KNOCK,
+            removed=[dict(t=t, why=w, diff="<del>%s</del>" % html.escape(x)) for t, w, x in REMOVED],
+            removedFigs=REMOVED_FIGS, commit=commit)
+page = open(os.path.join(HERE, "template.html"), encoding="utf8").read()
+page = page.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+open(os.path.join(HERE, "ascent_cases_review.html"), "w", encoding="utf8").write(page)
+print("built", len(page), "bytes at", commit, "|", len(cards), "cards")

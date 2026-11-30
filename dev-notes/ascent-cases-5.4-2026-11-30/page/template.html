@@ -1,0 +1,225 @@
+<title>Ascent Cases Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a case map up top, then one ruled entry per proposed block, tracked change inside. */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --ink:#1b2230; --muted:#5d6676; --rule:#dde1e8;
+  --accent:#1f5f7a; --accent-soft:#e3eef3; --code:#eef1f5;
+  --add:#1f7a45; --add-bg:#dff3e6; --del:#b23a3a; --del-bg:#f8e0e0; --warn:#b26a00;
+  --display:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --body:Inter, "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --surface:#1a2029; --ink:#e6e9ef; --muted:#9aa3b2; --rule:#2c3440;
+  --accent:#6fb3cf; --accent-soft:#1d3440; --code:#222a35;
+  --add:#7fd19f; --add-bg:#16351f; --del:#ef8a8a; --del-bg:#3a1c1c; --warn:#e0a54a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --surface:#1a2029; --ink:#e6e9ef; --muted:#9aa3b2; --rule:#2c3440;
+  --accent:#6fb3cf; --accent-soft:#1d3440; --code:#222a35;
+  --add:#7fd19f; --add-bg:#16351f; --del:#ef8a8a; --del-bg:#3a1c1c; --warn:#e0a54a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:900px;margin:0 auto;padding-block:28px 64px}
+h1{font:600 clamp(1.6rem,4vw,2.1rem)/1.2 var(--display);margin:0 0 6px;text-wrap:balance}
+h2{font:600 1.25rem/1.3 var(--display);margin:30px 0 8px}
+.sub{color:var(--muted);margin:0 0 14px;max-width:72ch}
+#conn{font-size:12.5px;color:var(--muted);margin:4px 0 0} #conn.warn{color:var(--warn)}
+.map{overflow-x:auto;background:var(--surface);border:1px solid var(--rule);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 12px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.l{font:600 1.05rem var(--display)}
+.lg{font-size:13px;color:var(--muted);margin:8px 0 0}
+ins{background:var(--add-bg);color:var(--add);text-decoration:none;border-radius:2px}
+del{background:var(--del-bg);color:var(--del);border-radius:2px}
+article.rec{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:4px;
+  padding:14px 16px;margin:14px 0;display:grid;gap:10px;min-width:0}
+article.rec.q{border-left-color:var(--warn)}
+.head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.id{font:500 12.5px var(--mono);color:var(--muted)} .ttl{font-weight:600}
+.src{font-size:12.5px;color:var(--muted)}
+.why{margin:0;max-width:75ch}
+.tex{background:var(--code);border-radius:4px;padding:12px 14px;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:560px;overflow:auto}
+details>summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+.figs{display:grid;gap:12px}
+figure{margin:0;display:grid;gap:6px;min-width:0}
+figure img{background:#fff;border:1px solid var(--rule);border-radius:3px;padding:6px;max-width:100%}
+figcaption{font-size:13px;color:var(--muted)}
+.badge{font:500 11px var(--body);letter-spacing:.05em;text-transform:uppercase;border:1px solid currentColor;border-radius:3px;padding:1px 6px;margin-right:6px}
+.b-new{color:var(--add)} .b-changed{color:var(--accent)} .b-unchanged{color:var(--muted)} .b-removed{color:var(--del)}
+.dec{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dec button{font:500 13px var(--body);border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:3px;padding:5px 11px;cursor:pointer}
+.dec button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.dec .send{margin-left:6px;border-style:dashed}
+.dec .send[hidden]{display:none}
+.st{font-size:12px;color:var(--muted);margin-left:auto} .st.warn{color:var(--warn)}
+textarea{width:100%;min-height:2.6em;resize:vertical;font:14px/1.45 var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:3px;padding:7px 9px}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ul.k{margin:0;padding-left:20px;display:grid;gap:6px;max-width:78ch}
+@media (max-width:560px){.st{margin-left:0;width:100%}}
+</style>
+
+<div class="wrap">
+  <h1>Ascent Cases Redesign</h1>
+  <p class="sub">Proposed rewrite of Section 5.4 (Thesis_Implementation.tex at <span class="id" id="commit"></span>): three compared ascent cases on one common ascent, and a fourth that re-flies one of them on other models. Each block shows the proposed LaTeX as a tracked change against the text it replaces, <ins>added</ins> and <del>removed</del>. Nothing is written to the thesis. Choose a decision on each block and add a note; answers save as you type. “Send to Claude” asks me to revise that block on this page.</p>
+  <p id="conn">Connecting to the answer store…</p>
+
+  <h2>The four cases at a glance</h2>
+  <div class="map"><table>
+    <thead><tr><th>Case</th><th>Stage 1</th><th>Stage 2</th><th>Coast</th><th>Model</th><th>Reason to exist</th><th>Grows from</th></tr></thead>
+    <tbody>
+      <tr><td class="l">A</td><td>Gravity turn</td><td>Any law</td><td>Yes</td><td>Common</td><td>Compares the second-stage laws behind one identical first stage.</td><td>Current B</td></tr>
+      <tr><td class="l">B</td><td>Gravity turn</td><td>Any law</td><td>No</td><td>Common</td><td>Flies the closed-loop laws as designed (direct insertion); against A, shows what the coast is worth.</td><td>Current D</td></tr>
+      <tr><td class="l">C</td><td>Any open-loop law</td><td>Optimal control</td><td>Yes</td><td>Common</td><td>The best second-stage steering, the reference for A and B; also shows what the first-stage program is worth.</td><td>Current C, generalised</td></tr>
+      <tr><td class="l">D</td><td colspan="3">As a re-flown Case A ascent</td><td>Rotation on (D1); no atmosphere (D2)</td><td>Shows how far the A–C comparison depends on the model.</td><td>New</td></tr>
+    </tbody></table></div>
+  <p class="lg">Common ascent: exponential atmosphere, non-rotating Earth, one law per stage, hand-off at the stage change, open-loop law in Stage 1. Current Case A (segmented, altitude hand-off) and the waterfall diagram are removed.</p>
+
+  <h2>Proposed blocks</h2>
+  <div id="cards"></div>
+
+  <h2>Removed</h2>
+  <div id="removed"></div>
+
+  <h2>Questions</h2>
+  <div id="qs"></div>
+
+  <h2>Knock-on outside Section 5.4</h2>
+  <article class="rec" data-id="K-1">
+    <div class="head"><span class="id">K-1</span><span class="ttl">What the redesign needs elsewhere (for your information; nothing proposed here)</span></div>
+    <ul class="k" id="knock"></ul>
+    <div class="dec"><button type="button" data-dec="approve" aria-pressed="false">Noted</button><span class="st" id="st-K-1"></span></div>
+    <textarea id="n-K-1" aria-label="Note on K-1" placeholder="Note (optional)"></textarea>
+  </article>
+</div>
+
+<script>
+const DATA = __DATA__;
+const LS = "acr-pending", LSA = "acr-answers";
+const CUR = {"arch_variables_A.png":"cur_arch_variables_B.png","arch_variables_B.png":"cur_arch_variables_D.png",
+  "arch_variables_C.png":"cur_arch_variables_C.png","common_phases.png":"cur_common_phases.png",
+  "architecture_arc_structures.png":"cur_architecture_arc_structures.png"};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch(e){ return {}; } }
+function lsSet(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+let pending = lsGet(LS), answers = lsGet(LSA), col = null, comments = null;
+Object.assign(answers, pending);
+document.getElementById("commit").textContent = DATA.commit;
+
+const DEC = [["approve","Approve"],["change","Make changes"],["reject","Reject"]];
+function controls(id, dec){
+  return `<div class="dec">${dec.map(([v,l]) => `<button type="button" data-dec="${v}" aria-pressed="false">${l}</button>`).join("")}<button type="button" class="send" data-send="${id}" hidden>Send to Claude</button><span class="st" id="st-${id}"></span></div>
+  <textarea id="n-${id}" aria-label="Note on ${id}" placeholder="Note (optional)"></textarea>`;
+}
+function fig(f){
+  const cur = CUR[f.f];
+  return `<figure><figcaption><span class="badge b-${f.status}">${f.status}</span><span class="id">${esc(f.label)}</span> · ${esc(f.note)}</figcaption>
+    <img src="fig/${esc(f.f)}" alt="${esc(f.label)} proposed" loading="lazy">
+    ${cur ? `<details><summary>Current version in the thesis</summary><img src="fig/${cur}" alt="${esc(f.label)} current" loading="lazy"></details>` : ""}</figure>`;
+}
+document.getElementById("cards").innerHTML = DATA.cards.map(c => `
+<article class="rec" data-id="${c.id}">
+  <div class="head"><span class="id">${c.id}</span><span class="ttl">${esc(c.title)}</span><span class="src">${esc(c.src)}</span></div>
+  <p class="why">${esc(c.why)}</p>
+  <pre class="tex">${c.diff}</pre>
+  <details><summary>Clean proposed LaTeX</summary><pre class="tex">${esc(c.new)}</pre></details>
+  ${c.figs.length ? `<div class="figs">${c.figs.map(fig).join("")}</div>` : ""}
+  ${controls(c.id, DEC)}
+</article>`).join("");
+
+document.getElementById("removed").innerHTML = DATA.removed.map((r,i) => `
+<article class="rec" data-id="R-${i+1}">
+  <div class="head"><span class="id">R-${i+1}</span><span class="ttl">${esc(r.t)}</span></div>
+  <p class="why">${esc(r.why)} Figures dropped with it: ${DATA.removedFigs.map(esc).join("; ")}.</p>
+  <details><summary>Removed text</summary><pre class="tex">${r.diff}</pre></details>
+  <figure><figcaption><span class="badge b-removed">removed</span><span class="id">fig:arch_waterfall</span> · the waterfall diagram</figcaption><img src="fig/cur_arch_waterfall.png" alt="current waterfall diagram" loading="lazy"></figure>
+  <figure><figcaption><span class="badge b-removed">removed</span><span class="id">fig:arch_vars_A</span> · current Case A variables</figcaption><img src="fig/cur_arch_variables_A.png" alt="current Case A variables" loading="lazy"></figure>
+  ${controls("R-"+(i+1), DEC)}
+</article>`).join("");
+
+document.getElementById("qs").innerHTML = DATA.q.map(q => `
+<article class="rec q" data-id="${q.id}">
+  <div class="head"><span class="id">${q.id}</span><span class="ttl">${esc(q.t)}</span></div>
+  <p class="why">${esc(q.q)}</p>${controls(q.id, [["answered","Answered"]])}
+</article>`).join("");
+document.getElementById("knock").innerHTML = DATA.knock.map(k => `<li>${esc(k)}</li>`).join("");
+
+// answers: device copy on every keystroke, store write after a pause, retry on failure
+function stamp(id, txt, warn){ const el = document.getElementById("st-"+id); if(el){ el.textContent = txt; el.classList.toggle("warn", !!warn); } }
+function paint(id){
+  const a = answers[id] || {}; const art = document.querySelector(`article.rec[data-id="${id}"]`); if(!art) return;
+  art.querySelectorAll("[data-dec]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dec === a.decision));
+  const ta = art.querySelector("textarea"); if(ta && document.activeElement !== ta) ta.value = a.note || "";
+}
+const timers = {}, busy = {};
+function record(id, patch){
+  answers[id] = Object.assign({decision:"", note:""}, answers[id], patch, {at:new Date().toISOString()});
+  pending[id] = answers[id]; lsSet(LS, pending); lsSet(LSA, answers);
+  stamp(id, col ? "Saving…" : "Kept on this device", !col);
+  clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 600);
+}
+async function push(id){
+  if(!col || !pending[id]) return;
+  if(busy[id]){ clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 400); return; }
+  busy[id] = true; const v = pending[id];
+  try {
+    await col.doc(id).set({decision:v.decision||"", note:v.note||"", at:v.at});
+    if(pending[id] === v){ delete pending[id]; lsSet(LS, pending); }
+    stamp(id, "Saved " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}));
+  } catch(e){
+    stamp(id, "Kept on this device; retrying", true);
+    clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 5000);
+  } finally { busy[id] = false; }
+}
+function flush(){ Object.keys(pending).forEach(push); }
+document.querySelectorAll("article.rec").forEach(art => {
+  const id = art.dataset.id;
+  art.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", () => {
+    const cur = (answers[id]||{}).decision; record(id, {decision: cur === b.dataset.dec ? "" : b.dataset.dec}); paint(id);
+  }));
+  const ta = art.querySelector("textarea");
+  if(ta) ta.addEventListener("input", () => record(id, {note: ta.value}));
+  paint(id);
+  if(pending[id]) stamp(id, "Kept on this device", true);
+});
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") flush(); });
+
+// "Send to Claude": posts a comment on the block asking for a revision of that block only
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-send]"); if(!b || !comments) return;
+  const id = b.dataset.send, art = b.closest("article.rec");
+  push(id);
+  try {
+    const anchor = await comments.anchorFor(art.querySelector(".head"));
+    const note = (answers[id]||{}).note || "";
+    await comments.sendToClaude({anchor, text: `Revise ${id} on this page (decision: ${(answers[id]||{}).decision||"none"}). ${note}`.slice(0, 3900)});
+    stamp(id, "Sent to Claude");
+  } catch(err){ stamp(id, "Could not send; your note is saved", true); }
+});
+
+(async () => {
+  const conn = document.getElementById("conn");
+  try { comments = window.claude && window.claude.use ? await window.claude.use("comments") : null;
+        if(comments && (await comments.canSendToClaude()) === "available") document.querySelectorAll("[data-send]").forEach(b => b.hidden = false);
+  } catch(e){ comments = null; }
+})();
+(async () => {
+  const conn = document.getElementById("conn");
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch(e){ db = null; }
+  if(!db){ conn.textContent = "The answer store is not available here; answers are kept on this device only."; conn.classList.add("warn"); return; }
+  col = db.collection("reviews");
+  const slow = setTimeout(() => { conn.textContent = "The answer store has not answered yet; answers are kept on this device until it does."; conn.classList.add("warn"); }, 10000);
+  col.onSnapshot(snap => {
+    snap.docs.forEach(d => { if(!pending[d.id]){ answers[d.id] = d.data(); paint(d.id); } });
+    lsSet(LSA, answers);
+    if(!snap.metadata.fromCache){ clearTimeout(slow); conn.textContent = "Answers save to the review store as you type."; conn.classList.remove("warn"); }
+  }, err => { clearTimeout(slow); conn.textContent = "Lost the connection to the answer store; answers are kept on this device."; conn.classList.add("warn"); col = null; });
+  flush();
+})();
+</script>

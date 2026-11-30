@@ -1,0 +1,258 @@
+% Proposed Section 5.4, Ascent Cases (draft 2026-11-30, built at Overleaf dc32934).
+% Each block starts with "%% CARD <id> | <title>" and is shown on the review page as one card.
+% Nothing here is in the thesis yet. "% CHECK" lines mark numbers to confirm after the re-flight.
+
+%% CARD S-1 | Section opening
+\section{Ascent Cases}
+\label{sec:trajectory_framework}
+
+Section~\ref{sec:free_variables} showed how the problem is reduced to a design vector that can be optimized, by defining ascent cases that fix some of its variables. This section sets out the four ascent cases of this work. Ascent Cases A, B and C are ascents flown on one common model and compared with one another; Ascent Case D re-flies one of them on other models, to measure how far the comparison depends on the model chosen.
+They are not the only ascent cases the simulator can fly: any set of choices that respects the limitations of Section~\ref{ssec:cap_limits} defines another, and the settings of Appendix~\ref{chapter:appendix_guidance_options} select it.
+
+%% CARD S-2 | 5.4.1 The Common Ascent: model, phases and hand-off
+\subsection{The Common Ascent}
+\label{ssec:common_ascent}
+
+All four fly the same typical ascent: a vertical rise, the pitch-over kick, the first-stage burn up to main-engine cut-off, and a second stage that can coast, ended by a final burn that circularizes the orbit. Ascent Cases A to C fly it through the exponential atmosphere over a non-rotating Earth. Table~\ref{tab:events} gives the variables that every ascent case defines in the same way, and Figure~\ref{fig:common_phases} places them on the ascent.
+
+The Earth is held still so that the three ascent cases differ only in their guidance and their search. The rotation adds the launch-site speed and the Coriolis and centrifugal terms of Section~\ref{ssec:pseudo_forces}, which act on every ascent; Ascent Case D measures their effect on its own, and that of the atmosphere.
+
+Each stage is steered by one guidance law, and the hand-off between the two is the stage change: the first law steers from the kick to MECO, the second from second-stage ignition to insertion. The stage change is chosen for two reasons. First, the stage change falls close to the atmospheric exit: the first-stage flight ends in the upper atmosphere~\cite{Edberg}, and three Falcon~9 flights climb through \qty{65}{\km} between 7 and \qty{11}{\s} before MECO~\cite{TelemetryData_shahar603}. A hand-off at the exit would therefore change the ascent little, while staging is an event of the vehicle that every trajectory meets at the same mass.
+
+Second, a closed-loop law started before staging would have to predict across it. The time-to-go of the explicit laws assumes a single stage (Section~\ref{sec:explicit_laws}), and the drop of mass and thrust at separation breaks it; the optimal-control law would need the staging conditions on its costates as well. Starting both at second-stage ignition avoids this.
+
+The first-stage law therefore flies the whole atmospheric arc, and only open-loop laws are flown there. Along the endo-atmospheric arc the steering is shaped to limit aerodynamic loading, with a small, ideally near-zero, angle of attack, and the gravity turn is a common way of flying it~\cite{Ulrich, Edberg, teofilatto2025trajectories}. Closed-loop guidance is typically employed only once the vehicle has cleared the dense atmosphere (Section~\ref{sec:guidance_classification}). An open-loop law also needs no target before the orbit, since its constants are set by the optimizer together with the rest of the flight.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/common_phases.png}
+  \caption{The phases and events common to every ascent, with their values (Table~\ref{tab:events}). The second-stage arcs are set by each ascent case. Neither axis is to scale.}
+  \label{fig:common_phases}
+\end{figure}
+
+Appendix~\ref{sec:numerical_methods} explains how the events of the table are detected and enforced in the simulation.
+
+%% CARD S-3 | Table 5.x: variables fixed in every ascent
+\begin{table}[htbp]
+  \centering
+  \caption{Variables fixed in every ascent, and their values.}
+  \label{tab:events}
+  \begin{tabular}{l l l}
+    \toprule
+    \textbf{Variable} & \textbf{Value or condition} & \textbf{Role} \\
+    \midrule
+    Earth rotation        & None                             & Changed only in Ascent Case D \\
+    Atmosphere            & Exponential, no wind             & Changed only in Ascent Case D \\
+    Vertical rise         & \qty{7.5}{\s}                    & Ends in the pitch-over kick \\
+    Kick profile          & Instantaneous jump of $\gamma$ to $\gamma_p$ & The angle $\gamma_p$ is searched \\
+    Atmosphere exit       & $h = \qty{65}{\km}$\footnotemark & Fairing jettisoned, instantaneous mass drop \\
+    Main-engine cut-off   & First-stage propellant exhausted & Ends the first powered arc \\
+    Stage separation      & $t = t_{\mathrm{MECO}} + \qty{3}{\s}$    & Inert-mass drop \\
+    Second-stage ignition & $t = t_{\mathrm{MECO}} + \qty{8}{\s}$    & Starts the second-stage arcs \\
+    Guidance hand-off     & Stage change                     & Open-loop law before MECO, second law from ignition \\
+    Final orbit           & Circular, $h = \qty{280}{\km}$   & Target of the insertion\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\footnotetext{The altitude, the geometric criterion of Section~\ref{ssec:fairing} with its usual value of about \qty{65}{\km}, is adopted as the atmosphere-exit criterion so that the fairing is always jettisoned at the same point of the ascent, whatever the trajectory flown. A load- or heating-based threshold would move the jettison with the variables being optimized and compromise the comparison between results.}
+
+At lift-off, a guard against the $1/v$ singularity of Eq.~\eqref{eq:planar_eom_b} and a hold of $\dot\gamma$ at zero keep the vehicle vertical during the rise.
+
+%% CARD S-4 | 5.4.2 Variables Left Free
+\subsection{Variables Left Free}
+\label{ssec:left_free}
+
+After fixing the ascent variables common to the four ascent cases, the variables of Table~\ref{tab:left_variables} remain. Each ascent case defines some of them, finds others not needed, and hands the rest to the optimizer's design vector $\mathbf{x}$; a figure for each case shows the three groups.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variables left free by Table~\ref{tab:events}.}
+  \label{tab:left_variables}
+  \begin{tabular}{l c p{0.52\linewidth}}
+    \toprule
+    \textbf{Variable} & \textbf{Symbol} & \textbf{Meaning} \\
+    \midrule
+    Pitch-over angle      & $\gamma_p$ & Flight-path angle to which the kick drops $\gamma$ \\
+    Coast duration        & $\Delta t_c$ & Length of the unpowered arc between the two second-stage burns \\
+    Burn fraction         & $\Delta t_r\%$ & Second-stage burn time $\Delta t_1+\Delta t_3$, as a percentage of the maximum burn time $T_{\max,2}$ \\
+    Coast start           & coast-start$\%$ & Onset of the coast: the first burn $\Delta t_1$, as a percentage of $\Delta t_1+\Delta t_3$ \\
+    First-stage law       & --- & The open-loop law that steers from the kick to MECO \\
+    First-stage constants & $\mathbf{c}_1$ & Constants of that law (Table~\ref{tab:law_constants}) \\
+    Second-stage law      & --- & The law that steers from ignition to insertion \\
+    Second-stage constants & $\mathbf{c}_2$ & Constants of that law, if it is open-loop \\
+    Initial costates      & $\boldsymbol{\lambda}_0$ & Costates of the optimal-control law \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The bounds of the constants of Table~\ref{tab:law_constants} are given with the optimizer settings (Section~\ref{ssec:optimizer_settings}).
+
+The time of the exponential law restarts at the beginning of each burn, so that the pitch returns to $a$ at the start of the final burn; the tangent laws instead run continuously through the coast (Section~\ref{ssec:tangent}).
+
+%% CARD S-5 | 5.4.3 Ascent Case A: Gravity Turn and Coasted Insertion
+\subsection{Ascent Case A: Gravity Turn and Coasted Insertion}
+\label{ssec:pso_coast}
+
+Ascent Case A flies the first stage as a gravity turn started by the pitch-over, as in~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, and the second stage with one guidance law of choice, thrust--coast--thrust. The first stage is then the same passive turn for every law, so the case compares the second-stage laws on equal terms. At $\alpha = 0$ the lift of Eq.~\eqref{eq:aero_polar} vanishes and the drag is $C_{D0}$, so the lift and the induced drag act only on the second-stage arcs.
+
+Figure~\ref{fig:arch_vars_A} shows which variables of Table~\ref{tab:left_variables} the ascent case defines and which it leaves to the design vector of Eq.~\eqref{eq:pso_coast_vector}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_variables_A.png}
+  \caption{Ascent Case A: variables defined and left free.}
+  \label{fig:arch_vars_A}
+\end{figure}
+
+Any guidance law can be flown in the second stage, closed-loop or open-loop, since the swarm searches the vector whichever law steers. Figure~\ref{fig:pso_coast_architecture} shows the flight, with the swarm placing the coast between the two burns of that law.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/pso_coast_architecture.png}
+  \caption{Ascent Case A: gravity turn and coasted insertion.}
+  \label{fig:pso_coast_architecture}
+\end{figure}
+
+The second stage is a thrust--coast--thrust sequence of three arcs, following an established multi-arc decomposition of the ascending path~\cite{pontani2014particle}. The coast is a free interval, so the design vector holds the timing of the three arcs and the kick angle, and is searched by PSO~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt},
+\begin{equation}
+  \mathbf{x} = \bigl[\,\Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p,\; \mathbf{c}_2\,\bigr],
+  \label{eq:pso_coast_vector}
+\end{equation}
+where $\mathbf{c}_2$ holds the constants of the law and is empty when the law is closed-loop. The vector has four variables for a closed-loop law, and up to seven otherwise. The swarm of Section~\ref{ssec:pso} searches it, and the objective function to be minimized is the penalized sum $J$ of Section~\ref{ssec:cost_function}.
+
+Expressing the two timing variables as percentages rather than absolute times keeps the search bounds independent of the vehicle, so that the same bounds remain admissible if the propellant loading changes.
+
+The closed-loop laws fit this ascent case only in part. Each plans a single burn to its target from the current state, with a time-to-go taken from the propellant that remains, and none accounts for a coast, so they are made for a direct insertion. Before the coast, such a law steers the first burn as a direct insertion into the final orbit; the swarm then cuts that burn short and inserts a coast that the law did not plan, and after the coast the law re-targets from the state it finds. The laws remain admissible, but the steering of the first burn is made for a trajectory without a coast.
+
+%% CARD S-6 | 5.4.4 Ascent Case B: Gravity Turn and Direct Insertion
+\subsection{Ascent Case B: Gravity Turn and Direct Insertion}
+\label{ssec:direct}
+
+The closed-loop laws are made for a direct insertion (Section~\ref{ssec:pso_coast}), and a low Earth orbit may be reached that way~\cite{Edberg}. Ascent Case B is Ascent Case A without the coast: the second stage is a single continuous burn of chosen length, so the burn itself must end at the target altitude, speed and flight-path angle. It flies the closed-loop laws as they are designed, and, set against Ascent Case A, shows what the coast is worth for each law.
+
+Figure~\ref{fig:arch_vars_B} shows which variables of Table~\ref{tab:left_variables} the ascent case defines and which it leaves to the design vector of Eq.~\eqref{eq:direct_vector}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_variables_B.png}
+  \caption{Ascent Case B: variables defined and left free.}
+  \label{fig:arch_vars_B}
+\end{figure}
+
+With no coast, the coast duration is zero, and the coast start and the initial costates are not needed. Figure~\ref{fig:direct_architecture} shows the flight.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/direct_architecture.png}
+  \caption{Ascent Case B: gravity turn and direct insertion.}
+  \label{fig:direct_architecture}
+\end{figure}
+
+The design vector, with the variables of Table~\ref{tab:left_variables}, is
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p,\; \Delta t_{r}\%,\; \mathbf{c}_2\,\bigr],
+  \label{eq:direct_vector}
+\end{equation}
+the pitch-over angle, the second-stage burn duration as a percentage of the maximum, and the constants $\mathbf{c}_2$ of an open-loop law, those of Table~\ref{tab:law_constants}, empty for a closed-loop law. The objective is the penalized sum $J$ of Section~\ref{ssec:cost_function}, \textcolor{red}{with the flight-path-angle weight lowered to $w_\gamma = 3$.}
+
+The number of variables depends on the law, and so does the optimizer. With an open-loop law the vector has three to five variables and is searched by the swarm of Section~\ref{ssec:pso}. A closed-loop law appends no constants, and is searched by the grid of Section~\ref{ssec:grid_brent}. Its design vector is
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p,\; \Delta t_{r}\%\,\bigr],
+  \label{eq:direct_vector_grid}
+\end{equation}
+or, for a law that ends its burn on its own time-to-go, which fixes the burn length,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p\,\bigr].
+  \label{eq:direct_vector_tgo}
+\end{equation}
+
+For each value of $\gamma_p$ on a $500$-point grid over $[1.50,\,1.57]$~\unit{\radian}, the burn length minimizing $J$ is found by a $21$-point grid over \qtyrange{50}{100}{\percent} refined by Brent's method, and the outer grid and its refinement act on that minimum. With the burn length given by the law, only the outer search remains.
+
+%% CARD S-7 | 5.4.5 Ascent Case C: Open-Loop First Stage and Optimal Control
+\subsection{Ascent Case C: Open-Loop First Stage and Optimal Control}
+\label{ssec:indirect_pmp_impl}
+
+Ascent Cases A and B fix the form of the steering in both stages: a gravity turn, then a law of set form whose constants at most are optimized. Optimal control asks instead for the best second-stage steering the problem allows, whatever its form, and its result is the reference against which the laws are compared.
+
+Ascent Case C follows the formulation of~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}: the optimal-control law of Section~\ref{ssec:indirect_ascent} steers the second stage, thrust--coast--thrust as in Ascent Case A. The first stage may be flown by any open-loop law, so the reference also shows how much the first-stage program, held to a gravity turn in Ascent Cases A and B, changes the best ascent. With the gravity turn, Ascent Case C is the reference for Ascent Case A.
+
+Figure~\ref{fig:arch_vars_C} shows which variables of Table~\ref{tab:left_variables} the ascent case defines and which it leaves to the design vector of Eq.~\eqref{eq:indirect_vector}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_variables_C.png}
+  \caption{Ascent Case C: variables defined and left free.}
+  \label{fig:arch_vars_C}
+\end{figure}
+
+The optimal-control law takes over at second-stage ignition, so no second-stage constants are needed. There the reduced state $[s,r,v,\gamma,m]$ is augmented with the adjoints $[\lambda_r,\lambda_v,\lambda_\gamma]$~(Eqs.~\eqref{eq:costate_r}--\eqref{eq:costate_gamma} of Section~\ref{ssec:indirect_ascent}), and the upper stage is flown under the optimal-control law of Eq.~\eqref{eq:indirect_control}, the costates propagated continuously across the three arcs (Figure~\ref{fig:ocp_coast_architecture}). Their initial values are not known, so they join the design vector.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/ocp_coast_architecture.png}
+  \caption{Ascent Case C: open-loop first stage and optimal control.}
+  \label{fig:ocp_coast_architecture}
+\end{figure}
+
+An open-loop first-stage law other than the gravity turn flies a non-zero angle of attack in the atmosphere, so the lift and the induced drag act from the kick. Each particle encodes the vector
+\begin{equation}
+  \mathbf{x} = \bigl[\,\lambda_{0r},\;\lambda_{0v},\;\lambda_{0\gamma},\;
+        \Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p,\; \mathbf{c}_1\,\bigr],
+  \label{eq:indirect_vector}
+\end{equation}
+the three initial costates followed by the timing of Eq.~\eqref{eq:pso_coast_vector}, the pitch-over angle and the constants $\mathbf{c}_1$ of the first-stage law: seven variables with the gravity turn, and up to ten otherwise. The costates are searched on $[-1,1]$ (Section~\ref{ssec:indirect_ascent}), and the vector is normalized to unit length at ignition, so that the transversality residual cannot be reduced by shrinking it.
+
+The costates make the optimality conditions part of the problem. Like the terminal constraints, they are not enforced by the swarm, so they enter the cost as a fifth term, the residual of the stationarity conditions of Eq.~\eqref{eq:duration_stationarity}, in the objective function of Section~\ref{ssec:cost_function}, Eq.~\eqref{eq:indirect_augmented}. The best vector found by the swarm is then refined by a local refinement algorithm, which solves the optimality conditions from that starting point (Section~\ref{ssec:pmp_polish}).
+
+%% CARD S-8 | 5.4.6 Ascent Case D: Model Study
+\subsection{Ascent Case D: Model Study}
+\label{ssec:model_study}
+
+Ascent Cases A to C share the model of the common ascent, so their comparison holds for that model. Ascent Case D measures how far it depends on two of its choices. It takes an ascent of Ascent Case A, the gravity turn and a chosen second-stage law, and flies it twice more: once over a rotating Earth (D1), with the launch-site speed and the Coriolis and centrifugal terms of Section~\ref{ssec:pseudo_forces}, and once without the atmosphere (D2), with no drag or lift.
+
+Each run changes one model choice and keeps every other variable of the base ascent, including its laws. Figure~\ref{fig:arch_vars_D} shows the variables.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_variables_D.png}
+  \caption{Ascent Case D: variables defined and left free.}
+  \label{fig:arch_vars_D}
+\end{figure}
+
+The design vector is that of the base ascent, Eq.~\eqref{eq:pso_coast_vector}, searched again under each model, so that each result is the best ascent of its model and not the base ascent flown away from its design. Without the atmosphere the first stage keeps the gravity turn, so the difference from the base ascent comes from the model and not from the steering.
+% CHECK (case still under discussion): which second-stage law(s); whether the optimal-control reference is also re-flown on each model.
+
+%% CARD S-9 | 5.4.7 Summary of the Ascent Cases
+\subsection{Summary of the Ascent Cases}
+\label{ssec:arch_summary}
+
+Table~\ref{tab:case_summary} sets the four ascent cases side by side, and Figure~\ref{fig:arc_structures} draws the arcs of the first three. All hand off at the stage change. Ascent Cases A and C fly the second stage thrust--coast--thrust, and B as a single burn; A and B open with the gravity turn, C with any open-loop law. Ascent Case D flies the arcs of the ascent it re-flies.
+
+\begin{table}[htbp]
+  \centering
+  \caption{The four ascent cases.}
+  \label{tab:case_summary}
+  \begin{tabular}{c l l l l c}
+    \toprule
+    \textbf{Case} & \textbf{First stage} & \textbf{Second stage} & \textbf{Arcs} & \textbf{Model} & \textbf{Size of} $\mathbf{x}$ \\
+    \midrule
+    A & Gravity turn & Chosen law      & Thrust--coast--thrust & Common          & 4 to 7 \\
+    B & Gravity turn & Chosen law      & Single burn           & Common          & 1 to 5 \\
+    C & Open-loop law & Optimal control & Thrust--coast--thrust & Common          & 7 to 10 \\
+    D & Gravity turn & Chosen law      & Thrust--coast--thrust & Rotation; no atmosphere & 4 to 7 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{Figures/architecture_arc_structures.png}
+\caption{Arc structures of Ascent Cases A, B and C.}
+\label{fig:arc_structures}
+\end{figure}
+
+\textcolor{red}{The four ascent cases are what Chapter~\ref{chapter:results_and_discussion} compares. It flies the guidance laws of Chapter~\ref{chapter:guidance} under each of them, on the vehicle and the mission it defines, and compares the results through the propellant left at insertion.}
+
+%% CARD S-10 | 5.2.4 Limitations: the two bullets the common ascent now answers
+  \item The optimal-control law can only be used in the second stage. Using it in the lower stage would add complexity to the implementation and depart from the literature reviewed.
+  \item The first of two guidance laws can only aim at orbit insertion, since no waypoint can be set. A waypoint would need up to three values, depending on the law. These could be obtained in several ways, for example by adding them to the search so that they are optimized, or by taking them from a reference trajectory computed beforehand. This is possible, but is left as future work. A closed-loop first law would then plan a burn to the orbit that the second law abandons at the hand-off, so the first law is open-loop (Section~\ref{ssec:common_ascent}).

@@ -5,8 +5,9 @@ it marks the variables Table tab:events fixes for all four architectures, each w
 the 7.5 s vertical rise, the instantaneous kick to gamma_p, the atmospheric exit at 65 km, MECO at
 first-stage propellant exhaustion, separation at MECO + 3 s, second-stage ignition at MECO + 8 s,
 the 280 km circular orbit. The second stage is one possible burn-coast-burn, drawn faint (its
-structure is what each architecture sets), with the coast marked, and the hand-off between law 1
-and law 2 is copied from Figure 5.1.
+structure is what each ascent case sets), with the coast marked. Under it, one law per stage: the
+open-loop stage-1 law from the kick to MECO, the stage-2 law from ignition, the hand-off at the
+stage change (Section 5.4 redesign, 2026-11-30).
 Schematic, not simulator output: neither axis is to scale. Text at 10 pt for \\linewidth (6.3 in).
 Output: common_phases.png.
 """
@@ -57,7 +58,7 @@ seg(T_IGN, T_C0, color=THRUST, lw=2.2, alpha=0.35)
 seg(T_C0, T_C1, color=GREY, lw=1.6, ls=(0, (4, 2.5)))
 ax.axvspan(T_C0, T_C1, color="#ffffff", lw=0, zorder=0)   # the coast stands out of the stage-2 band
 seg(T_C1, T_END, color=THRUST, lw=2.2, alpha=0.35)
-ax.text(1.66, 0.25, "set by each\narchitecture", ha="center", va="center",
+ax.text(1.66, 0.25, "set by each\nascent case", ha="center", va="center",
         fontsize=FS, color=GREY, style="italic", linespacing=1.05)
 
 # target orbit
@@ -113,17 +114,15 @@ for k in ("top", "right"):
     ax.spines[k].set_visible(False)
 ax.set_ylabel("Altitude (not to scale)", fontsize=FS)
 
-# hand-off between the two laws (as in Figure 5.1)
-call(T_HO, (1.14, 0.22), r"hand-off $h_{\mathrm{ho}}$")
+# one law per stage, the hand-off at the stage change (Section 5.4 redesign, card S-2, 2026-11-30)
 lane.set_ylim(-0.6, 1.0)
 lane.axis("off")
-for a, b in [(T_RISE, T_HO), (T_HO, T_END)]:
+for a, b in [(T_RISE, T_MECO), (T_IGN, T_END)]:
     lane.add_patch(FancyBboxPatch((a, -0.45), b - a, 0.9, boxstyle="round,pad=0,rounding_size=0.02",
                                   fc="#eef3f9", ec=THRUST, lw=0.8, mutation_aspect=12))
-fig.add_artist(ConnectionPatch(xyA=(T_HO, float(h(T_HO))), coordsA=ax.transData, xyB=(T_HO, 0.45),
-                               coordsB=lane.transData, color=INK, lw=0.9, ls=(0, (1.2, 1.8)), zorder=2))
-lane.text((T_RISE + T_HO) / 2, 0, "law 1", ha="center", va="center", fontsize=FS, color=THRUST)
-lane.text((T_HO + T_END) / 2, 0, "law 2", ha="center", va="center", fontsize=FS, color=THRUST)
+lane.text((T_RISE + T_MECO) / 2, 0, "stage-1 law (open-loop)", ha="center", va="center", fontsize=FS, color=THRUST)
+lane.text((T_IGN + T_END) / 2, 0, "stage-2 law", ha="center", va="center", fontsize=FS, color=THRUST)
+lane.text((T_MECO + T_IGN) / 2, 0, "hand-off", ha="center", va="center", fontsize=FS, color=INK)
 lane.text(2.06, 0.75, "Time (not to scale)", ha="right", va="bottom", fontsize=FS)
 
 save(fig, "common_phases.png")
