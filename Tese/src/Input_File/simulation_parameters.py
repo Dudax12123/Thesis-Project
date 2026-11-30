@@ -632,6 +632,13 @@ PSO_C2              = 2.05      # social parameter   (paper default)
 PSO_OMEGA           = 0.7298    # inertia weight      (paper default)
 PSO_VMAX            = 0.5       # maximum particle velocity (normalised)
 PSO_SEED            = 42        # RNG seed for reproducible PSO runs
+# pagmo pso variant and neighbourhood. Defaults = pagmo's own (variant 5 = canonical
+# with constriction; topology 2 = lbest ring, neighb_param 4 = two neighbours per side),
+# which every run before 2026-10-28 flew. Topology 1 = gbest, 3 = von Neumann,
+# 4 = adaptive random; variant 6 = FIPS.
+PSO_VARIANT         = 5
+PSO_NEIGHB_TYPE     = 2
+PSO_NEIGHB_PARAM    = 4
 
 # -------------- Decision-variable bounds (Table 6 of paper) ------------------
 # x = [lambda0_r, lambda0_v, lambda0_g, delta_tc, delta_tr_pct, coast_start_pct, gamma_p]
@@ -660,6 +667,20 @@ PENALTY_W_ALTITUDE  = 100.0     # s1: relative altitude error (1% error -> 1.0)
 PENALTY_W_VELOCITY  = 100.0     # s2: relative velocity error (1% error -> 1.0)
 PENALTY_W_FPA       = 10.0      # s3: FPA error in deg        (1 deg  -> 10.0)
 PENALTY_W_TRANSVERS = 10.0       # s4: transversality (meaningful after ‖λ₀‖=1)
+
+# -------------- Penalty shape and weight schedule (2026-10-29) ----------------
+# Shared by both swarm objectives (indirect_pmp and pso_coast); Simulation/penalty_schedule.py.
+# PENALTY_FORM "abs" : w·|d| (every run before 2026-10-29). "quadratic" : w·d²/PENALTY_QUAD_REF,
+#   equal to "abs" at |d| = PENALTY_QUAD_REF and flat near d = 0.
+# PENALTY_SCHEDULE_STAGES 1 : weights fixed (every run before 2026-10-29). N > 1 : the
+#   generations are split into N stages and the constraint weights (not the propellant term)
+#   grow geometrically from PENALTY_SCHEDULE_START x to 1 x; between stages the particles'
+#   personal bests are re-scored and flown on with max_vel PENALTY_SCHEDULE_VMAX.
+PENALTY_FORM            = "abs"
+PENALTY_QUAD_REF        = 0.01
+PENALTY_SCHEDULE_STAGES = 1
+PENALTY_SCHEDULE_START  = 0.01
+PENALTY_SCHEDULE_VMAX   = 0.1
 GAMMA_REF_DEG       = 1.0       # FPA non-dimensionalisation reference [deg]
 
 # -------------- Frame and force model of the Stage-2 PMP arc ----------------
@@ -719,6 +740,50 @@ INDIRECT_PMP_STAGE1_PSEUDO_FORCES = True
 #       rows (bit-identical). Part of the PMP reference cache key.
 INDIRECT_PMP_TRANSVERSALITY = "duration_stationarity"
 
+# -------------- Costate parameterisation of the swarm (2026-10-28) ------------
+# "box"    : x[0:3] = (lambda_r, lambda_v, lambda_gamma) in PSO_LB/UB, normalised inside the
+#            trajectory, so their scale is a dimension with no effect (every run before
+#            2026-10-28).
+# "angles" : x[0:2] = (a, b) in [-pi, pi] x [-pi/2, pi/2], lambda = (sin b, cos b cos a,
+#            cos b sin a); 6 variables. The swarm still returns the 7-variable box form.
+INDIRECT_PMP_COSTATE_PARAM = "box"
+# "si"        : the swarm's costates are per m, per m/s, per rad (every run before 2026-10-29).
+# "canonical" : they are (lambda_r*R_E, lambda_v*sqrt(mu/R_E), lambda_gamma), Pontani 2014's
+#               canonical units; PSO_LB/UB[0:3] then bound these. Archives stay in SI.
+INDIRECT_PMP_COSTATE_UNITS = "si"
+
+# -------------- Seeded initial swarm (2026-10-29) ------------------------------
+# None : the population is drawn uniformly over PSO_LB/UB (every run before 2026-10-29).
+# A list of 7-variable box-form decision vectors: the population is spread round them,
+# particle i about centre i mod N, each centre itself kept as one particle, the rest
+# perturbed by a normal with sd INDIRECT_PMP_INIT_SPREAD x (PSO_UB - PSO_LB), clipped
+# to the box. Box form only.
+# -------------- Constraint handling of the swarm (2026-10-29) -----------------
+# "penalty"       : the orbit conditions are penalties in J' (every run before 2026-10-29).
+# "self_adaptive" : they are three equality constraints (dh_nd, dv_nd, dg_nd, tolerance
+#                   INDIRECT_PMP_CONSTRAINT_TOL each), handled by pagmo's cstrs_self_adaptive
+#                   (Farmani & Wright) around a generational PSO (pso_gen, the PSO_* settings,
+#                   one generation per iteration). The objective keeps the burn time and the
+#                   transversality penalty. The returned J' is the standard penalised one.
+INDIRECT_PMP_CONSTRAINT_HANDLING = "penalty"
+INDIRECT_PMP_CONSTRAINT_TOL      = 1e-4
+
+INDIRECT_PMP_INIT_CENTERS = None
+INDIRECT_PMP_INIT_SPREAD  = 1e-3
+
+# -------------- Settle-and-restart swarm (2026-10-29) --------------------------
+# 0 : one uninterrupted pagmo run (every run before 2026-10-29).
+# N > 0 : evolve in chunks of INDIRECT_PMP_SETTLE_CHUNK generations; when a chunk improves
+# the champion by less than INDIRECT_PMP_SETTLE_TOL (absolute J'), rebuild the population
+# round the champion (normal, sd INDIRECT_PMP_RESTART_SPREAD x box width) and fly it with
+# max_vel INDIRECT_PMP_RESTART_VMAX. At most N restarts, within the same generation total.
+INDIRECT_PMP_RESTARTS       = 0
+INDIRECT_PMP_SETTLE_CHUNK   = 25
+INDIRECT_PMP_SETTLE_TOL     = 1e-4
+INDIRECT_PMP_RESTART_SPREAD = 1e-3
+INDIRECT_PMP_RESTART_VMAX   = 1e-2
+INDIRECT_PMP_RESTART_W_J    = None   # PENALTY_W_J from the first restart on (None: unchanged)
+
 # -------------- indirect_pmp is STAGE-2-ONLY ---------------------------------
 # The full-ascent PMP extension (INDIRECT_PMP_FULL_ASCENT + drag/alpha-clamp/mass-
 # costate/warm-start knobs) was WOUND BACK to the pre-full-ascent solver: the
@@ -740,6 +805,9 @@ PSO_COAST_C2              = 2.05    # social parameter
 PSO_COAST_OMEGA           = 0.7298  # inertia weight
 PSO_COAST_VMAX            = 0.5     # maximum particle velocity (normalised)
 PSO_COAST_SEED            = 42      # RNG seed for reproducible runs
+PSO_COAST_VARIANT         = 5       # pagmo variant / topology: see PSO_VARIANT (§11a)
+PSO_COAST_NEIGHB_TYPE     = 2
+PSO_COAST_NEIGHB_PARAM    = 4
 
 # Decision-variable bounds for the 4-variable coast PSO:
 # x = [delta_tc, delta_tr_pct, coast_start_pct, gamma_p]

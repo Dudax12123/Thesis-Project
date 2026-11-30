@@ -56,6 +56,8 @@ from Guidance.indirect_pmp_guidance import (
     compute_hamiltonian,
 )
 import Simulation.rocket_ascent as ra
+import Simulation.penalty_schedule as penalty_schedule
+from Simulation.penalty_schedule import penalty as _penalty
 from Auxiliary import earth_rotation as earth_rot
 
 
@@ -87,6 +89,27 @@ LAST_PSO_HISTORY = None
 # ===========================================================================
 # Stage-1 → Stage-2 state handoff
 # ===========================================================================
+
+def _costate_angles():
+    return getattr(sim_params, "INDIRECT_PMP_COSTATE_PARAM", "box") == "angles"
+
+
+def _to_costate_box(x):
+    """The swarm's decision vector as the 7-variable box form. Under
+    INDIRECT_PMP_COSTATE_PARAM = "angles" x is [a, b, delta_tc, ...] and the
+    costate direction is (sin b, cos b cos a, cos b sin a) -- the unit vector
+    dev-notes/pmp_swarm_polish.py refines in. Under INDIRECT_PMP_COSTATE_UNITS = "canonical"
+    the swarm's costates are (lambda_r*DU, lambda_v*VU, lambda_gamma), DU = R_E and
+    VU = sqrt(mu/R_E), and are returned in SI (per m, per m/s, per rad)."""
+    x = [float(v) for v in x]
+    if _costate_angles():
+        a, b = x[0], x[1]
+        x = [np.sin(b), np.cos(b) * np.cos(a), np.cos(b) * np.sin(a)] + x[2:]
+    if getattr(sim_params, "INDIRECT_PMP_COSTATE_UNITS", "si") == "canonical":
+        x[0] /= c.R_EARTH
+        x[1] /= np.sqrt(c.MU_EARTH / c.R_EARTH)
+    return x
+
 
 def _normalize_costates(lam_r, lam_v, lam_g):
     """Return the initial costate vector scaled to unit norm.
@@ -765,6 +788,24 @@ def transversality_residual_nd(result):
     return transversality_residual(result) / terminal_speed_target(r_target)
 
 
+def _objective_nd(result):
+    """The unweighted non-dimensional terms (J_nd, dh_nd, dv_nd, dg_nd, tv_nd) of J'."""
+    # Scored in the frame the arc was flown in (see _stage2_inertial).
+    state = result.get('state_final_propagated', result['state_final'])
+    r_val, v_f, g_f = state[1], state[2], state[3]
+
+    r_target   = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
+    v_circular = terminal_speed_target(r_target)
+    gamma_ref  = np.deg2rad(sim_params.GAMMA_REF_DEG)
+
+    J_nd  = (result['t_f'] - result['t_cf']) / _T_MAX_2
+    dh_nd = (r_val - r_target) / sim_params.TARGET_ORBITAL_ALTITUDE
+    dv_nd = (v_f - v_circular) / v_circular
+    dg_nd = g_f / gamma_ref
+    tv_nd  = transversality_residual_nd(result)
+    return J_nd, dh_nd, dv_nd, dg_nd, tv_nd
+
+
 def _objective_terms(result):
     """Weighted, non-dimensional contributions to J' — single source of truth.
 
@@ -782,26 +823,13 @@ def _objective_terms(result):
     Both ``compute_augmented_objective`` and ``breakdown_objective`` consume
     this, so they cannot drift out of sync.
     """
-    # Scored in the frame the arc was flown in (see _stage2_inertial).
-    state = result.get('state_final_propagated', result['state_final'])
-    r_val, v_f, g_f = state[1], state[2], state[3]
-
-    r_target   = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
-    v_circular = terminal_speed_target(r_target)
-    gamma_ref  = np.deg2rad(sim_params.GAMMA_REF_DEG)
-
-    J_nd  = (result['t_f'] - result['t_cf']) / _T_MAX_2
-    dh_nd = (r_val - r_target) / sim_params.TARGET_ORBITAL_ALTITUDE
-    dv_nd = (v_f - v_circular) / v_circular
-    dg_nd = g_f / gamma_ref
-    tv_nd  = transversality_residual_nd(result)
-
+    J_nd, dh_nd, dv_nd, dg_nd, tv_nd = _objective_nd(result)
     return {
         'J'     : sim_params.PENALTY_W_J         * J_nd,
-        'alt'   : sim_params.PENALTY_W_ALTITUDE  * abs(dh_nd),
-        'vel'   : sim_params.PENALTY_W_VELOCITY  * abs(dv_nd),
-        'fpa'   : sim_params.PENALTY_W_FPA       * abs(dg_nd),
-        'transv': sim_params.PENALTY_W_TRANSVERS * abs(tv_nd),
+        'alt'   : _penalty(sim_params.PENALTY_W_ALTITUDE, dh_nd),
+        'vel'   : _penalty(sim_params.PENALTY_W_VELOCITY, dv_nd),
+        'fpa'   : _penalty(sim_params.PENALTY_W_FPA, dg_nd),
+        'transv': _penalty(sim_params.PENALTY_W_TRANSVERS, tv_nd),
     }
 
 
@@ -867,7 +895,7 @@ class IndirectTPBVPProblem:
 
     def fitness(self, x):
         (lambda0_r, lambda0_v, lambda0_g,
-         delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = x
+         delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = _to_costate_box(x)
         result = run_indirect_trajectory(
             lambda0_r, lambda0_v, lambda0_g,
             delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
@@ -875,15 +903,138 @@ class IndirectTPBVPProblem:
         return [compute_augmented_objective(result)]
 
     def get_bounds(self):
+        if _costate_angles():
+            return ([-np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]),
+                    [np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]))
         return (sim_params.PSO_LB, sim_params.PSO_UB)
 
     def get_nobj(self):
         return 1
 
 
+class IndirectTPBVPConstrained(IndirectTPBVPProblem):
+    """The same search with the orbit conditions as equality constraints (2026-10-29).
+
+    Fitness: [PENALTY_W_J·J_nd + transversality penalty, dh_nd, dv_nd, dg_nd]; pagmo compares
+    the constraints against INDIRECT_PMP_CONSTRAINT_TOL. A crashed or unphysical trajectory
+    gets capped values (objective 2, each constraint 1, i.e. a 100 % miss) rather than 1e20,
+    because cstrs_self_adaptive normalises each constraint by its largest violation in the
+    population, and one 1e20 would make every other particle look feasible.
+    """
+
+    def fitness(self, x):
+        result = run_indirect_trajectory(*_to_costate_box(x))
+        if result['crashed'] or result['state_final'] is None:
+            return [2.0, 1.0, 1.0, 1.0]
+        state = result['state_final']
+        if (state[1] - c.R_EARTH) < 0 or state[2] < 0:
+            return [2.0, 1.0, 1.0, 1.0]
+        J_nd, dh_nd, dv_nd, dg_nd, tv_nd = _objective_nd(result)
+        f = (sim_params.PENALTY_W_J * J_nd
+             + _penalty(sim_params.PENALTY_W_TRANSVERS, tv_nd))
+        return [float(f), float(dh_nd), float(dv_nd), float(dg_nd)]
+
+    def get_nec(self):
+        return 3
+
+
 # ===========================================================================
 # PSO runner
 # ===========================================================================
+
+def _initial_population(pg, prob, n_particles, lb, ub):
+    """Uniform over the box, or spread round INDIRECT_PMP_INIT_CENTERS when it is set."""
+    centers = getattr(sim_params, "INDIRECT_PMP_INIT_CENTERS", None)
+    if not centers:
+        return pg.population(prob, size=n_particles, seed=sim_params.PSO_SEED)
+    if _costate_angles() or getattr(sim_params, "INDIRECT_PMP_COSTATE_UNITS", "si") != "si":
+        raise ValueError("INDIRECT_PMP_INIT_CENTERS takes SI box-form vectors; "
+                         "set INDIRECT_PMP_COSTATE_PARAM = 'box' and INDIRECT_PMP_COSTATE_UNITS = 'si'")
+    lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
+    centers = np.asarray(centers, dtype=float)
+    sd = float(sim_params.INDIRECT_PMP_INIT_SPREAD) * (ub - lb)
+    rng = np.random.default_rng(sim_params.PSO_SEED)
+    pop = pg.population(prob, size=0, seed=sim_params.PSO_SEED)
+    for i in range(n_particles):
+        x = centers[i % len(centers)]
+        if i >= len(centers):
+            x = x + rng.normal(0.0, sd)
+        pop.push_back(np.clip(x, lb, ub))
+    return pop
+
+
+def _pso_algorithm(pg, gen, max_vel, seed):
+    return pg.algorithm(pg.pso(
+        gen=gen, omega=sim_params.PSO_OMEGA, eta1=sim_params.PSO_C1, eta2=sim_params.PSO_C2,
+        max_vel=max_vel, variant=sim_params.PSO_VARIANT,
+        neighb_type=sim_params.PSO_NEIGHB_TYPE, neighb_param=sim_params.PSO_NEIGHB_PARAM,
+        memory=True, seed=seed))
+
+
+def _evolve_with_restarts(pg, prob, pop, n_gen, lb, ub, verbose):
+    """Settle-and-restart swarm (INDIRECT_PMP_RESTARTS > 0).
+
+    The swarm is evolved in chunks of INDIRECT_PMP_SETTLE_CHUNK generations, keeping its
+    velocities between chunks (pagmo ``memory=True``). When a chunk improves the champion
+    by less than INDIRECT_PMP_SETTLE_TOL (absolute J'), the population is rebuilt round the
+    champion: the champion itself plus normal perturbations of sd INDIRECT_PMP_RESTART_SPREAD
+    x (ub - lb), clipped, flown with max_vel INDIRECT_PMP_RESTART_VMAX. At most
+    INDIRECT_PMP_RESTARTS times, within the same total of n_gen generations. From the first
+    restart on, PENALTY_W_J is INDIRECT_PMP_RESTART_W_J when that is set; the champion is
+    returned re-scored at the configured PENALTY_W_J. The logged gbest is at the phase's weight.
+    Returns the final population and the {'gen', 'gbest', 'restarts'} history.
+    """
+    lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
+    chunk = int(sim_params.INDIRECT_PMP_SETTLE_CHUNK)
+    tol = float(sim_params.INDIRECT_PMP_SETTLE_TOL)
+    sd = float(sim_params.INDIRECT_PMP_RESTART_SPREAD) * (ub - lb)
+    left = int(sim_params.INDIRECT_PMP_RESTARTS)
+    w_base = sim_params.PENALTY_W_J
+    w_restart = getattr(sim_params, "INDIRECT_PMP_RESTART_W_J", None)
+    rng = np.random.default_rng(sim_params.PSO_SEED)
+    n = len(pop)
+    vmax, phase = sim_params.PSO_VMAX, 0
+    algo = _pso_algorithm(pg, chunk, vmax, sim_params.PSO_SEED)
+    used, f_prev = 0, float(pop.champion_f[0])
+    gens, gbest, restarts = [0], [f_prev], []
+    while used < n_gen:
+        g = min(chunk, n_gen - used)
+        if g != chunk:
+            algo = _pso_algorithm(pg, g, vmax, sim_params.PSO_SEED + 1000 + phase)
+        pop = algo.evolve(pop)
+        used += g
+        f = float(pop.champion_f[0])
+        gens.append(used)
+        gbest.append(f)
+        if verbose:
+            print(f"  gen {used:5d}  J' {f:.6f}  phase {phase}  max_vel {vmax:g}", flush=True)
+        if f_prev - f < tol and left > 0 and n_gen - used >= chunk:
+            x0 = np.asarray(pop.champion_x, dtype=float)
+            new = pg.population(prob, size=0, seed=sim_params.PSO_SEED + phase + 1)
+            if w_restart is not None:
+                sim_params.PENALTY_W_J = w_restart
+            new.push_back(x0)          # re-scored, in case the weight just changed
+            for _ in range(n - 1):
+                new.push_back(np.clip(x0 + rng.normal(0.0, sd), lb, ub))
+            pop = new
+            left -= 1
+            phase += 1
+            vmax = float(sim_params.INDIRECT_PMP_RESTART_VMAX)
+            algo = _pso_algorithm(pg, chunk, vmax, sim_params.PSO_SEED + phase)
+            restarts.append(used)
+            if verbose:
+                print(f"  restart {phase} at gen {used} round J' {f:.6f}", flush=True)
+            f = float(pop.champion_f[0])
+        f_prev = f
+    # Hand the champion back scored at the configured weight, whatever the phases flew.
+    sim_params.PENALTY_W_J = w_base
+    if w_restart is not None:
+        x0 = np.asarray(pop.champion_x, dtype=float)
+        pop = pg.population(prob, size=0, seed=sim_params.PSO_SEED)
+        pop.push_back(x0)
+    return pop, {'gen': np.array(gens), 'gbest': np.array(gbest),
+                 'restarts': np.array(restarts)}
+
 
 def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
     """
@@ -908,8 +1059,7 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
     """
     n_particles = sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles)
     n_gen       = sim_params.PSO_MAX_GENERATIONS if n_gen is None else int(n_gen)
-    lb          = sim_params.PSO_LB
-    ub          = sim_params.PSO_UB
+    lb, ub      = IndirectTPBVPProblem().get_bounds()
     bounds_list = list(zip(lb, ub))
 
     if verbose:
@@ -936,15 +1086,75 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
             eta1     = sim_params.PSO_C1,
             eta2     = sim_params.PSO_C2,
             max_vel  = sim_params.PSO_VMAX,
+            variant  = sim_params.PSO_VARIANT,
+            neighb_type  = sim_params.PSO_NEIGHB_TYPE,
+            neighb_param = sim_params.PSO_NEIGHB_PARAM,
             seed     = sim_params.PSO_SEED,
         ))
         if verbose:
             algo.set_verbosity(25)   # print every 25 generations
 
-        pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_SEED)
+        pop = _initial_population(pg, prob, n_particles, lb, ub)
+        global LAST_PSO_HISTORY
+        if getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") == "self_adaptive":
+            cprob = pg.problem(IndirectTPBVPConstrained())
+            cprob.c_tol = [float(sim_params.INDIRECT_PMP_CONSTRAINT_TOL)] * 3
+            inner = pg.pso_gen(gen=1, omega=sim_params.PSO_OMEGA, eta1=sim_params.PSO_C1,
+                               eta2=sim_params.PSO_C2, max_vel=sim_params.PSO_VMAX,
+                               variant=sim_params.PSO_VARIANT,
+                               neighb_type=sim_params.PSO_NEIGHB_TYPE,
+                               neighb_param=sim_params.PSO_NEIGHB_PARAM,
+                               memory=True, seed=sim_params.PSO_SEED)
+            calgo = pg.algorithm(pg.cstrs_self_adaptive(iters=n_gen, algo=inner,
+                                                        seed=sim_params.PSO_SEED))
+            if verbose:
+                calgo.set_verbosity(25)
+            cpop = _initial_population(pg, cprob, n_particles, lb, ub)
+            cpop = calgo.evolve(cpop)
+            best_x = _to_costate_box(cpop.champion_x)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                best_f = float(compute_augmented_objective(run_indirect_trajectory(*best_x)))
+            LAST_PSO_HISTORY = None
+            if verbose:
+                print(f"\n[PyGMO cstrs_self_adaptive(pso_gen)] Finished in "
+                      f"{time.time()-t_start:.1f}s")
+                print(f"  champion constraints {np.round(cpop.champion_f[1:], 7).tolist()} "
+                      f"(tol {sim_params.INDIRECT_PMP_CONSTRAINT_TOL:g})")
+                print(f"  Best J' = {best_f:.4f}")
+                _print_solution(best_x, best_f)
+            return best_x, best_f
+        if penalty_schedule.scheduled():
+            if int(getattr(sim_params, "INDIRECT_PMP_RESTARTS", 0)) > 0:
+                raise ValueError("PENALTY_SCHEDULE_STAGES > 1 and INDIRECT_PMP_RESTARTS > 0 "
+                                 "cannot be combined")
+            pop, LAST_PSO_HISTORY = penalty_schedule.evolve(
+                pg, prob, pop, n_gen,
+                lambda gen, max_vel, stage: _pso_algorithm(pg, gen, max_vel,
+                                                           sim_params.PSO_SEED + stage),
+                sim_params.PSO_VMAX, verbose)
+            best_x = _to_costate_box(pop.champion_x)
+            best_f = float(pop.champion_f[0])
+            if verbose:
+                print(f"\n[PyGMO PSO] Finished in {time.time()-t_start:.1f}s")
+                print(f"  Best J' = {best_f:.4f}")
+                _print_solution(best_x, best_f)
+            return best_x, best_f
+        if int(getattr(sim_params, "INDIRECT_PMP_RESTARTS", 0)) > 0:
+            pop, LAST_PSO_HISTORY = _evolve_with_restarts(pg, prob, pop, n_gen, lb, ub,
+                                                          verbose)
+            best_x = _to_costate_box(pop.champion_x)
+            best_f = float(pop.champion_f[0])
+            if verbose:
+                print(f"\n[PyGMO PSO] Finished in {time.time()-t_start:.1f}s")
+                print(f"  Best J' = {best_f:.4f}")
+                _print_solution(best_x, best_f)
+            return best_x, best_f
         pop = algo.evolve(pop)
 
-        best_x = list(pop.champion_x)
+        # Always returned in the 7-variable box form, so every caller, archive and
+        # replay is unchanged under INDIRECT_PMP_COSTATE_PARAM = "angles".
+        best_x = _to_costate_box(pop.champion_x)
         best_f = float(pop.champion_f[0])
 
         # Capture the per-generation convergence log (best J' over generations).
@@ -952,7 +1162,6 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
         # avg_dist); only populated when verbosity was set (verbose path). The
         # log samples every `set_verbosity` generations, so append the final
         # (n_gen, best_f) point if it isn't already the last logged generation.
-        global LAST_PSO_HISTORY
         uda = algo.extract(pg.pso)
         log = uda.get_log() if uda is not None else []
         if log:

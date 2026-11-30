@@ -47,6 +47,8 @@ from Auxiliary import gravity as grav
 from Auxiliary import rocket_specs as r
 from Input_File import simulation_parameters as sim_params
 import Simulation.rocket_ascent as ra
+import Simulation.penalty_schedule as penalty_schedule
+from Simulation.penalty_schedule import penalty as _penalty
 import Guidance.apollo_guidance as apollo_guidance_module
 import Guidance.linear_tangent_steering as lts_guidance
 import Guidance.bilinear_tangent_steering as bts_guidance
@@ -1075,9 +1077,9 @@ def _coast_objective_terms(result):
 
     return {
         'J'  : sim_params.PSO_COAST_W_J        * J_nd,
-        'alt': sim_params.PSO_COAST_W_ALTITUDE * abs(dh_nd),
-        'vel': sim_params.PSO_COAST_W_VELOCITY * abs(dv_nd),
-        'fpa': sim_params.PSO_COAST_W_FPA      * abs(dg_nd),
+        'alt': _penalty(sim_params.PSO_COAST_W_ALTITUDE, dh_nd),
+        'vel': _penalty(sim_params.PSO_COAST_W_VELOCITY, dv_nd),
+        'fpa': _penalty(sim_params.PSO_COAST_W_FPA, dg_nd),
     }
 
 
@@ -1225,20 +1227,38 @@ def run_pso_coast_optimization(verbose=True):
             eta1    = sim_params.PSO_COAST_C1,
             eta2    = sim_params.PSO_COAST_C2,
             max_vel = sim_params.PSO_COAST_VMAX,
+            variant = sim_params.PSO_COAST_VARIANT,
+            neighb_type  = sim_params.PSO_COAST_NEIGHB_TYPE,
+            neighb_param = sim_params.PSO_COAST_NEIGHB_PARAM,
             seed    = sim_params.PSO_COAST_SEED,
         ))
         if verbose:
             algo.set_verbosity(25)
 
         pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
-        pop = algo.evolve(pop)
+        if penalty_schedule.scheduled():
+            def make_algo(gen, max_vel, stage):
+                return pg.algorithm(pg.pso(
+                    gen=gen, omega=sim_params.PSO_COAST_OMEGA, eta1=sim_params.PSO_COAST_C1,
+                    eta2=sim_params.PSO_COAST_C2, max_vel=max_vel,
+                    variant=sim_params.PSO_COAST_VARIANT,
+                    neighb_type=sim_params.PSO_COAST_NEIGHB_TYPE,
+                    neighb_param=sim_params.PSO_COAST_NEIGHB_PARAM,
+                    seed=sim_params.PSO_COAST_SEED + stage))
+            pop, LAST_PSO_COAST_HISTORY = penalty_schedule.evolve(
+                pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
+            log = None
+        else:
+            pop = algo.evolve(pop)
+            uda = algo.extract(pg.pso)
+            log = uda.get_log() if uda is not None else []
 
         best_x = list(pop.champion_x)
         best_f = float(pop.champion_f[0])
 
-        uda = algo.extract(pg.pso)
-        log = uda.get_log() if uda is not None else []
-        if log:
+        if log is None:
+            pass
+        elif log:
             gens  = [row[0] for row in log]
             gbest = [row[2] for row in log]
             if gens[-1] != n_gen:
