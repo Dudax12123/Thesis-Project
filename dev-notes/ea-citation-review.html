@@ -1,0 +1,138 @@
+<title>Extended Abstract Citation Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column, a summary strip, then one table per verdict */
+:root{--bg:#f6f7f9;--fg:#1c2230;--mute:#5b6577;--line:#d9dee7;--accent:#2f5d8a;--cut:#a3402e;--maybe:#9a6a12;--keep:#2e6b45;--card:#ffffff;
+--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13171e;--fg:#e3e7ee;--mute:#9aa4b5;--line:#2c3441;--accent:#86b3e0;--cut:#e58a76;--maybe:#e0b55a;--keep:#7cc79a;--card:#1a2029;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13171e;--fg:#e3e7ee;--mute:#9aa4b5;--line:#2c3441;--accent:#86b3e0;--cut:#e58a76;--maybe:#e0b55a;--keep:#7cc79a;--card:#1a2029;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+main{max-width:980px;margin:0 auto;display:grid;gap:28px}
+h1{font-size:1.7rem;margin:0;text-wrap:balance}h2{font-size:1.15rem;margin:0 0 8px}
+p{margin:0;max-width:70ch}.mute{color:var(--mute)}
+.strip{display:flex;flex-wrap:wrap;gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;min-width:130px}
+.stat b{display:block;font:600 1.5rem var(--mono);font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+code{font-family:var(--mono);font-size:.82rem}
+.cut{color:var(--cut);font-weight:600}.maybe{color:var(--maybe);font-weight:600}.keep{color:var(--keep);font-weight:600}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<main>
+<header style="display:grid;gap:8px">
+<h1>Extended Abstract Citation Review</h1>
+<p class="mute">Every <code>\cite</code> in <code>ExtendedAbstract_*.tex</code> (origin/main, 2026-10-26). 70 cite commands, 41 distinct sources, all 41 in the .bib. Section: In = Introduction, Bg = Background, Im = Implementation, Re = Results. Numbers [n] are the reference numbers after the cuts, as printed (unsrtnat, order of first citation; a float can shift them slightly). The 8 cuts are applied; the optional ones are not.</p>
+</header>
+
+<section class="strip">
+<div class="stat"><b>32</b>sources now</div>
+<div class="stat"><b class="cut">8</b>cut, done</div>
+<div class="stat"><b class="maybe">7</b>optional cuts</div>
+<div class="stat"><b>25</b>if all optional cuts go</div>
+</section>
+
+<section>
+<h2>Second check, 2026-10-27</h2>
+<p class="mute" style="margin-bottom:10px">Overleaf had no new commits. 32 distinct sources and 64 cite commands remain (after the Griffin substitution in dabe1d0). The abstract and conclusions cite nothing. Every cited key has an entry in the .bib.</p>
+<h2 class="cut" style="font-size:1rem">.bib entries that would print badly: fixed in b817c56, pushed to Overleaf 2026-10-27; the 8 cut keys stay in the .bib</h2>
+<div class="wrap"><table>
+<tr><th>Key</th><th>Problem</th><th>Fix</th></tr>
+<tr><td><code>[2] Edberg</code></td><td>Title carries the catalogue line "Don Edberg and Willie Costa; with a foreword by Homer Hickam."; year is "2022 - 2022"; Hickam, who wrote the foreword, is listed as an author; <code>booktitle</code> on a book.</td><td>Title "Design of Rockets and Space Launch Vehicles", year 2022, authors Edberg and Costa, edition "2nd"; drop booktitle, abstract and keywords.</td></tr>
+<tr><td><code>[11] Mooij_lunar_ascent</code></td><td><code>@CONFERENCE</code> with the venue in <code>journal</code>, which unsrtnat ignores for this type, so the printed entry has no venue. The Scopus tracking URL is printed.</td><td>Make it <code>@inproceedings</code> with <code>booktitle</code> = "Proceedings of the 63rd International Astronautical Congress" (check the IAC number); remove the URL.</td></tr>
+<tr><td><code>[3] Ulrich</code></td><td>No edition; the note "Publisher Copyright: © Springer Nature Switzerland AG 2018." prints.</td><td>Add edition "3rd", remove the note.</td></tr>
+<tr><td><code>[18] mahajan2025peg</code></td><td><code>@misc</code> with only "Preprint AAS 25-844": no conference or place.</td><td>Give the AAS/AIAA conference it was presented at, if the PDF's front page names it.</td></tr>
+<tr><td><code>[9] PEGvon2018powered</code></td><td><code>number = M18-6485</code> on an inproceedings prints as a bare "number".</td><td>Move it to <code>note</code> as "NASA report M18-6485", or drop it.</td></tr>
+<tr><td>8 cut keys</td><td>Still in the .bib, unused.</td><td>Harmless (BibTeX prints only cited entries). Delete for tidiness only if you want.</td></tr>
+</table></div>
+</section>
+<section>
+<h2 class="cut" style="font-size:1rem">Griffin removed: dabe1d0, pushed 2026-10-27</h2>
+<p><code>griffin2004space</code> is no longer cited. Bg l.26 (rigid body, &alpha; the only control) now cites <code>[3] Ulrich</code> alone. Bg l.28 (equations of motion) now cites <code>[4] Morgado2022_MultistagePrelimDesignTrajectoryOpt</code>. Its entry stays in the .bib, unused. Still to check: that Morgado2022 writes the same equations, with radius, downrange and the v&sup2;/r term in the &gamma; equation.</p>
+</section>
+<section>
+<h2 style="font-size:1rem">Reference style</h2>
+<div class="wrap"><table>
+<tr><th>Document</th><th>Style</th><th>How it prints</th></tr>
+<tr><td>Extended Abstract</td><td><code>unsrtnat</code> with <code>natbib[numbers,sort&amp;compress]</code></td><td>Numbered in order of first citation; brackets sorted and compressed ([3&ndash;5]); full first names and journal names.</td></tr>
+<tr><td>Thesis</td><td><code>abbrvunsrtnat</code> (template's custom .bst)</td><td>Same numbering; first names, journals and months abbreviated.</td></tr>
+</table></div>
+<p class="mute" style="margin-top:8px">Neither follows a named standard such as APA, IEEE or ISO 690. To make the two match, switch the Extended Abstract to <code>abbrvunsrtnat</code>: change one line and copy the .bst into <code>ExtendedAbstract/</code>. First check that the Extended Abstract template's rules allow it.</p>
+<p class="mute">The thesis's own <code>Thesis_Bibliography_DB.bib</code> still has the old Edberg entry (Hickam as an author). The other four fixed entries have not been checked there.</p>
+</section>
+<section>
+<h2 class="maybe" style="font-size:1rem">Repeated cite commands that can go without losing a source</h2>
+<div class="wrap"><table>
+<tr><th>Where</th><th>Repeat</th><th>Suggestion</th></tr>
+<tr><td>Bg l.125, l.127</td><td>Betts in two consecutive sentences</td><td>Keep l.125 only.</td></tr>
+<tr><td>Bg l.183, l.186</td><td>Ulrich in consecutive paragraphs on the gravity turn and tangent laws</td><td>Keep both; they support different results.</td></tr>
+<tr><td>Bg l.138, l.152, l.161</td><td>Morgado2022 three times in one subsection</td><td>Keep l.138 (the costate equations); drop l.152 and l.161.</td></tr>
+<tr><td>Bg l.204, l.206</td><td>Bennett in consecutive sentences</td><td>Keep l.206 only, or move one cite to the end of the paragraph.</td></tr>
+<tr><td>Im l.106, l.123</td><td>Pontani + Morgado2022 again on the indirect swarm</td><td>Drop l.123; l.106 and the Introduction already cite both.</td></tr>
+<tr><td>Im l.115, l.164</td><td>PyGMO cited twice</td><td>Keep l.164 (software paragraph); l.115 keeps Clerc only.</td></tr>
+<tr><td>Re l.42, l.152</td><td>Same "above about 400 km" statement with Edberg</td><td>Drop at l.152; the claim is already sourced.</td></tr>
+</table></div>
+<p class="mute" style="margin-top:8px">About 7 cite commands fewer, no source lost.</p>
+</section>
+<section>
+<h2 style="font-size:1rem">Check against the sources after the cuts</h2>
+<p>• Bg l.213 now cites McHenry for "plans a single burn to its target". Make sure the paper says PEG targets the single MECO burn, as Jaggers did.<br>• Im l.64 now cites Morgado2022 for "events make the objective discontinuous, so gradient-free". Make sure Morgado gives that reason. If it doesn't, Betts (1998) discusses discontinuities in direct methods.</p>
+</section>
+<section>
+<h2 class="cut">Cut: done in 1284e7a (pushed to Overleaf 2026-10-26)</h2>
+<div class="wrap"><table>
+<tr><th>Key</th><th>Where</th><th>Supports</th><th>What was done</th></tr>
+<tr><td><code>Niederstrasser2022_SmallLaunchPerMonth</code></td><td>In l.18</td><td>small launchers need adaptable ascents</td><td>Drop the second clause or keep it uncited; the FAA forecast already carries the market motivation.</td></tr>
+<tr><td><code>Teofilatto2022_AnalyticDerivationAscent</code></td><td>In l.24</td><td>guidance/staging/coast interaction matters for design</td><td>Drop; Morgado2022 closes the same sentence, and Edberg/Ulrich carry the loss argument just before.</td></tr>
+<tr><td><code>teofilatto2025trajectories</code></td><td>Bg l.178</td><td>load-limiting steering, then closed-loop</td><td>Drop; Edberg is already cited there.</td></tr>
+<tr><td><code>Orion_scarritt2015advances</code></td><td>In l.29</td><td>PEG refined for SLS and Orion</td><td>Keep <code>[9] PEGvon2018powered</code> alone for the SLS/Orion clause.</td></tr>
+<tr><td><code>jaggers1974peg</code></td><td>Bg l.213</td><td>Shuttle PEG plans a single burn</td><td>Replaced by <code>[8] mchenry1979shuttle_ascent_gnc</code>.</td></tr>
+<tr><td><code>Conway2012SurveyMethodsContinuousDynamicSystems</code></td><td>Bg l.125, Im l.64</td><td>indirect accuracy/sensitivity; gradient-free for discontinuous objectives</td><td>Removed beside Betts in Background; in Implementation replaced by Morgado2022, which uses a swarm for this reason.</td></tr>
+<tr><td><code>Wevolver_Falcon9v12_Block5_2019</code></td><td>Im l.22</td><td>C<sub>D</sub> = 0.3, reference area</td><td>Removed; the NASA datasheet and SpaceX page stay.</td></tr>
+<tr><td><code>brent1973algorithms</code></td><td>Im l.120</td><td>Brent's method</td><td>Drop; the SciPy citation at l.164 covers the root finder. Name the method without a cite.</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2 class="maybe">Optional: standard textbook facts, single use</h2>
+<div class="wrap"><table>
+<tr><th>Key</th><th>Where</th><th>Supports</th><th>Recommendation</th></tr>
+<tr><td><code>[14] curtis2020orbital</code></td><td>Bg l.40</td><td>central gravity, drag, exponential atmosphere</td><td>Griffin is no longer cited, so this cannot move to it. Keep Curtis, or drop it as a textbook fact.</td></tr>
+<tr><td><code>[16] vallado2013fundamentals</code></td><td>Bg l.51</td><td>Coriolis and centrifugal terms</td><td>Standard kinematics. Could go, but the rotating frame is a modelling choice the reader may want sourced.</td></tr>
+<tr><td><code>[17] suresh2015integrated</code></td><td>Bg l.176</td><td>open vs closed loop definition</td><td>Definition-level; drop or replace with Ulrich if Ulrich defines it.</td></tr>
+<tr><td><code>[21] kluever2018space</code></td><td>Im l.32</td><td>atmosphere taken as left at 65 km</td><td>Only source for the 65 km figure. Keep it if a reviewer would ask "why 65 km".</td></tr>
+<tr><td><code>[27] more1978levenberg</code></td><td>Im l.146</td><td>Levenberg–Marquardt</td><td>Same case as Brent: SciPy covers it.</td></tr>
+<tr><td><code>[28] dormand1980family</code></td><td>Im l.160</td><td>RK5(4) integrator</td><td>Same case: SciPy covers it. Keeping one numerics primary source is fine.</td></tr>
+<tr><td><code>[1] FAA2023_CommercialSpaceForecast</code></td><td>In l.18</td><td>market motivation</td><td>If you also want to shorten the opening, the whole first sentence can go uncited.</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2 class="keep">Keep: carries a claim, equation, number or method nobody else in the abstract supports</h2>
+<div class="wrap"><table>
+<tr><th>Key</th><th>Uses</th><th>Role</th></tr>
+<tr><td><code>[2] Edberg</code></td><td>10</td><td>losses, typical loss figures, low-burn scheme above 400 km</td></tr>
+<tr><td><code>[3] Ulrich</code></td><td>8</td><td>control model, gravity turn, linear/bilinear tangent optimality</td></tr>
+<tr><td><code>[4] Morgado2022_MultistagePrelimDesignTrajectoryOpt</code></td><td>10</td><td>objective, costate equations, normalisation, thresholds, indirect swarm</td></tr>
+<tr><td><code>[13] pontani2014particle</code></td><td>4</td><td>PSO for ascent, thrust–coast–thrust, payload = propellant</td></tr>
+<tr><td><code>[12] BettsSurvey1998</code></td><td>3</td><td>indirect methods, necessary conditions</td></tr>
+<tr><td><code>[15] sutton2017rocket</code></td><td>1</td><td>pressure-thrust model</td></tr>
+<tr><td><code>[5] culler1957</code>, <code>[6] bennett1970lunar</code>, <code>[7] IGM_Saturn</code>, <code>[8] mchenry1979</code>, <code>[9] PEGvon2018powered</code>, <code>[18] mahajan2025peg</code>, <code>[11] Mooij_lunar_ascent</code></td><td>1–3</td><td>origin of each guidance law flown</td></tr>
+<tr><td><code>[10] SONG2015463</code></td><td>1</td><td>prior two-law comparison; supports the novelty claim</td></tr>
+<tr><td><code>[22] kennedy1995particle</code>, <code>[23] clerc2002particle</code></td><td>1 each</td><td>PSO and its constriction coefficients</td></tr>
+<tr><td><code>[25] vandenbergh2010convergence</code>, <code>[26] hecht2023pso</code></td><td>1 each</td><td>why the swarm point is refined</td></tr>
+<tr><td><code>[29] virtanen2020scipy</code>, <code>[24] biscani2020pagmo</code></td><td>1–2</td><td>software</td></tr>
+<tr><td><code>[19] NASA_Falcon9v12_Datasheet_2018</code>, <code>[20] SpaceX_Falcon9_2025</code></td><td>3, 2</td><td>vehicle data</td></tr>
+<tr><td><code>[30] TelemetryData_shahar603</code>, <code>[31] SpaceX_FalconUsersGuide_2025</code>, <code>[32] SpaceX_StarlinkPressKit_2019</code></td><td>1–2</td><td>validation data</td></tr>
+</table></div>
+</section>
+
+<section style="display:grid;gap:6px">
+<h2>Other observations</h2>
+<p>• Edberg is cited 10 times and Morgado2022 10 times. Several repeats are within a paragraph (Bg l.138, 152, 161 all cite Morgado2022; Re l.42 and l.152 repeat the same 400 km statement). One citation per paragraph per source would remove about 8 cite commands without changing the source list.</p>
+<p>• Re l.152 repeats l.42's "recommended for orbits above about 400 km [Edberg]"; the second can point back to Section 3.1 instead.</p>
+<p>• The Introduction's guidance-history sentence (l.29) now holds 5 sources, each naming one law the thesis flies.</p>
+</section>
+</main>

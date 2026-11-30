@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<script>
+window.__writes=[];try{localStorage.clear()}catch(e){};window.__sent=[];
+window.claude={use:function(n){return new Promise(function(r){setTimeout(function(){
+ if(n==='db')r({collection:function(c){return{doc:function(id){return{set:function(b){window.__writes.push([c,id,b]);return Promise.resolve()}}},onSnapshot:function(cb){cb({docs:[]});return function(){}}}}});
+ else if(n==='comments')r({canSendToClaude:function(){return Promise.resolve('available')},anchorFor:function(){return Promise.resolve({a:1})},sendToClaude:function(x){window.__sent.push(x);return Promise.resolve({})}});
+ else r(null)},50)})}};
+</script>

@@ -1,0 +1,168 @@
+<title>Extended Abstract Floats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: a proof sheet, as the earlier thesis review pages. Sticky filter bar, then cards: two text items, the method, the four figures, the eight tables and one alternative. Each card shows the float, what the text uses from it, the reduction, and the decision. */
+:root{
+  --paper:#f6f7f5; --sheet:#ffffff; --ink:#1d2a33; --muted:#5d6b73; --rule:#d9dfdc;
+  --accent:#1f5f8b; --accent-ink:#ffffff; --ok:#2f7a4a; --ok-bg:#e3f1e7; --warn:#9a5b00; --warn-bg:#fbefd9;
+  --low:#b4322a; --low-bg:#f9e3e0; --src:#5b5f8f; --src-bg:#e8e9f4; --code-bg:#f0f2f1;
+  --ins:#1d6b3a; --ins-bg:#dcf0e2; --del:#a3302a; --del-bg:#f8e0dd; --figbg:#ffffff;
+  --display:"Literata",Georgia,"Times New Roman",serif;
+  --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#12181c; --sheet:#1a2227; --ink:#e4e9e6; --muted:#9aa8ae; --rule:#2e3a40;
+  --accent:#6fb0dd; --accent-ink:#0c1a24; --ok:#7fcf98; --ok-bg:#1d3326; --warn:#f0b65c; --warn-bg:#3a2c12;
+  --low:#f08b80; --low-bg:#3d1f1c; --src:#aab0ea; --src-bg:#262a44; --code-bg:#141b1f;
+  --ins:#8fdcaa; --ins-bg:#1b3a27; --del:#f3a199; --del-bg:#43201d; --figbg:#f4f5f3; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#12181c; --sheet:#1a2227; --ink:#e4e9e6; --muted:#9aa8ae; --rule:#2e3a40;
+  --accent:#6fb0dd; --accent-ink:#0c1a24; --ok:#7fcf98; --ok-bg:#1d3326; --warn:#f0b65c; --warn-bg:#3a2c12;
+  --low:#f08b80; --low-bg:#3d1f1c; --src:#aab0ea; --src-bg:#262a44; --code-bg:#141b1f;
+  --ins:#8fdcaa; --ins-bg:#1b3a27; --del:#f3a199; --del-bg:#43201d; --figbg:#f4f5f3; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.wrap{max-width:980px;margin:0 auto}
+h1,h3{font-family:var(--display);text-wrap:balance;margin:0}
+code{font-family:var(--mono);font-size:.82em;overflow-wrap:anywhere}
+.intro{padding-block:32px 8px;display:grid;gap:12px}
+h1{font-size:2rem;font-weight:650}
+.lede{max-width:72ch;color:var(--muted);margin:0}
+.note{border:1px solid var(--rule);background:var(--sheet);border-radius:6px;padding:12px 16px;max-width:820px}
+.note ul{margin:0;padding-left:20px;display:grid;gap:4px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--rule);
+  padding-block:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:16px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filter{font:600 .85rem var(--body);border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.filter[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.filter .n{font-variant-numeric:tabular-nums;opacity:.8;margin-left:4px}
+#tally{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem;margin-left:auto}
+#banner{font-size:.85rem;color:var(--muted);flex-basis:100%;margin:0}
+#banner.warn{color:var(--warn)}
+.list{display:grid;gap:18px;padding-top:22px}
+.card{display:grid;gap:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:16px;scroll-margin-top:90px;min-width:0}
+.card[data-s="approved"]{border-color:var(--ok);box-shadow:inset 3px 0 0 var(--ok)}
+.card[data-s="edited"]{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.card[data-s="rejected"]{border-color:var(--low);box-shadow:inset 3px 0 0 var(--low)}
+.card header{display:grid;gap:6px}
+.num{margin:0;font-size:.85rem;color:var(--muted);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.idt{font:650 1rem var(--display);color:var(--ink)}
+h3{font-size:1.12rem;font-weight:500;line-height:1.4}
+h4{margin:0 0 4px;font:600 .82rem var(--body);letter-spacing:.04em;text-transform:uppercase}
+.h-used{color:var(--ok)} .h-unused{color:var(--low)}
+.chips{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.75rem;border-radius:999px;padding:2px 9px;font-weight:600}
+.chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.mix{background:var(--warn-bg);color:var(--warn)}
+.chip.src{background:var(--src-bg);color:var(--src)} .chip.acc{background:var(--accent);color:var(--accent-ink)}
+.why,.rec{margin:0;max-width:78ch}
+.rec{border-left:3px solid var(--accent);padding-left:10px}
+.uu{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.uu>div{min-width:0}
+.uu ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:.92rem}
+.uu li.none{list-style:none;margin-left:-18px;color:var(--muted)}
+.fig{margin:0;background:var(--figbg);border:1px solid var(--rule);border-radius:4px;padding:8px;display:flex;justify-content:center}
+.fig img{max-width:100%;max-height:560px;height:auto;display:block}
+.tcap{margin:0;font-size:.82rem;color:var(--muted)}
+.done{display:grid;gap:8px;border:1px solid var(--ok);background:var(--ok-bg);border-radius:4px;padding:10px 12px}
+.done p{margin:0;color:var(--ink)}
+.done b{color:var(--ok)}
+.gone-key{text-decoration:line-through;color:var(--del)}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:4px}
+table.lt{border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+.lt th,.lt td{padding:4px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+.lt th:first-child,.lt td:first-child{text-align:left}
+.lt thead th{background:var(--code-bg);font-weight:600}
+.lt .gone,.lt .gone-row td{color:var(--del);background:var(--del-bg);text-decoration:line-through;opacity:.75}
+.edit{display:grid;gap:6px}
+.eh{margin:0;font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.legend{margin-left:auto;font-family:var(--mono);font-size:.78rem}
+pre{margin:0;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 var(--mono);color:var(--ink);background:var(--code-bg);border:1px solid var(--rule);border-radius:4px}
+del{background:var(--del-bg);color:var(--del);text-decoration:line-through;text-decoration-thickness:1px}
+ins{background:var(--ins-bg);color:var(--ins);text-decoration:none}
+.decide{display:grid;gap:8px;border-top:1px solid var(--rule);padding-top:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.dec{font:600 .95rem var(--body);border:1.5px solid currentColor;background:transparent;border-radius:4px;padding:6px 16px;cursor:pointer;min-height:36px}
+.dec[data-d="approve"]{color:var(--ok)} .dec[data-d="edit"]{color:var(--warn)} .dec[data-d="reject"]{color:var(--low)}
+.dec[aria-pressed="true"]{color:var(--sheet)}
+.dec[data-d="approve"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
+.dec[data-d="edit"][aria-pressed="true"]{background:var(--warn);border-color:var(--warn)}
+.dec[data-d="reject"][aria-pressed="true"]{background:var(--low);border-color:var(--low)}
+.dec[aria-pressed="true"]::before{content:"✓ "}
+.implement{font:600 .95rem var(--body);border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:6px 16px;cursor:pointer;margin-left:auto;min-height:36px}
+.implement:disabled{opacity:.55;cursor:progress}
+.impl-msg{font-size:.82rem;color:var(--muted);flex-basis:100%;margin:0}
+.impl-msg:empty{display:none}
+.impl-msg.warn{color:var(--warn)}
+.lab{font-size:.82rem;color:var(--muted);font-weight:600}
+.editbox{display:grid;gap:6px}
+textarea{font:15px/1.45 var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:8px 10px;min-height:70px;resize:vertical;width:100%}
+textarea.ed{min-height:110px;border-color:var(--warn)}
+textarea.ed.tex{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:220px;white-space:pre-wrap}
+.save{margin:0;font-size:.8rem;color:var(--muted);min-height:1.2em}
+.save.warn{color:var(--warn)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h2.part{font:650 1.35rem/1.3 var(--display);margin:36px 0 0;text-wrap:balance;scroll-margin-top:90px}
+.partnote{margin:6px 0 0;color:var(--muted);max-width:78ch}
+@media (max-width:640px){#tally{margin-left:0}.implement{margin-left:0}.legend{margin-left:0}.uu{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Extended Abstract Floats</h1>
+    <p class="lede">Every figure and table of the extended abstract, checked against the values the text actually quotes, with a proposal for what to remove. Nothing is shrunk: each reduction removes information the abstract does not use, and the thesis floats are not touched. Also on the page: the two text points you raised (PEG and Apollo are designed for direct insertion; Table 4 is not cited plainly). Numbering follows the source at Overleaf <code>{{HEAD}}</code>.</p>
+    <div class="note"><ul>
+      <li>Each card shows the current float, what the text uses from it (green), what it never uses (red), and the recommendation. In tables, struck-through cells are the ones proposed for removal.</li>
+      <li><b>Approve</b> accepts the recommendation as written. <b>Edit</b> opens a box holding the recommendation text: change it to what you want done. <b>Reject</b> leaves the float as it is. Clicking a selected decision again clears it.</li>
+      <li><b>Notes for the implementation</b> is always open, whatever the decision.</li>
+      <li>Every click and keystroke saves on its own, to the page and to this device. Each card shows when it was last saved.</li>
+      <li><b>Implement this item</b> sends that one item to Claude, with your decision, version and notes. Nothing is implemented otherwise.</li>
+      <li>Implemented items carry a green note with the commit and, for a figure, the figure as it now is. The original float stays below it for comparison.</li>
+    </ul></div>
+  </div>
+
+  <div class="bar">
+    <div class="filters" role="group" aria-label="Show items">
+      <button type="button" class="filter" data-f="all" aria-pressed="true">All<span class="n" id="n-all"></span></button>
+      <button type="button" class="filter" data-f="pending" aria-pressed="false">Not reviewed<span class="n" id="n-pending"></span></button>
+      <button type="button" class="filter" data-f="approved" aria-pressed="false">Approved<span class="n" id="n-approved"></span></button>
+      <button type="button" class="filter" data-f="edited" aria-pressed="false">Edited<span class="n" id="n-edited"></span></button>
+      <button type="button" class="filter" data-f="rejected" aria-pressed="false">Rejected<span class="n" id="n-rejected"></span></button>
+    </div>
+    <span id="tally"></span>
+    <p id="banner">Connecting to the review store…</p>
+  </div>
+
+  <h2 class="part" id="part-text">Text</h2>
+  <p class="partnote">The two points from your message, as edits to the abstract source.</p>
+  <div class="list">
+{{TEXT}}
+  </div>
+
+  <h2 class="part" id="part-how">How the reduced floats are made</h2>
+  <div class="list">
+{{HOW}}
+  </div>
+
+  <h2 class="part" id="part-figs">Figures</h2>
+  <p class="partnote">Figures 2 to 4 are the thesis's Chapter 6 figures, drawn at full width. A reduced figure that fits one column at the same 10 pt text moves into a column, which saves the space without shrinking anything.</p>
+  <div class="list">
+{{FIGS}}
+  </div>
+
+  <h2 class="part" id="part-tabs">Tables</h2>
+  <p class="partnote">Tables 4 to 8 are the thesis's generated Chapter 6 tables. Tables 1 to 3 were written for the abstract and are already small. C-1, at the end, is an alternative to Tab-7 and Tab-8: approve either C-1 or those two.</p>
+  <div class="list">
+{{TABS}}
+  </div>
+</div>
+
+<script>
+{{JS}}
+</script>

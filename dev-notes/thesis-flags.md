@@ -607,3 +607,59 @@ Page: "Extended Abstract Review", https://claude.ai/artifact/7bvybMEdY2V2B4nT3ds
 
 - **T60. `rocket_specs.A_E_2` (vacuum-engine nozzle exit area) is assumed, not cited:** a 3.3 m exit diameter, 8.55 m². Only `THRUST_2_MODE="pressure"` reads it. Needs a source before any thesis run uses it; the deficit at a nominal ignition is ~100 N whatever its value.
 - **T61. The archived thrust record of PSO Stage-2 arcs holds the vacuum rating** under `THRUST_2_MODE="pressure"` (the arcs are stored as `(sol, F_THRUST_2)` pieces). The flight is right; the record and any budget pressure-loss term for Stage 2 are not.
+
+## Supervisor annotations, Chapter 2, 2026-10-27 (Overleaf `f7fb069`; session eb65e5f3)
+
+- **T62. `Thesis_Methodology.tex` l.337 still lists `AZIMUTH_INCLINATION_MODE`** in the configuration table (Earth-rotation / frames row). C2-30 removed the achieved-inclination diagnostic from the thesis (Ch 2 §2.4.2 and Eq. `achieved_inclination`, Ch 6, Ch 7, the Appendix row and paragraph), so this is the last place that names it. Not removed: the card did not list it. Decision pending: delete the entry from the table, or leave it as a code setting. The simulator still computes and archives the diagnostic.
+
+## Architecture E (§4.5.3) against the code, 2026-10-28 (Overleaf `main` = origin)
+
+Every statement in `ssec:segmented` is implemented. Three gaps between the text and what the code would fly:
+- **T63. Swarm-timed hand-off bound.** `tab:segmented_forms` says "up to the target orbit"; `_altitude_bounds` caps it at min(`MULTI_GUIDANCE_ALT_UB`, 0.98× the reference apogee) ≈ 490 km, floor `MULTI_GUIDANCE_ALT_LB` = 10 km.
+- **T64. An intermediate vector PEG is configured into the defect `tab:segment_roles` names.** The table says a freeze below ~10 s destabilizes its corrector; `SEGMENT_INTERMEDIATE_FREEZE_THRESHOLD` = 2.0 s, used by every non-final law. Never reached by the flown law-terminated cases (peg_new is final there, frozen at 10 s).
+- **T65. Eq. `segment_deadline` counts the reference's coast.** `t_ref(h)` is read along the reference's whole climb to apoapsis, so for a waypoint past its coast start (~165 km), and for the final law in the swarm-timed form (target 500 km), the countdown includes the reference's ~1 800 s coast and is not the burn time left. It drives apollo and the tangent laws (`pso_coast_solver` planned t_go); peg_new computes its own. A waypoint above the coast start is also an unpowered state. The text matches the code; the consequence is not stated.
+
+## PSO theory tests, 2026-10-29 (session 452fac4f; `dev-notes/pso-theories-conclusions-2026-10-29.md`)
+
+- **T66. The "swarm point → refined" comparison crosses two rotation models.** The 750×1500 seed-3 pmp_baseline swarm point (20 432.4 kg) was flown at `29e0bf5`, before `EARTH_ROTATION_MODEL = "launch_site"`. Re-flown under the current model it misses: 495.09 km, +36 m/s, γ 0.77°, J′ 10.0 (archived 0.78). Its propellant is unchanged (burn time only), but it is not an orbit under the model the refined 22 649.0 kg is. Wherever the thesis quotes the pair (Ch 3 refinement, Ch 6 §6.4), either re-fly a swarm point under the current model or say the start is a pre-model point. Also: test D shows ~2.05 t of the refinement's gain is coast length (cap 294 → 2 000 s), not polishing; the thesis may want that split stated.
+- **T67. The refined references stop 7–90 kg short of their optimum, which lies on the coast cap** (2026-10-29; `dev-notes/pso-literature-notes-2026-10-29.md` §7a, tests I, J, K2). The extremals form one curve in (γ_p, coast). Propellant rises along it as the coast lengthens, so the optimum is where it meets the 2 000 s cap, not a stationary point in γ_p. The γ_p continuation's 0.5 mrad step is too coarse for a curve on which the coast moves ≈ 500 s per mrad, so it stops early. Traced in 0.05 mrad steps: pmp_norot reaches the cap at 19 397.6 kg (+52.3), pmp_vacuum at 24 543.8 kg (+7.4), pmp_baseline ≈ 22 740 kg (≈ +90, extrapolated; its second fine step failed). Bears on Ch 3 §"Local Refinement" ("the extremal with the shortest burn time is retained" is true of the steps taken, not of the curve), on the §6.4 rows and on every shortfall read against them. No number changes until the user decides.
+
+## Chapter 1 literature review (applied cac2d74, 2026-11-23)
+- §1.4 Thesis Overview still says "direct comparisons are limited to two laws on one vehicle and
+  one orbit", which the new §1.3 contradicts (Hanson 1995, Ahmad 2018). Replacement sentence ready in
+  dev-notes/literature-review-2026-11-22/proposed_litreview_short_2026-11-22.tex (companion edit).
+- §1.2.3 (ll. 62–64) still lists the steering laws with old citations (Hull 2011 included); audit
+  G-02 suggests one sentence pointing to §1.3.
+- Bib fields from memory, to check against the publisher: hargraves1987direct (DOI, end page),
+  castellini2014quantitative (Lavagna's first name), dresia2021multidisciplinary (volume/issue).
+- Delporte 1992 and Sinha 1990 sentences unverified (Q-2 on hold, PDFs needed).
+
+### §1.3.2 expansion (applied cc07f72, 2026-11-23)
+- The velocity-budget paragraph names four losses (gravity, drag, thrust/back-pressure, steering) per Edberg; check it agrees with the loss terms Chapter 2 (`eq:dv_losses`) and the budget tables use.
+- `zwack2017post2`: first author is Zwack (not Thomas); the text names no authors, so nothing to fix unless a "Thomas et al." creeps in.
+
+## Dynamics block diagram check, 2026-11-24 (code `HEAD`)
+- **T68. Stage 1 flies a lift force; the thesis says lift is not simulated (ab54d3f).** `rocket_dynamics` adds
+  `F_L = q·C_L·A` with `C_L = 0.1` whenever `INCLUDE_LIFT and INCLUDE_DRAG`. Both are True in the config and in
+  `run_results_matrix.BASELINE`, and every manifest of `results_matrix_chapter6_s2aero_20261029/` records
+  `INCLUDE_LIFT: true, C_L: 0.1`. The lift does not depend on α, so it acts at α = 0 throughout the
+  Stage-1 gravity turn. The Stage-2 ODEs pass `F_L = 0`. Either the thesis wording or the flown model has to
+  change; nothing changed until the user decides.
+  - Measured 2026-11-30 (`run_stage1` at gt_baseline's kick, results-matrix BASELINE): the lift raises the
+    staging state by +4.9 km, −23.8 m/s, +2.24° (63.7 → 68.6 km). The archive matches the with-lift flight.
+    Proposal for an α-dependent model: `dev-notes/lift-alpha-proposal-2026-11-30.md`.
+- **T69. The dynamics block diagram zeroes ρ and p_a above h_atm; the code does not (user's choice, 2026-11-24).**
+  `atmosphere.atmospheric_density`/`ambient_pressure` are the plain exponential at every altitude; ALT_NO_ATMOSPHERE
+  (65 km) is only the fairing crossing. Above 65 km Stage 2 still feeds p_a to the nozzle (`_ambient_pressure_for_run`)
+  and flies drag under `STAGE2_DRAG = True` (the Chapter 6 set). If the figure goes into the thesis, the text must
+  not claim the simulator cuts the atmosphere off, or the code has to change (and every archive be re-flown).
+
+## Chapter 5 walkthrough, 2026-11-25 (thesis def6128; nothing edited in the thesis)
+
+- Case A: Ch 5 and `arch_waterfall.png` give 4 to 10 variables (any open-loop constants). `segmented_guidance_solver._LAW_PARAMS` appends constants for cpr and exp_shooting only, none for the tangent laws.
+- Target orbit: Ch 5, Ch 6 text and Abstract say 280 km (Ch 5 since cb1a385); `simulation_parameters.TARGET_ORBITAL_ALTITUDE` is 500 km, as is the documented Ch 6 results set.
+- Direct insertion, law-terminated: Ch 4 §Cost Function says propellant alone; Ch 5 and `direct_pso_solver.compute_direct_objective` use the four-term J.
+- Ch 6 (commented out of Thesis.tex) still flies the segmented waypoint and law-terminated form, which Ch 5 says does not exist.
+- Appendix A "Simulator Description" is empty, and Ch 5 intro points to it.
+- Trees: Lift shown as on/off input (thesis says lift not simulated); eight laws vs nine in the appendix table; triangular kick exists only under apogee circularization, which is not an ascent case.
+- `common_phases.png`: says "architecture", and draws the hand-off and two laws as common to every ascent. t_k (ascent_variables_b) vs T_k (guidance tree).

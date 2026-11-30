@@ -1,0 +1,481 @@
+
+
+<title>Chapter 5 Section 5.2 Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: sticky tab rail on wide screens, tab strip on phones; one card per annotation group, professor's words set apart in a red-pen margin block. */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --fg: #1a1f29;
+  --muted: #586070;
+  --line: #d6dae2;
+  --accent: #1c4f82;
+  --accentbg: #e6eef7;
+  --pen: #b3261e;
+  --penbg: #fbeceb;
+  --prop: #12633f;
+  --propbg: #e8f3ed;
+  --warn: #8a5a00;
+  --warnbg: #fbf1dc;
+  --codebg: #eef0f4;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151b; --surface: #1a1e26; --fg: #e7eaf0; --muted: #98a2b3; --line: #2d333e;
+    --accent: #86b6e8; --accentbg: #17263a; --pen: #ff9a90; --penbg: #2b1a1a;
+    --prop: #74d3a1; --propbg: #14261d; --warn: #e8b85a; --warnbg: #2b2412; --codebg: #12161d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --surface: #1a1e26; --fg: #e7eaf0; --muted: #98a2b3; --line: #2d333e;
+  --accent: #86b6e8; --accentbg: #17263a; --pen: #ff9a90; --penbg: #2b1a1a;
+  --prop: #74d3a1; --propbg: #14261d; --warn: #e8b85a; --warnbg: #2b2412; --codebg: #12161d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.55; }
+.wrap {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 64px;
+}
+header.top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+header.top h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+header.top .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 62ch; }
+.progress { min-width: 220px; }
+.progress .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; display: flex; }
+.progress .bar i { display: block; height: 100%; }
+.progress .bar .a { background: var(--prop); }
+.progress .bar .c { background: var(--warn); }
+.progress .bar .r { background: var(--pen); }
+.progress .txt { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
+nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); padding-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+.tab { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: 14px; border-left: 3px solid transparent; }
+.tab:hover { background: var(--accentbg); }
+.tab[aria-current="true"] { background: var(--accentbg); border-left-color: var(--accent); font-weight: 600; }
+.tab .n { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.tab:focus-visible, button:focus-visible, textarea:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { min-width: 0; }
+.phead h2, .ov h2 { margin: 6px 0 4px; font-size: 19px; letter-spacing: -0.01em; }
+.phead p { margin: 0 0 14px; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; align-items: center; }
+.toolbar button, .toolbar select { font: inherit; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; cursor: pointer; }
+.toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px 16px; margin: 0 0 18px; min-width: 0; scroll-margin-top: 16px; }
+.card[data-state="approve"] { border-color: var(--prop); }
+.card[data-state="change"] { border-color: var(--warn); }
+.card[data-state="reject"] { border-color: var(--pen); }
+.idrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.idchip { font-family: var(--font-mono); font-weight: 500; background: var(--fg); color: var(--surface); padding: 2px 8px; border-radius: 4px; }
+.pg { color: var(--muted); }
+.size { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.s-structural { color: var(--warn); border-color: var(--warn); }
+.status { margin-left: auto; color: var(--muted); font-weight: 500; }
+.card[data-state="approve"] .status { color: var(--prop); }
+.card[data-state="change"] .status { color: var(--warn); }
+.card[data-state="reject"] .status { color: var(--pen); }
+.card h3 { margin: 8px 0 12px; font-size: 17px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.prof { border-left: 3px solid var(--pen); background: var(--penbg); border-radius: 0 6px 6px 0; padding: 10px 14px; margin-bottom: 14px; }
+.prof h4 { color: var(--pen); }
+.prof ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.prof li { min-width: 0; }
+.kind { display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--pen); border: 1px solid var(--pen); border-radius: 3px; padding: 0 5px; margin-bottom: 3px; }
+.pt { font-family: var(--font-serif); font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.en { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.blk { margin: 0 0 14px; min-width: 0; }
+.blk p { margin: 0 0 6px; max-width: 74ch; }
+.src { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.rec { border-left: 3px solid var(--prop); background: var(--propbg); border-radius: 0 6px 6px 0; padding: 10px 14px; }
+.rec h4 { color: var(--prop); }
+.check { background: var(--warnbg); color: var(--fg); border-left: 3px solid var(--warn); padding: 6px 10px; border-radius: 0 4px 4px 0; font-size: 13.5px; }
+.tex { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.texhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--codebg); padding: 4px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.copy { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 4px; cursor: pointer; }
+pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--codebg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+code { font-family: var(--font-mono); font-size: 0.92em; }
+.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 4px 0 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.meta p, .meta ul { margin: 0; font-size: 14px; }
+.meta ul { padding-left: 18px; display: grid; gap: 4px; }
+.decide { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.impl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.implbtn { font: inherit; font-size: 14px; padding: 6px 16px; border: 1px solid var(--prop); background: var(--surface); color: var(--prop); border-radius: 6px; cursor: pointer; }
+.implbtn[aria-pressed="true"] { background: var(--prop); color: var(--surface); }
+.implnote { font-size: 12.5px; color: var(--muted, var(--fg)); opacity: .75; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns button { font: inherit; font-size: 14px; padding: 6px 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; cursor: pointer; }
+.btns button[aria-pressed="true"][data-d="approve"] { background: var(--prop); border-color: var(--prop); color: var(--surface); }
+.btns button[aria-pressed="true"][data-d="change"] { background: var(--warn); border-color: var(--warn); color: var(--surface); }
+.btns button[aria-pressed="true"][data-d="reject"] { background: var(--pen); border-color: var(--pen); color: var(--surface); }
+.ibtns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 2px; font-size: 12px; color: var(--muted); }
+.ibtns button { font: inherit; font-size: 12.5px; padding: 3px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; cursor: pointer; }
+.ibtns button[aria-pressed="true"][data-d="approve"] { background: var(--prop); border-color: var(--prop); color: var(--surface); }
+.ibtns button[aria-pressed="true"][data-d="change"] { background: var(--warn); border-color: var(--warn); color: var(--surface); }
+.ibtns button[aria-pressed="true"][data-d="reject"] { background: var(--pen); border-color: var(--pen); color: var(--surface); }
+ol.recs { padding-left: 20px; display: grid; gap: 10px; }
+.cmt { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.cmt textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; resize: vertical; min-height: 56px; }
+.saved { font-size: 12px; color: var(--muted); min-height: 16px; }
+.saved.warn { color: var(--warn); }
+.diagram { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--bg); overflow-x: auto; }
+.diagram svg { width: 100%; min-width: 560px; height: auto; display: block; }
+.diagram .t { font-family: var(--font-ui); fill: var(--fg); font-size: 13px; }
+.diagram .t.b { font-weight: 600; }
+.diagram .t.s { font-size: 11.5px; fill: var(--muted); }
+.diagram figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+table.mini { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+table.mini th, table.mini td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+table.mini th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.alist { width: 100%; border-collapse: collapse; font-size: 13px; }
+.alist th, .alist td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.alist thead th { position: sticky; top: 0; background: var(--surface); }
+.alist tr.grp th { background: var(--surface); font-size: 14px; padding-top: 14px; }
+.alist .en { color: var(--muted); margin-top: 2px; }
+.alist .ph { max-width: 340px; color: var(--muted); }
+.alist tr.done td { opacity: .72; }
+.stdone { color: var(--prop); font-weight: 600; }
+.stopen { color: var(--muted); }
+.edbox { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; background: var(--bg); }
+.edbox summary { cursor: pointer; padding: 6px 10px; display: flex; gap: 12px; align-items: baseline; font-size: 13px; }
+.edflag { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--propbg); color: var(--prop); }
+.edta { display: block; width: calc(100% - 20px); margin: 4px 10px 8px; box-sizing: border-box; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); resize: vertical; }
+.edreset { font: inherit; font-size: 12px; margin: 0 10px 10px; padding: 2px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 4px; cursor: pointer; }
+.diffbox { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; background: var(--bg); }
+.diffbox summary { cursor: pointer; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; font-size: 13px; }
+.diffbox .dl { font-weight: 500; }
+.diffbox .df { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.diff { padding: 10px 14px 12px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; overflow-wrap: anywhere; border-top: 1px solid var(--line); background: var(--surface); }
+.diff ins { background: var(--propbg); color: var(--prop); text-decoration: none; border-radius: 2px; padding: 0 1px; box-shadow: inset 0 -1px 0 var(--prop); }
+.diff del { background: var(--penbg); color: var(--pen); text-decoration: line-through; border-radius: 2px; padding: 0 1px; }
+.diff .gap { color: var(--muted); font-style: italic; }
+.legend ins { background: var(--propbg); color: var(--prop); text-decoration: none; padding: 0 4px; border-radius: 2px; }
+.legend del { background: var(--penbg); color: var(--pen); padding: 0 4px; border-radius: 2px; }
+.archive { margin: 8px 0 18px; border: 1px dashed var(--line); border-radius: 10px; padding: 0 14px; }
+.archive > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--muted); }
+.archive[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; margin-bottom: 8px; }
+.ov { max-width: 80ch; }
+.ov p, .ov li { max-width: 74ch; }
+.order li, .notes li { margin-bottom: 6px; }
+a { color: var(--accent); }
+.hide { display: none !important; }
+@media (max-width: 820px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  nav.tabs { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .tab { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; background: var(--surface); }
+  .tab[aria-current="true"] { border-color: var(--accent); }
+  .meta { grid-template-columns: minmax(0, 1fr); }
+  .card { padding: 14px 14px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<style>
+.guide { border-left-color: var(--accent); background: var(--accentbg); }
+.guide h4 { color: var(--accent); }
+.plist { display: flex !important; flex-wrap: wrap; gap: 6px 14px !important; }
+.plist .pt { font-size: 14.5px; }
+.verdict { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--warnbg); color: var(--warn); }
+ol.principles li { margin-bottom: 8px; }
+.ptag { font-family: var(--font-serif); font-style: italic; color: var(--muted); font-size: 13.5px; }
+</style>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Chapter 5, Section 5.2</h1>
+      <p class="sub">6 cards on the figures and the text of Section 5.2. Each carries a recommendation and the proposed LaTeX as tracked changes.</p>
+    </div>
+    <div class="progress" aria-label="Progress">
+      <div class="bar"><i class="a" id="bar-a"></i><i class="c" id="bar-c"></i><i class="r" id="bar-r"></i></div>
+      <div class="txt" id="prog-txt">0 of 6 answered</div>
+    </div>
+  </header>
+  <div class="shell">
+    <nav class="tabs" aria-label="Sections"><a class="tab" href="#overview" data-tab="overview">Overview</a><a class="tab" href="#s52" data-tab="s52">Section 5.2 <span class="n">6</span></a><a class="tab" href="#list" data-tab="list">All cards</a></nav>
+    <main>
+      <div class="toolbar" id="toolbar" hidden>
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="open" aria-pressed="false">Open</button>
+        <button type="button" data-f="approve" aria-pressed="false">Approved</button>
+        <button type="button" data-f="change" aria-pressed="false">Change</button>
+        <button type="button" data-f="reject" aria-pressed="false">Rejected</button>
+        <label for="sizef" class="sr" style="position:absolute;left:-9999px">Size</label>
+        <select id="sizef"><option value="all">Any size</option><option value="quick">Quick edits</option><option value="moderate">Moderate</option><option value="structural">Structural</option></select>
+      </div>
+<section class="panel" id="p-overview" data-panel="overview" hidden><div class="phead"><h2>Overview</h2><p>Review of Section 5.2 of Chapter 5: the two figures and the text, and whether they can be merged.</p></div>
+<h2>Answer to the question</h2>
+<ul class="notes">
+<li><b>Merge the two figures into one</b> (<a href="#FV-01" data-goto="FV-01">FV-01</a>). The loop figure already holds the second half of the cascade figure; the only thing the cascade adds is the fixed variables, which go into the merged figure as a dashed box feeding the flight directly. Nothing of the present information is lost.</li>
+<li>The text then follows the figure: define the ascent case first (<a href="#FV-02" data-goto="FV-02">FV-02</a>), cite the figure in the loop paragraph (<a href="#FV-04" data-goto="FV-04">FV-04</a>), and put the search method after the loops (<a href="#FV-05" data-goto="FV-05">FV-05</a>).</li>
+</ul>
+<h2>Decide first</h2>
+<ul class="notes">
+<li><a href="#FV-01" data-goto="FV-01">FV-01</a> decides the other three; FV-02 and FV-04 only make sense with it.</li>
+<li><a href="#FV-03" data-goto="FV-03">FV-03</a> needs one fact from you: what &ldquo;starting point&rdquo; of a law stands for.</li>
+</ul>
+<h2>Cards</h2><div class="tablewrap"><table class="mini"><tr><th>Tab</th><th>Cards</th><th>What is checked</th></tr><tr><td><a href="#s52" data-tab="s52">Section 5.2</a></td><td>6</td><td>Figures and text of Section 5.2, Free Variables and the Optimization Loop.</td></tr></table></div>
+<h2>Files the proposed edits touch</h2><div class="tablewrap"><table class="mini"><tr><th>File</th><th>Cards</th></tr><tr><td><code>Thesis_Implementation.tex</code></td><td><a href="#FV-01" data-goto="FV-01">FV-01</a> <a href="#FV-02" data-goto="FV-02">FV-02</a> <a href="#FV-03" data-goto="FV-03">FV-03</a> <a href="#FV-04" data-goto="FV-04">FV-04</a> <a href="#FV-05" data-goto="FV-05">FV-05</a> <a href="#FV-06" data-goto="FV-06">FV-06</a></td></tr></table></div>
+<p class="note">9 edits in total. Every removed passage was checked to occur exactly once in the current source, and no two edits overlap.</p>
+<ul class="notes" hidden><li><a href="#FV-02" data-goto="FV-02">FV-02</a> and <a href="#FV-01" data-goto="FV-01">FV-01</a>: the first paragraph no longer cites the cascade figure, so that figure has to go with it.</li><li><a href="#FV-04" data-goto="FV-04">FV-04</a> and <a href="#FV-01" data-goto="FV-01">FV-01</a>: the loop paragraph becomes the place that cites the single, merged figure.</li><li><a href="#FV-05" data-goto="FV-05">FV-05</a> and <a href="#FV-04" data-goto="FV-04">FV-04</a>: both edit the same stretch of the section; the order of paragraphs assumes FV-04.</li></ul>
+</section>
+<section class="panel" id="p-s52" data-panel="s52" hidden><div class="phead"><h2>Section 5.2</h2><p>Figures and text of Section 5.2, Free Variables and the Optimization Loop.</p></div><article class="card" id="FV-01" data-id="FV-01" data-size="structural"><header><div class="idrow"><span class="idchip">FV-01</span><span class="pg">Ch 5 §5.2, Figures free_variables_cascade and optimization_loop (l.288&ndash;308)</span><span class="size s-structural">Structural</span><span class="status" data-status>Open</span></div><h3>Two figures say one thing: merge them into one</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 11</span><div class="pt">Be concise without losing precision</div></li><li><span class="kind">Principle 7</span><div class="pt">Progress argumentatively</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>Figure 5.x (<code>free_variables_cascade.png</code>) has three boxes and a dashed &ldquo;Fixed variables&rdquo; box: variables of the ascent, then the ascent case fixes some, then the guidance law adds its own, giving the design vector <b>x</b>. Figure 5.y (<code>optimization_loop.png</code>) shows the optimizer sending <b>x</b> to two boxes, &ldquo;Free variables of the architecture&rdquo; and &ldquo;Variables added by the guidance law&rdquo;, which feed &ldquo;Ascent flown&rdquo;, whose final state gives the cost <i>J</i>(<b>x</b>) back to the optimizer.</p></section><section class="blk"><h4>Reading</h4><p>The second figure already contains the second half of the first: the two sources of <b>x</b>. What the first adds is the narrowing, and the fixed variables, which the loop figure leaves out although they enter every flight. The caption and the text of the first figure say what its boxes say, so it carries no information of its own (principle 11). Both PNGs also still read &ldquo;architecture&rdquo;, against the Ascent Case naming.</p></section><section class="blk rec"><h4>Recommendation</h4><p>One figure, read left to right: <i>Variables of the ascent</i> &rarr; <i>Ascent case fixes some</i> (dashed box &ldquo;Fixed variables&rdquo;, with an arrow straight into &ldquo;Ascent flown&rdquo;) &rarr; <i>Variables left free</i> + <i>added by the guidance law</i> = <b>x</b> &rarr; Optimizer (outer loop) &harr; inner loop (&ldquo;Ascent flown&rdquo;) &rarr; <i>J</i>(<b>x</b>). It keeps the label <code>fig:optimization_loop</code> and the new file name <code>ascent_optimization_loop.png</code>; the cascade figure and its label are removed. The caption below says what each stage is.</p></section><section class="blk"><h4>Note</h4><p>Alternative if you prefer two figures: keep both and only rebuild them with the new wording. I do not recommend it; the second would still need the fixed variables added.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff"><del>\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/free_variables_cascade.png}
+  \caption{From the free variables of the problem to the design vector. Each ascent case fixes some of the variables, the guidance law chosen adds its own, and what is still free is optimized.}
+  \label{fig:free_variables_cascade}
+\end{figure}
+
+</del></div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details><details class="diffbox" open><summary><span class="dl">Edit 2 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff"><del>\includegraphics[width=\linewidth]{Figures/optimization_loop.png}</del><ins>\includegraphics[width=\linewidth]{Figures/ascent_optimization_loop.png}</ins>
+<del>\caption{The</del><ins>\caption{From</ins> <del>outer</del><ins>the</ins> <del>optimization</del><ins>variables</ins> <del>loop</del><ins>of the ascent to the cost. The ascent case fixes some variables, which enter every flight unchanged; the guidance law adds its own,</ins> and <del>the</del><ins>what</ins> <del>inner</del><ins>is</ins> <del>simulation</del><ins>still</ins> <del>loop,</del><ins>free</ins> <del>with</del><ins>is</ins> the design vector <del>$\mathbf{x}$</del><ins>$\mathbf{x}$. In the outer loop the optimizer proposes $\mathbf{x}$; in the inner loop one ascent is flown with it,</ins> and the cost <del>function</del><ins>$J$</ins> <del>$J$.}</del><ins>computed from the final state is returned to the optimizer.}</ins></div><div class="ibtns" data-item="e1" role="group" aria-label="Decision for edit 2"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="3" spellcheck="false" aria-label="Edit 1"></textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details><details class="edbox"><summary><span class="dl">Edit 2 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="1" hidden>edited</span></summary><textarea class="edta" data-i="1" rows="3" spellcheck="false" aria-label="Edit 2">\includegraphics[width=\linewidth]{Figures/ascent_optimization_loop.png}
+\caption{From the variables of the ascent to the cost. The ascent case fixes some variables, which enter every flight unchanged; the guidance law adds its own, and what is still free is the design vector $\mathbf{x}$. In the outer loop the optimizer proposes $\mathbf{x}$; in the inner loop one ascent is flown with it, and the cost $J$ computed from the final state is returned to the optimizer.}</textarea><button type="button" class="edreset" data-i="1">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, §5.2: the cascade figure is removed and the loop figure is replaced. The new PNG is built with <code>dev-notes/figures/fig_optimization_loop.py</code> in the code repo and copied to <code>Figures/</code> when you approve.</p></div><div><h4>What else is affected</h4><ul><li><b>Linked to <a href="#FV-02" data-goto="FV-02">FV-02</a>:</b> the first paragraph no longer cites the cascade figure, so that figure has to go with it.</li><li><b>Linked to <a href="#FV-04" data-goto="FV-04">FV-04</a>:</b> the loop paragraph becomes the place that cites the single, merged figure.</li><li>Ascent Case wording in the figure is fixed by the rebuild (&ldquo;ascent case&rdquo; in place of &ldquo;architecture&rdquo;).</li><li>The list of figures loses one entry.</li><li>FV-02 and FV-04 carry the text that goes with this change.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-01"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-01"><span>Your comment</span><textarea id="cm-FV-01" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article><article class="card" id="FV-02" data-id="FV-02" data-size="moderate"><header><div class="idrow"><span class="idchip">FV-02</span><span class="pg">Ch 5 §5.2, first two paragraphs (l.284&ndash;286)</span><span class="size s-moderate">Moderate</span><span class="status" data-status>Open</span></div><h3>The figure is cited before &ldquo;ascent case&rdquo; is defined, and the reduction is told in the wrong order</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 5</span><div class="pt">Define before use, and say how it is measured</div></li><li><span class="kind">Principle 2</span><div class="pt">State the main proposition early</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>&ldquo;&hellip; any combination of their values and options defines an ascent. Figure&nbsp;5.x shows how this space is reduced, step by step, to the <i>design vector</i> x&hellip;&rdquo; The next paragraph then says the best trajectory is not sought, the problem is reduced, and a set of such choices is an <i>ascent case</i>.</p></section><section class="blk"><h4>Reading</h4><p>The reader is shown the end of the reduction (the design vector) in a figure before being told that a reduction is made, why, and what an ascent case is. The two terms are the ones the whole chapter rests on, and Chapters 1 and 4 point here for both (principles 5 and 2: define before use, proposition first).</p></section><section class="blk rec"><h4>Recommendation</h4><p>Join the two paragraphs: free variables, then why they cannot all be searched, then the reduction, then the definition of an ascent case. The figure moves to the loop paragraph (FV-04), where the design vector is used.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 1</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff">The variables of Section~\ref{sec:capabilities} that the code does not fix are \emph{free}: any combination of their values and options defines an ascent. <del>Figure~\ref{fig:free_variables_cascade} shows how this space is reduced, step by step, to the \emph{design vector} $\mathbf{x}$, the variables that are optimized.
+
+</del>Searching all <del>the</del><ins>of</ins> <del>free variables</del><ins>them</ins> together is beyond the computational budget of this work, so the best possible trajectory over the whole space is not sought. The problem is reduced instead: some variables are fixed, either arbitrarily or from the literature, and the rest are left to be optimized. A set of such choices is an \emph{ascent case}.</div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="3" spellcheck="false" aria-label="Edit 1">The variables of Section~\ref{sec:capabilities} that the code does not fix are \emph{free}: any combination of their values and options defines an ascent. Searching all of them together is beyond the computational budget of this work, so the best possible trajectory over the whole space is not sought. The problem is reduced instead: some variables are fixed, either arbitrarily or from the literature, and the rest are left to be optimized. A set of such choices is an \emph{ascent case}.</textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, the first two paragraphs of §5.2, merged into one.</p></div><div><h4>What else is affected</h4><ul><li><b>Depends on <a href="#FV-01" data-goto="FV-01">FV-01</a>:</b> the first paragraph no longer cites the cascade figure, so that figure has to go with it.</li><li>The text of the paragraph that introduces the design vector (&ldquo;What remains free&hellip;&rdquo;) is unchanged and now follows directly.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-02"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-02"><span>Your comment</span><textarea id="cm-FV-02" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article><article class="card" id="FV-03" data-id="FV-03" data-size="quick"><header><div class="idrow"><span class="idchip">FV-03</span><span class="pg">Ch 5 §5.2, paragraph on the guidance law (l.295)</span><span class="size s-quick">Quick</span><span class="status" data-status>Open</span></div><h3>&ldquo;A starting point and a target&rdquo; are called variables to decide, but not whose</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 5</span><div class="pt">Define before use, and say how it is measured</div></li><li><span class="kind">Principle 4</span><div class="pt">One stable name per concept</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>&ldquo;Every law needs a starting point and a target to guide the vehicle to, and both are variables to decide. A closed-loop law determines its remaining variables by itself&hellip;&rdquo;</p></section><section class="blk"><h4>Reading</h4><p>The reader cannot tell if these two are variables that the law adds to the design vector, like the constants of an open-loop law in the next sentences, or ascent variables of Section 5.1 (the target orbit is listed there among the mission variables). If they are the second, the sentence does not belong to the list of what the law adds, and the word &ldquo;remaining&rdquo; after it has nothing to be the remainder of (principle 5).</p></section><section class="blk rec"><h4>Recommendation</h4><p>Say that both are ascent variables already defined in Section 5.1, which the ascent case fixes or leaves free like any other; the law adds only what follows.</p></section><section class="blk"><h4>Note</h4><p>This card needs one fact from you: what &ldquo;starting point&rdquo; stands for. If it is something the law itself adds, the sentence should move to the list that follows instead.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 1</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff">Every law needs a starting point and a target to guide the vehicle <del>to, and</del><ins>to;</ins> both are <ins>ascent </ins>variables <del>to</del><ins>of</ins> <del>decide.</del><ins>Section~\ref{ssec:cap_guidance}, and the ascent case fixes them or leaves them free like any other.</ins></div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="3" spellcheck="false" aria-label="Edit 1">Every law needs a starting point and a target to guide the vehicle to; both are ascent variables of Section~\ref{ssec:cap_guidance}, and the ascent case fixes them or leaves them free like any other.</textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, one sentence in §5.2.</p></div><div><h4>What else is affected</h4><ul><li>I assumed that the starting point of a law is the hand-off or ignition variable of Section 5.1; please confirm, or tell me what you meant, before approving.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-03"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-03"><span>Your comment</span><textarea id="cm-FV-03" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article><article class="card" id="FV-04" data-id="FV-04" data-size="quick"><header><div class="idrow"><span class="idchip">FV-04</span><span class="pg">Ch 5 §5.2, first sentence of the loop paragraph (l.301)</span><span class="size s-quick">Quick</span><span class="status" data-status>Open</span></div><h3>&ldquo;Once an ascent case has <i>fixed</i> the design vector&rdquo; says the opposite of what an ascent case does</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 9</span><div class="pt">Match the strength of claims to the evidence</div></li><li><span class="kind">Principle 5</span><div class="pt">Define before use, and say how it is measured</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>&ldquo;Once an ascent case has fixed the design vector <b>x</b>, the computation of Figure&nbsp;5.y chooses its value, in two nested loops.&rdquo;</p></section><section class="blk"><h4>Reading</h4><p>An ascent case fixes variables and leaves <b>x</b> free; if <b>x</b> were fixed, there would be nothing to choose. The sentence also carries the first citation of the (merged) figure, which the loop paragraph should open with now that the cascade is gone.</p></section><section class="blk rec"><h4>Recommendation</h4><p>Use &ldquo;defined&rdquo; and open the paragraph with the figure, which now shows the whole path from the variables to the cost.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 1</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff"><ins>Figure~\ref{fig:optimization_loop} summarizes the reduction and the search. </ins>Once an ascent case has <del>fixed</del><ins>defined</ins> the design vector $\mathbf{x}$, <del>the computation of Figure~\ref{fig:optimization_loop} chooses </del>its <del>value,</del><ins>value is chosen</ins> in two nested loops.</div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="3" spellcheck="false" aria-label="Edit 1">Figure~\ref{fig:optimization_loop} summarizes the reduction and the search. Once an ascent case has defined the design vector $\mathbf{x}$, its value is chosen in two nested loops.</textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, one sentence in §5.2.</p></div><div><h4>What else is affected</h4><ul><li><b>Depends on <a href="#FV-01" data-goto="FV-01">FV-01</a>:</b> the loop paragraph becomes the place that cites the single, merged figure.</li><li><b>Linked to <a href="#FV-05" data-goto="FV-05">FV-05</a>:</b> both edit the same stretch of the section; the order of paragraphs assumes FV-04.</li><li>Depends on the merged figure of FV-01 for the citation to make sense.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-04"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-04"><span>Your comment</span><textarea id="cm-FV-04" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article><article class="card" id="FV-05" data-id="FV-05" data-size="moderate"><header><div class="idrow"><span class="idchip">FV-05</span><span class="pg">Ch 5 §5.2, paragraph on the number of variables (l.299) and last sentence (l.310)</span><span class="size s-moderate">Moderate</span><span class="status" data-status>Open</span></div><h3>How <b>x</b> is searched is told before the loop that does the searching; the modularity sentence is loose</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 7</span><div class="pt">Progress argumentatively</div></li><li><span class="kind">Principle 8</span><div class="pt">Vary rhythm by function, not terminology</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>The paragraph &ldquo;The number of variables in <b>x</b> decides how it is searched. With one or two, the grid search with Brent refinement is used; with more&hellip; the particle swarm&hellip;&rdquo; sits between the definition of <b>x</b> and the description of the two loops. The section ends: &ldquo;The separation is deliberate to ensure the modularity of this simulator.&rdquo;</p></section><section class="blk"><h4>Reading</h4><p>The choice of search method is a property of the optimizer, the outer loop, which has not been introduced when the paragraph is read. Placed after the loops, the section goes from definition, to computation, to its consequence, and ends by pointing at the ascent cases, which is the closing it needs (principle 10). The last sentence has an unfinished purpose (&ldquo;to ensure&rdquo; what the separation does) and &ldquo;this simulator&rdquo; is vaguer than the context allows (principles 8 and 11).</p></section><section class="blk rec"><h4>Recommendation</h4><p>Move the paragraph to the end of the section, unchanged, and reword the modularity sentence so that it says what the separation allows.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff"><del>The number of variables in $\mathbf{x}$ decides how it is searched. With one or two, the grid search with Brent refinement is used; with more, its cost grows exponentially with the number of variables and the particle swarm is used instead, followed by a local refinement of the results found (Section~\ref{sec:optimization_algorithms}). Fixing variables is therefore what makes the optimization possible, and the choice of what to fix is what distinguishes one ascent case from another.
+
+</del></div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details><details class="diffbox" open><summary><span class="dl">Edit 2 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff">The separation is <del>deliberate</del><ins>deliberate: it keeps the simulator modular, so that the optimizer or the guidance law can be changed without touching the other.
+
+The number of variables in $\mathbf{x}$ decides how it is searched. With one or two, the grid search with Brent refinement is used; with more, its cost grows exponentially with the number of variables and the particle swarm is used instead, followed by a local refinement of the results found (Section~\ref{sec:optimization_algorithms}). Fixing variables is therefore what makes the optimization possible, and the choice of what</ins> to <del>ensure</del><ins>fix</ins> <del>the</del><ins>is</ins> <del>modularity</del><ins>what</ins> <del>of</del><ins>distinguishes</ins> <del>this</del><ins>one</ins> <del>simulator.</del><ins>ascent case from another.</ins></div><div class="ibtns" data-item="e1" role="group" aria-label="Decision for edit 2"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="3" spellcheck="false" aria-label="Edit 1"></textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details><details class="edbox"><summary><span class="dl">Edit 2 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="1" hidden>edited</span></summary><textarea class="edta" data-i="1" rows="4" spellcheck="false" aria-label="Edit 2">The separation is deliberate: it keeps the simulator modular, so that the optimizer or the guidance law can be changed without touching the other.
+
+The number of variables in $\mathbf{x}$ decides how it is searched. With one or two, the grid search with Brent refinement is used; with more, its cost grows exponentially with the number of variables and the particle swarm is used instead, followed by a local refinement of the results found (Section~\ref{sec:optimization_algorithms}). Fixing variables is therefore what makes the optimization possible, and the choice of what to fix is what distinguishes one ascent case from another.</textarea><button type="button" class="edreset" data-i="1">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, §5.2: the paragraph moves two paragraphs down, the last sentence is reworded.</p></div><div><h4>What else is affected</h4><ul><li><b>Depends on <a href="#FV-04" data-goto="FV-04">FV-04</a>:</b> both edit the same stretch of the section; the order of paragraphs assumes FV-04.</li><li>The commented-out cost sentence below the modularity sentence is handled in FV-06.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-05"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-05"><span>Your comment</span><textarea id="cm-FV-05" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article><article class="card" id="FV-06" data-id="FV-06" data-size="quick"><header><div class="idrow"><span class="idchip">FV-06</span><span class="pg">Ch 5 §5.2 heading and two commented blocks (l.278&ndash;282, l.311)</span><span class="size s-quick">Quick</span><span class="status" data-status>Open</span></div><h3>The title repeats the name of §5.3, and two commented-out blocks remain</h3></header><section class="prof guide"><h4>Writing guide</h4><ul class="plist"><li><span class="kind">Principle 4</span><div class="pt">One stable name per concept</div></li><li><span class="kind">Principle 1</span><div class="pt">Orient the reader first</div></li></ul></section><section class="blk"><h4>What it refers to</h4><p>&ldquo;5.2 Free Variables, Ascent Cases and the Optimization Loop&rdquo; and &ldquo;5.3 Ascent Cases&rdquo;. Under the heading, a commented introduction (&ldquo;The guidance laws of Chapter 4 leave some quantities free&hellip;&rdquo;); under the last paragraph, a commented sentence on what the cost scores.</p></section><section class="blk"><h4>Reading</h4><p>Two sections of one chapter carry the same words in their titles, while 5.2 is about the free variables and the loop and 5.3 about the cases themselves (principle 4). The commented blocks are leftovers that a later reader would take for text to be restored; the cost sentence is already said by the loop paragraph (&ldquo;the cost $J$ is computed from the final state&rdquo;), and its form is given with each optimizer in Chapter 3.</p></section><section class="blk rec"><h4>Recommendation</h4><p>Retitle 5.2 &ldquo;Free Variables and the Optimization Loop&rdquo; and delete both commented blocks. The two labels on the heading stay, since the Appendix, Chapter 4 and Chapter 6 use <code>sec:optimization</code>.</p></section><section class="blk"><h4>Proposed change in context</h4><p class="legend"><del>Red</del> is removed from the current text, <ins>green</ins> is added. Every removed passage was checked to occur exactly once in the current source.</p><details class="diffbox" open><summary><span class="dl">Edit 1 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff">\section{Free <del>Variables, Ascent Cases</del><ins>Variables</ins> and the Optimization Loop}
+\label{sec:free_variables}
+\label{sec:optimization}
+
+<del>%The guidance laws of Chapter~\ref{chapter:guidance} leave some quantities free. Chapter~\ref{chapter:optimization_background} posed the choice of these quantities as an optimal control problem and presented the methods that solve it; this section sets out how they are applied.
+
+</del></div><div class="ibtns" data-item="e0" role="group" aria-label="Decision for edit 1"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details><details class="diffbox" open><summary><span class="dl">Edit 2 of 2</span><span class="df">Thesis_Implementation.tex</span></summary><div class="diff"><del>
+%and a comparison between results changes one of them at a time. The cost scores the final state of the flight, the propellant it needed to reach the target orbit and the terminal errors it leaves; its form is given with each optimizer of Section~\ref{ssec:cost_function}.</del></div><div class="ibtns" data-item="e1" role="group" aria-label="Decision for edit 2"><span>This edit:</span><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div></details></section><section class="blk edit"><h4>Edit the proposed text</h4><p class="legend">Change the LaTeX to what you want; it is saved with your answer and is what I apply. The tracked-change view above does not update.</p><details class="edbox"><summary><span class="dl">Edit 1 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="0" hidden>edited</span></summary><textarea class="edta" data-i="0" rows="6" spellcheck="false" aria-label="Edit 1">\section{Free Variables and the Optimization Loop}
+\label{sec:free_variables}
+\label{sec:optimization}
+
+</textarea><button type="button" class="edreset" data-i="0">Reset to the proposal</button></details><details class="edbox"><summary><span class="dl">Edit 2 (Thesis_Implementation.tex)</span><span class="edflag" data-edflag="1" hidden>edited</span></summary><textarea class="edta" data-i="1" rows="3" spellcheck="false" aria-label="Edit 2"></textarea><button type="button" class="edreset" data-i="1">Reset to the proposal</button></details></section><section class="meta"><div><h4>Where the change is made</h4><p><code>Thesis_Implementation.tex</code>, the heading of §5.2 and the end of the section.</p></div><div><h4>What else is affected</h4><ul><li>The chapter introduction (&ldquo;Section 5.2 reduces them to a design vector&hellip;&rdquo;) already fits the new title.</li></ul></div></section><footer class="decide"><div class="btns" role="group" aria-label="Decision for FV-06"><button type="button" data-d="approve">Approve</button><button type="button" data-d="change">Change</button><button type="button" data-d="reject">Reject</button></div><div class="impl"><button type="button" class="implbtn" data-impl aria-pressed="false">Implement this card</button><span class="implnote" data-implnote>Sends only this card to Claude, who implements it at once.</span></div><label class="cmt" for="cm-FV-06"><span>Your comment</span><textarea id="cm-FV-06" rows="2" placeholder="Optional: your version, a condition, or why"></textarea></label><div class="saved" data-saved aria-live="polite"></div></footer></article></section>
+<section class="panel" id="p-list" data-panel="list" hidden><div class="phead"><h2>All cards</h2><p>Every card in one list, by tab.</p></div><div class="tablewrap"><table class="mini"><tr><th>Card</th><th>Size</th><th>Where</th><th>Problem</th></tr><tr><th colspan="4">Section 5.2</th></tr><tr><td><a href="#FV-01" data-goto="FV-01">FV-01</a></td><td>Structural</td><td>Ch 5 §5.2, Figures free_variables_cascade and optimization_loop (l.288&ndash;308)</td><td>Two figures say one thing: merge them into one</td></tr><tr><td><a href="#FV-02" data-goto="FV-02">FV-02</a></td><td>Moderate</td><td>Ch 5 §5.2, first two paragraphs (l.284&ndash;286)</td><td>The figure is cited before &ldquo;ascent case&rdquo; is defined, and the reduction is told in the wrong order</td></tr><tr><td><a href="#FV-03" data-goto="FV-03">FV-03</a></td><td>Quick</td><td>Ch 5 §5.2, paragraph on the guidance law (l.295)</td><td>&ldquo;A starting point and a target&rdquo; are called variables to decide, but not whose</td></tr><tr><td><a href="#FV-04" data-goto="FV-04">FV-04</a></td><td>Quick</td><td>Ch 5 §5.2, first sentence of the loop paragraph (l.301)</td><td>&ldquo;Once an ascent case has <i>fixed</i> the design vector&rdquo; says the opposite of what an ascent case does</td></tr><tr><td><a href="#FV-05" data-goto="FV-05">FV-05</a></td><td>Moderate</td><td>Ch 5 §5.2, paragraph on the number of variables (l.299) and last sentence (l.310)</td><td>How <b>x</b> is searched is told before the loop that does the searching; the modularity sentence is loose</td></tr><tr><td><a href="#FV-06" data-goto="FV-06">FV-06</a></td><td>Quick</td><td>Ch 5 §5.2 heading and two commented blocks (l.278&ndash;282, l.311)</td><td>The title repeats the name of §5.3, and two commented-out blocks remain</td></tr></table></div></section>
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var IDS = ["FV-01", "FV-02", "FV-03", "FV-04", "FV-05", "FV-06"];
+  var SECOF = {"FV-01": "s52", "FV-02": "s52", "FV-03": "s52", "FV-04": "s52", "FV-05": "s52", "FV-06": "s52"};
+  var TOTAL = 6;
+  var LS = "wr52-state-v1";
+  var state = {};      // id -> {decision, comment, at, pending}
+  var dbRef = null;
+  var timers = {};
+  var retry = {};
+  var filter = "all", sizeFilter = "all";
+
+  function lsGet() { try { return JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) { return {}; } }
+  function lsSet() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function hhmm(iso) { try { var d = new Date(iso); return d.toTimeString().slice(0, 5); } catch (e) { return ""; } }
+
+  var NAMES = { approve: "Approved", change: "Change", reject: "Rejected", "": "Open" };
+
+  function paint(id) {
+    var card = document.getElementById(id); if (!card) return;
+    var s = state[id] || {};
+    var d = s.decision || "";
+    card.setAttribute("data-state", d);
+    $("[data-status]", card).textContent = NAMES[d] || "Open";
+    $$(".btns button", card).forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-d") === d)); });
+    $$(".edta", card).forEach(function (e) {
+      var i = e.getAttribute("data-i"), v = (s.edits || {})[i];
+      var cur = (v === undefined) ? e.defaultValue : v;
+      if (document.activeElement !== e && e.value !== cur) e.value = cur;
+      var fl = $('[data-edflag="' + i + '"]', card); if (fl) fl.hidden = (e.value === e.defaultValue);
+    });
+    $$(".ibtns", card).forEach(function (g) {
+      var cur = (s.items || {})[g.getAttribute("data-item")] || "";
+      $$("button", g).forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-d") === cur)); });
+    });
+    var ib = $("[data-impl]", card), inote = $("[data-implnote]", card);
+    if (ib) {
+      var on = !!s.implement;
+      ib.setAttribute("aria-pressed", String(on));
+      ib.textContent = (on && sendInfo[id + "!"]) ? "Retry sending to Claude" : on ? "Implementation requested (click to cancel)" : "Implement this card";
+      if (inote) inote.textContent = (sendInfo[id] && on) ? sendInfo[id] : on ? "Queued " + hhmm(s.implement) + ". Click to cancel, or tell Claude to implement it." : "Sends only this card to Claude, who implements it at once.";
+    }
+    var ta = $(".cmt textarea", card);
+    if (ta && document.activeElement !== ta && ta.value !== (s.comment || "")) ta.value = s.comment || "";
+    var sv = $("[data-saved]", card);
+    if (s.pending) { sv.textContent = dbRef ? "Saving…" : "Kept on this device"; sv.className = "saved warn"; }
+    else if (s.at && (d || s.comment || s.implement || Object.keys(s.edits || {}).length)) { sv.textContent = "Saved " + hhmm(s.at); sv.className = "saved"; }
+    else { sv.textContent = ""; sv.className = "saved"; }
+    applyFilter(card);
+  }
+
+  function applyFilter(card) {
+    var d = (state[card.id] || {}).decision || "";
+    var okS = filter === "all" || (filter === "open" ? d === "" : d === filter);
+    var okZ = sizeFilter === "all" || card.getAttribute("data-size") === sizeFilter;
+    card.classList.toggle("hide", !(okS && okZ));
+  }
+
+  function progress() {
+    var a = 0, c = 0, r = 0;
+    IDS.forEach(function (id) { var d = (state[id] || {}).decision; if (d === "approve") a++; else if (d === "change") c++; else if (d === "reject") r++; });
+    $("#bar-a").style.width = (100 * a / TOTAL) + "%";
+    $("#bar-c").style.width = (100 * c / TOTAL) + "%";
+    $("#bar-r").style.width = (100 * r / TOTAL) + "%";
+    $("#prog-txt").textContent = (a + c + r) + " of " + TOTAL + " answered: " + a + " approved, " + c + " change, " + r + " rejected";
+  }
+
+  function push(id) {
+    var s = state[id]; if (!s || !s.pending) return;
+    if (!dbRef) { paint(id); return; }
+    var body = { decision: s.decision || "", comment: s.comment || "", edits: s.edits || {}, items: s.items || {}, implement: s.implement || "", at: s.at };
+    dbRef.collection("reviews").doc(id).set(body).then(function () {
+      if (state[id] && state[id].at === body.at) { state[id].pending = false; lsSet(); }
+      retry[id] = 0; paint(id);
+    }).catch(function () {
+      retry[id] = Math.min((retry[id] || 0) + 1, 6);
+      paint(id);
+      clearTimeout(timers[id]);
+      timers[id] = setTimeout(function () { push(id); }, 1500 * Math.pow(2, retry[id]));
+    });
+  }
+
+  var sendInfo = {};
+  function sendToClaude(id, btn) {
+    sendInfo[id] = "Sending to Claude…"; paint(id);
+    var cl = window.claude;
+    var fail = function (m) { sendInfo[id] = m; sendInfo[id + "!"] = true; paint(id); };
+    if (!cl || !cl.use) { fail("Could not reach Claude from this page. Click again to retry, or tell Claude in chat."); return; }
+    cl.use("comments").then(function (c) {
+      if (!c || !c.sendToClaude) { fail("Sending to Claude is not available here. Tell Claude in chat to implement " + id + "."); return; }
+      return c.anchorFor(btn).then(function (anchor) {
+        return c.sendToClaude({ anchor: anchor, text: "Implement card " + id + " now. Read its decision, comment and edited drafts from the reviews database and apply only this card." });
+      }).then(function () {
+        sendInfo[id] = "Sent to Claude at " + hhmm(new Date().toISOString()) + ". Claude is implementing " + id + "; the progress message appears in the chat."; paint(id);
+      });
+    }).catch(function (e) {
+      var code = e && e.code;
+      fail(code === "claude_unavailable" ? "No Claude session is listening to this page now. Tell Claude in chat to implement " + id + "." :
+           code === "consent_required" ? "Allow the page to comment as you, then click again." :
+           code === "rate_limited" ? "Too fast; wait a moment and click again." :
+           "Send failed (" + (code || "error") + "). Click again to retry, or tell Claude in chat.");
+    });
+  }
+
+  function change(id, patch) {
+    var s = state[id] || { decision: "", comment: "" };
+    for (var k in patch) s[k] = patch[k];
+    s.at = new Date().toISOString(); s.pending = true;
+    state[id] = s; lsSet(); paint(id); progress();
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(function () { push(id); }, 600);
+  }
+
+  function wire() {
+    $$(".card").forEach(function (card) {
+      var id = card.id;
+      $$(".btns button", card).forEach(function (b) {
+        b.addEventListener("click", function () {
+          var d = b.getAttribute("data-d");
+          change(id, { decision: ((state[id] || {}).decision === d) ? "" : d });
+        });
+      });
+      $$(".ibtns button", card).forEach(function (b) {
+        b.addEventListener("click", function () {
+          var k = b.parentNode.getAttribute("data-item"), d = b.getAttribute("data-d");
+          var it = JSON.parse(JSON.stringify((state[id] || {}).items || {}));
+          if (it[k] === d) delete it[k]; else it[k] = d;
+          change(id, { items: it });
+        });
+      });
+      var ib = $("[data-impl]", card);
+      if (ib) ib.addEventListener("click", function () {
+        var st = state[id] || {};
+        if (st.implement && !sendInfo[id + "!"]) { sendInfo[id] = ""; change(id, { implement: "" }); return; }
+        sendInfo[id + "!"] = false;
+        if (!st.implement) change(id, { implement: new Date().toISOString() });
+        sendToClaude(id, ib);
+      });
+      var ta = $(".cmt textarea", card);
+      ta.addEventListener("input", function () { change(id, { comment: ta.value }); });
+      function edits() {
+        var o = {};
+        $$(".edta", card).forEach(function (e) { if (e.value !== e.defaultValue) o[e.getAttribute("data-i")] = e.value; });
+        return o;
+      }
+      $$(".edta", card).forEach(function (e) { e.addEventListener("input", function () { change(id, { edits: edits() }); }); });
+      $$(".edreset", card).forEach(function (b) {
+        b.addEventListener("click", function () {
+          var e = $('.edta[data-i="' + b.getAttribute("data-i") + '"]', card);
+          e.value = e.defaultValue; change(id, { edits: edits() });
+        });
+      });
+    });
+    $$(".copy").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var code = b.closest(".tex").querySelector("code");
+        var txt = code.textContent;
+        function fallback() { var r = document.createRange(); r.selectNodeContents(code); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Selected"; setTimeout(function () { b.textContent = "Copy"; }, 1200); }
+        try { navigator.clipboard.writeText(txt).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1200); }, fallback); }
+        catch (e) { fallback(); }
+      });
+    });
+    $$("#toolbar [data-f]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        filter = b.getAttribute("data-f");
+        $$("#toolbar [data-f]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        $$(".card").forEach(applyFilter);
+      });
+    });
+    $("#sizef").addEventListener("change", function (e) { sizeFilter = e.target.value; $$(".card").forEach(applyFilter); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) IDS.forEach(function (id) { if ((state[id] || {}).pending) push(id); }); });
+    window.addEventListener("hashchange", route);
+    $$("[data-goto]").forEach(function (a) { a.addEventListener("click", function () { setTimeout(route, 0); }); });
+  }
+
+  function show(tab, cardId) {
+    $$(".panel").forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== tab; });
+    $$(".tab").forEach(function (t) { t.setAttribute("aria-current", String(t.getAttribute("data-tab") === tab)); });
+    $("#toolbar").hidden = (tab === "overview" || tab === "list");
+    if (cardId) { var c = document.getElementById(cardId); if (c) { c.classList.remove("hide"); var ar = c.closest("details.archive"); if (ar) ar.open = true; c.scrollIntoView(); } }
+    else window.scrollTo(0, 0);
+  }
+  function route() {
+    var h = (location.hash || "").replace(/^#/, "");
+    if (!h) { show("overview"); return; }
+    if (SECOF[h]) { show(SECOF[h], h); return; }
+    if (document.querySelector('[data-panel="' + h + '"]')) { show(h); return; }
+    show("overview");
+  }
+
+  function init() {
+    state = lsGet();
+    IDS.forEach(function (id) { paint(id); });
+    progress(); wire(); route();
+    var cl = window.claude;
+    if (!cl || !cl.use) return;
+    cl.use("db").then(function (db) {
+      if (!db) return;
+      dbRef = db;
+      return db.collection("reviews").get().then(function (snap) {
+        snap.docs.forEach(function (d) {
+          var id = d.id; if (IDS.indexOf(id) < 0) return;
+          var v = d.data() || {};
+          var cur = state[id];
+          if (cur && cur.pending) return;
+          state[id] = { decision: v.decision || "", comment: v.comment || "", edits: v.edits || {}, items: v.items || {}, implement: v.implement || "", at: v.at || "", pending: false };
+        });
+        lsSet();
+        IDS.forEach(function (id) { paint(id); });
+        progress();
+        IDS.forEach(function (id) { if ((state[id] || {}).pending) push(id); });
+      });
+    }).catch(function () { dbRef = null; IDS.forEach(function (id) { if ((state[id] || {}).pending) paint(id); }); });
+  }
+  init();
+})();
+</script>

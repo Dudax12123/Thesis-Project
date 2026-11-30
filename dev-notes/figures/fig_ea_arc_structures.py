@@ -30,12 +30,12 @@ XE = 3.03                  # right end of the longest bar
 
 # rows from the top: (name, [(x0, x1, kind)], impulse x or None)
 ROWS = [
-    ("Apogee check", [(IGN, 1.75, "T"), (1.75, 2.85, "C")], 2.85),
-    ("Coast parameter and indirect optimal control",
+    ("A  Apogee circularization", [(IGN, 1.75, "T"), (1.75, 2.85, "C")], 2.85),
+    ("B  Swarm optimized coast, C  Optimal control",
      [(IGN, 1.70, "T"), (1.70, 2.85, "C"), (2.85, XE, "T")], None),
-    ("Direct insertion", [(IGN, 2.62, "T")], None),
+    ("D  Direct insertion", [(IGN, 2.62, "T")], None),
 ]
-SEG_NAME = "Segmented guidance"
+SEG_NAME = "E  Segmented multi-law guidance"
 HAND = 1.80                # hand-off inside the first thrust arc
 SEG = [(IGN, 2.20, "T"), (2.20, 2.85, "C"), (2.85, XE, "T")]
 

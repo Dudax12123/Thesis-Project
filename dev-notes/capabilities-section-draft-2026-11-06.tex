@@ -1,0 +1,257 @@
+%% Draft 2026-11-06: new opening section of Chapter 5 (Thesis_Implementation.tex),
+%% to go before \section{Free Variables, Architectures and the Optimization Loop}.
+
+\section{Simulator Capabilities}
+\label{sec:capabilities}
+
+Before any case is defined, this section sets out what the simulator can fly. One ascent is defined
+by three groups of variables: those of the model and its environment, those of the rocket, and those
+of the guidance that steers it.
+
+Each variable is of one of four kinds, according to what the simulator allows for it. A \emph{fixed}
+variable is set in the code and cannot be changed; the fixed variables are the limitations of the
+simulator. A \emph{value} is a number the user sets, such as the target altitude.
+
+A \emph{choice}
+lets the user decide between two or more ways in which the simulator can act on a variable: the kick,
+for example, is either an instantaneous jump of the flight-path angle or a triangular ramp of the angle
+of attack. An
+\emph{optimized} variable is chosen by the optimizer within set bounds, and can also be set to a value.
+
+Figure~\ref{fig:ascent_variables} places the guidance variables on the phases of the ascent, and
+Tables~\ref{tab:cap_model} to~\ref{tab:cap_guidance} list every variable of each kind with what the
+simulator allows for it. No value flown is given here: the values belong to the cases of
+Section~\ref{sec:trajectory_framework} and Chapter~\ref{chapter:results_and_discussion}, and the
+settings that select each option are named in Appendix~\ref{chapter:appendix_guidance_options}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ascent_variables_b.png}
+  \caption{The guidance variables on the phases of the ascent. Durations are not to scale.}
+  \label{fig:ascent_variables}
+\end{figure}
+
+\subsection{Model and Ambient Variables}
+\label{ssec:cap_model}
+
+The planet can be modeled at several levels of fidelity. Its shape may be a sphere or an oblate
+ellipsoid, and its gravity field a point mass, a point mass with the $J_2$ term of the oblateness, or a
+full harmonic expansion~\cite{vallado2013fundamentals}. The launch site may lie at any latitude,
+longitude and altitude, and the Earth may rotate or not.
+
+The atmosphere may be absent, exponential with a single scale height, tabulated as in the U.S.
+Standard Atmosphere~\cite{usstandard1976}, or an empirical model that follows season and solar
+activity. Winds may be ignored, given as a profile or drawn as dispersions, and the aerodynamic
+coefficients may depend on the Mach number and the angle of attack.
+
+The vehicle may be a point mass moving in one plane, a point mass moving in three dimensions, or a
+rigid body with attitude dynamics. The Coriolis and centrifugal terms of a rotating frame, the drag
+and the lift may each be carried or left out.
+
+Table~\ref{tab:cap_model} gives which of these the simulator implements: a sphere with point-mass
+gravity, an exponential atmosphere without wind, and a point mass in one plane. The atmosphere, the
+rotation and the Coriolis and centrifugal terms can each be switched off, which isolates the effect of
+each on the ascent (Chapter~\ref{chapter:ascent_background}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Model and ambient variables, and what the simulator allows for each.}
+  \label{tab:cap_model}
+  \begin{tabular}{p{0.28\linewidth} l l p{0.40\linewidth}}
+    \toprule
+    \textbf{Variable} & \textbf{Symbol} & \textbf{Kind} & \textbf{Simulator allows} \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Planet and gravity}} \\
+    \midrule
+    Central body &  & Fixed & Earth \\
+    Planet radius & $R_E$ & Value & Any; spherical, without oblateness \\
+    Gravitational parameter & $\mu$ & Value & Any \\
+    Gravity field & $g$ & Fixed & Point mass, $g=\mu/r^2$ \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Launch site}} \\
+    \midrule
+    Launch latitude & $\phi_0$ & Value & Any; held for the whole flight \\
+    Launch altitude & $h_0$ & Fixed & Sea level \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Earth rotation}} \\
+    \midrule
+    Rotation & $\omega_E$ & Choice & On, at any rate, or off \\
+    Coriolis and centrifugal terms &  & Choice & On or off, with rotation on \\
+    Cross-range motion &  & Fixed & Diagnostic only \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Atmosphere}} \\
+    \midrule
+    Atmosphere &  & Choice & Present or absent \\
+    Density and pressure & $\rho,\ p_a$ & Fixed & Exponential in altitude; $\rho_0$, $p_0$ and $h_s$ take any value \\
+    Wind &  & Fixed & None; the air turns with the Earth \\
+    Mach-number effects &  & Fixed & None on the motion \\
+    Atmosphere exit &  & Choice & An altitude, a dynamic-pressure or an aerothermal-flux threshold \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Force model}} \\
+    \midrule
+    Degrees of freedom &  & Fixed & Three: planar point mass \\
+    Drag &  & Choice & On or off \\
+    Lift &  & Choice & Constant coefficient, on or off \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Rocket Variables}
+\label{ssec:cap_rocket}
+
+A launcher may have one or more stages in series and parallel boosters that burn beside the core.
+Each stage is defined by its structural and propellant masses, the thrust and specific impulse of its
+engines, and the aerodynamic data of the stack; the payload and the fairing complete the mass.
+
+The engine performance may be held at one value, ramped in time, or computed from the ambient
+pressure on the nozzle. The engines may be throttled, shut down and restarted, and a stage may keep a
+propellant reserve. The staging events may be timed or triggered by the state, and the flight may be
+bounded by limits on the dynamic pressure, the acceleration and the heating.
+
+Table~\ref{tab:cap_rocket} gives which of these are implemented. The launcher data are numbers in one
+vehicle file, so any two-stage vehicle in series can be flown by changing them; those of this work are
+given in Table~\ref{tab:stage_params}. The first-stage nozzle exit area, the mass flows and the maximum
+burn time follow from these data and are not set separately.
+
+The engines burn at full thrust, the first stage to depletion, and the second stage restarts once at
+most. No load or heating limit is enforced during the flight; the loads are recorded so that a flight
+can be checked afterwards.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Rocket variables, and what the simulator allows for each.}
+  \label{tab:cap_rocket}
+  \begin{tabular}{p{0.28\linewidth} l l p{0.40\linewidth}}
+    \toprule
+    \textbf{Variable} & \textbf{Symbol} & \textbf{Kind} & \textbf{Simulator allows} \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Launcher data}} \\
+    \midrule
+    Number of stages &  & Fixed & Two, in series; no parallel boosters \\
+    Stage masses & $m_s,\ m_p$ & Value & Structural and propellant mass of each stage \\
+    Fairing mass & $m_F$ & Value & Any; part of the first-stage structural mass \\
+    Thrust and specific impulse & $F,\ I_{sp}$ & Value & First stage at sea level and in vacuum; second stage in vacuum \\
+    Aerodynamic data & $A,\ C_D,\ C_L$ & Value & Reference area and constant coefficients \\
+    Staging delays &  & Value & Separation and second-stage ignition, after MECO \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Simulator decisions}} \\
+    \midrule
+    Payload mass & $m_{PL}$ & Value & Any \\
+    First-stage engine model &  & Choice & Sea-level, vacuum or mean values, a ramp in time, or ambient pressure \\
+    Second-stage engine model &  & Choice & Vacuum values or ambient pressure \\
+    Throttling &  & Fixed & None; full thrust while burning \\
+    Engine restarts &  & Fixed & First stage none; second stage one \\
+    Main-engine cut-off &  & Fixed & First-stage propellant depleted; no reserves \\
+    Ignition and shut-down &  & Fixed & Thrust steps on and off \\
+    Fairing jettison &  & Fixed & At the atmosphere exit \\
+    Load and heating limits &  & Fixed & None enforced during the flight \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Guidance Variables}
+\label{ssec:cap_guidance}
+
+The target may be a circular or an elliptical orbit of any altitude and inclination. The vertical
+rise may end at a set time, altitude or speed, and the pitch-over that follows may be an instantaneous
+change of the flight-path angle or a programmed pitch profile, of a set or an optimized size.
+
+One guidance law may steer the whole ascent, or several in sequence, each handing over to the next at
+an altitude, a time, a speed or a flight event. The command may be the pitch in one plane or the full
+thrust direction.
+
+The first of two laws may aim at orbit insertion, as the last one does, or at a \emph{waypoint}: a
+point along the ascent defined by an altitude, a velocity and a flight-path angle.
+
+A closed-loop law takes its coefficients from the
+state at each update, an open-loop law needs its constants $\mathbf{c}$, and the optimal-control law
+its initial costates $\boldsymbol{\lambda}_0$ (Chapter~\ref{chapter:guidance}); the constants and
+costates may be set or optimized.
+
+The second stage may fly one burn or several separated by coasts. Each burn and coast may end at a
+set time, on a condition of the flight, or on the guidance law's own time-to-go, and the orbit may be
+closed by a finite burn or by impulsive burns.
+
+Table~\ref{tab:cap_guidance} gives which of these are implemented: circular targets, a vertical rise
+set by time, up to two laws commanding the angle of attack and aimed at orbit insertion, without a
+waypoint, and at most one coast. The bounds within
+which a variable is optimized belong to the cases (Section~\ref{sec:trajectory_framework} and Chapter~\ref{chapter:results_and_discussion}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Guidance variables, and what the simulator allows for each. An optimized variable can also be set to a value.}
+  \label{tab:cap_guidance}
+  \begin{tabular}{p{0.28\linewidth} l l p{0.40\linewidth}}
+    \toprule
+    \textbf{Variable} & \textbf{Symbol} & \textbf{Kind} & \textbf{Simulator allows} \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Mission target}} \\
+    \midrule
+    Target altitude & $h_f$ & Value & Any \\
+    Target orbit &  & Fixed & Circular \\
+    Target inclination & $i$ & Value & Any; sets the launch azimuth, which enters no equation of motion \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Lift-off and kick}} \\
+    \midrule
+    Vertical rise & $t_k$ & Value & A duration; not an altitude \\
+    Kick profile &  & Choice & Instantaneous jump of $\gamma$, or a triangular $\alpha$ ramp \\
+    Pitch-over angle & $\gamma_p$ & Optimized & Flight-path angle at the end of the kick \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Steering}} \\
+    \midrule
+    Control variable & $\alpha$ & Fixed & Angle of attack, in the plane of the trajectory \\
+    Guidance law &  & Choice & Eight laws (Chapter~\ref{chapter:guidance}) \\
+    Number of laws &  & Choice & One, or two in sequence \\
+    Hand-off & $h_{\mathrm{ho}}$ & Optimized & At an altitude or at a flight event \\
+    Waypoint &  & Fixed & Orbit insertion for both laws \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Closed-loop laws}} \\
+    \midrule
+    Update period &  & Value & Any \\
+    Time-to-go estimator & $t_{go}$ & Choice & Rocket equation or PEG predictor \\
+    Coefficient freeze &  & Value & A time-to-go below which the coefficients are held \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Open-loop laws}} \\
+    \midrule
+    Pitch rate & $\dot\theta$ & Optimized & Rate of the constant-pitch-rate law \\
+    Tangent pitch, start and end & $\theta_i,\ \theta_f$ & Optimized & At the first second-stage ignition and the final cut-off \\
+    Bilinear mid-span fraction & $\eta$ & Optimized & Shape of the bilinear tangent law \\
+    Exponential constants & $a,\ b$ & Optimized & Initial pitch and decay rate \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Optimal-control law}} \\
+    \midrule
+    Initial costates & $\boldsymbol{\lambda}_0$ & Optimized & $\lambda_r$, $\lambda_v$, $\lambda_\gamma$ \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Second-stage burns and coast}} \\
+    \midrule
+    Burn sequence &  & Choice & One burn, or burn--coast--burn \\
+    Number of coasts &  & Fixed & At most one \\
+    Burn fraction & $\Delta t_r\%$ & Optimized & Share of the maximum burn time \\
+    Coast start &  & Optimized & Share of that burn \\
+    Coast duration & $\Delta t_c$ & Optimized & Up to a set bound \\
+    Burn end &  & Choice & At an optimized time, or on the law's own time-to-go \\
+    Coast end &  & Choice & After a set duration, or on reaching the target altitude \\
+    Orbit closure &  & Choice & A finite final burn, or one or two impulsive burns \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Limitations}
+\label{ssec:cap_limits}
+
+The fixed variables bound what the simulator can represent. Most of the limitations below are due to
+the complexity that removing them would add to the implementation:
+\begin{itemize}
+  \item The vehicle can only be a point mass moving in one plane, so attitude dynamics, cross-range maneuvers and plane changes cannot be flown.
+  \item The vehicle can only be steered by its angle of attack.
+  \item The optimal-control law can only be used in the second stage. In the works it follows, the lower stages fly a gravity turn or a fixed angle of attack and the costates steer only the last stage~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt, pallone2016}. Its costate equations leave out the drag derivatives, and the aerodynamic forces become negligible only at the end of the gravity turn~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}. Staging would add a sudden change of mass, at which the arcs must be matched~\cite{pontani2014particle, miele2003msgra1}, to a problem already sensitive to its initial costates~\cite{hull2008initial, pallone2016}.
+  \item The first of two guidance laws can only aim at orbit insertion, since no waypoint can be set. Aiming at the orbit asks nothing of either law beyond the target, whereas a waypoint has to come from a reference trajectory computed beforehand or add three variables to the search. Although possible, this would make the simulator more complex and is left as future work.
+  \item The Earth can only be a sphere with point-mass gravity.
+  \item The atmosphere can only be exponential and without wind, and no force can depend on the Mach number. Wind is a disturbance about the trajectory, and belongs to a study of dispersions (Section~\ref{section:future}).
+  \item The vehicle can only have two stages in series, and cannot have parallel boosters.
+  \item The engines can only burn at full thrust, and no propellant reserve can be kept. A reserve would only subtract the same mass from the propellant left at insertion, the quantity compared.
+  \item The second stage can only restart once, so the ascent can have at most one coast.
+  \item The target orbit can only be circular.
+  \item The vertical rise can only be set by time. For a given vehicle and mass at full thrust, the time fixes the altitude and speed reached, so ending the rise on either would give the same flights; a set time is also the form used in~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}.
+  \item The loads and the heating can only be checked after the flight, since no path constraint can bound them.
+\end{itemize}

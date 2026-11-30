@@ -1,0 +1,1372 @@
+[
+ {
+  "id": "F-1",
+  "rec": "Add an --abstract option to dev-notes/figures/fig_angle_conventions.py that writes ExtendedAbstract/Figures/ea_frame.png as drafted (the thesis figure stays as it is), list it in the abstract README, and apply the two edits shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "flight-path angle and mass), the equations of motion are~\\cite{griffin2004space}:",
+    "flight-path angle and mass; Figure~\\ref{fig:frame}), the equations of motion are~\\cite{griffin2004space}:"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "$A_e = (T_{vac}-T_{SL})/p_0$~\\cite{sutton2017rocket}.\n",
+    "$A_e = (T_{vac}-T_{SL})/p_0$~\\cite{sutton2017rocket}.\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_frame.png}\n  \\caption{Planar ascent geometry over a spherical Earth, with $r = R_E + h$. All angles are measured from the local horizon; $\\alpha = \\theta - \\gamma$ is drawn positive, and the kick maneuver is $\\alpha < 0$.}\n  \\label{fig:frame}\n\\end{figure}\n"
+   ]
+  ]
+ },
+ {
+  "id": "F-2",
+  "rec": "Do not add it. If you want it, approve with a note saying whether it replaces F-1 or goes with it, and I will draft its column-width copy and caption on this page first.",
+  "edits": []
+ },
+ {
+  "id": "G-1",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "and the gain is the speed of the launch site.\n",
+    "and the gain is the speed of the launch site of Section~\\ref{ssec:flight_mechanics}, taken at the target radius $r'$ of Eq.~\\eqref{eq:terminal},\n%\n\\begin{equation}\n  \\Delta V_{\\mathrm{gain}} = \\omega_E\\, r'\\cos\\phi \\ .\n  \\label{eq:dv_gain}\n\\end{equation}\n"
+   ]
+  ]
+ },
+ {
+  "id": "G-2",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "and must reach a circular orbit of altitude $h'$,\n",
+    "and must reach a circular orbit of altitude $h'$, that is, of radius $r' = R_E + h'$,\n"
+   ]
+  ]
+ },
+ {
+  "id": "G-3",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "The first stage is steered only through the pitch-over angle $\\gamma_p$, and the second stage",
+    "The first stage flies a gravity turn, $\\alpha = 0$, after a pitch-over to the angle $\\gamma_p$, its only control, and the second stage"
+   ]
+  ]
+ },
+ {
+  "id": "G-4",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "The problem is to choose $\\gamma_p$, the three durations and $\\alpha(t)$ so as to minimize $J = \\Delta t_1 + \\Delta t_3$ subject to Eqs.~\\eqref{eq:eom} and~\\eqref{eq:terminal}.\n",
+    "The problem is therefore\n%\n\\begin{equation}\n\\begin{aligned}\n  \\text{Determine} \\quad & \\gamma_p,\\ \\Delta t_1,\\ \\Delta t_c,\\ \\Delta t_3 \\ \\text{and}\\ \\alpha(t) \\\\\n  \\text{To minimize} \\quad & J = \\Delta t_1 + \\Delta t_3 \\\\\n  \\text{Subject to} \\quad & \\text{Eqs.~\\eqref{eq:eom} and~\\eqref{eq:terminal}}\n\\end{aligned}\n\\label{eq:ocp}\n\\end{equation}\n%\nNo path constraint is imposed.\n"
+   ]
+  ]
+ },
+ {
+  "id": "G-5",
+  "rec": "Park it as a thesis flag in dev-notes/thesis-flags.md for the thesis review; no edit to the abstract here.",
+  "edits": []
+ },
+ {
+  "id": "I-1",
+  "rec": "Replace the paragraphs as shown. They draw only on BettsSurvey1998 and Morgado2022, which are already in the abstract's bibliography.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "Indirect methods solve this problem through the first-order necessary conditions, which yield more accurate solutions than direct methods but are acutely sensitive to the initial costates~\\cite{BettsSurvey1998, Conway2012SurveyMethodsContinuousDynamicSystems}.\n%\nFor the drag-free second stage, the Hamiltonian $H = \\lambda_r\\dot r + \\lambda_v\\dot v + \\lambda_\\gamma\\dot\\gamma$ gives the costate equations $\\dot{\\boldsymbol\\lambda} = -\\partial H/\\partial\\mathbf{x}$~\\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, and minimizing $H$ with respect to $\\alpha$ gives the control law\n%\n\\begin{equation}\n  \\alpha = \\operatorname{atan2}\\!\\left(-\\lambda_\\gamma/v,\\ -\\lambda_v\\right) .\n  \\label{eq:pmp_control}\n\\end{equation}\n%\nThe costate equations are homogeneous, so only the direction of $\\boldsymbol{\\lambda}$ matters.\n%\nThe costates are continuous across the arcs, and the free durations are closed by the conditions under which the burn time is stationary with respect to each of them,\n",
+    "Indirect methods solve this problem through the first-order necessary conditions, which yield more accurate solutions than direct methods but are acutely sensitive to the initial costates~\\cite{BettsSurvey1998, Conway2012SurveyMethodsContinuousDynamicSystems}.\n%\nAdjoining the dynamics $\\dot{\\mathbf{x}} = \\mathbf{f}$ to the cost through the costates $\\boldsymbol\\lambda$, and the terminal constraints $\\boldsymbol\\Psi = \\mathbf{0}$ of Eq.~\\eqref{eq:terminal} through the multipliers $\\boldsymbol\\nu$, and setting the first variation to zero gives, with the Hamiltonian $H = L + \\boldsymbol\\lambda^T\\mathbf{f}$~\\cite{BettsSurvey1998},\n%\n\\begin{equation}\n  \\dot{\\boldsymbol\\lambda}^T = -H_{\\mathbf{x}} \\ , \\quad\n  H_{u} = 0 \\ , \\quad\n  \\boldsymbol\\lambda^T(t_f) = \\bar\\Phi_{\\mathbf{x}}\\big|_{t_f} \\ ,\n  \\label{eq:foncs}\n\\end{equation}\n%\nwhere $\\bar\\Phi = J + \\boldsymbol\\nu^T\\boldsymbol\\Psi$: a two-point boundary-value problem, with the state constrained at both ends and the costate at the final time.\n%\nSince $J$ depends only on the arc durations, $L = 0$; nothing depends on downrange, so $\\lambda_s \\equiv 0$, and for the drag-free second stage $H = \\lambda_r\\dot r + \\lambda_v\\dot v + \\lambda_\\gamma\\dot\\gamma$, with~\\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}\n%\n\\begin{subequations}\\label{eq:costates}\n\\begin{align}\n  \\dot\\lambda_r &= \\frac{v\\cos\\gamma}{r^2}\\lambda_\\gamma - \\frac{2\\mu}{r^3}\\Bigl(\\lambda_v\\sin\\gamma + \\frac{\\lambda_\\gamma\\cos\\gamma}{v}\\Bigr) , \\\\\n  \\dot\\lambda_v &= -\\lambda_r\\sin\\gamma - \\lambda_\\gamma\\Bigl[\\cos\\gamma\\Bigl(\\frac{1}{r} + \\frac{\\mu}{r^2v^2}\\Bigr) \\nonumber\\\\\n  &\\qquad - \\frac{F_T\\sin\\alpha}{m\\,v^2}\\Bigr] , \\\\\n  \\dot\\lambda_\\gamma &= -v\\lambda_r\\cos\\gamma + \\frac{\\mu\\lambda_v\\cos\\gamma}{r^2} \\nonumber\\\\\n  &\\qquad + \\lambda_\\gamma\\sin\\gamma\\Bigl(\\frac{v}{r} - \\frac{\\mu}{r^2v}\\Bigr) ,\n\\end{align}\n\\end{subequations}\n%\nwhere $F_T = 0$ on the coast.\n%\nThese are homogeneous in $\\boldsymbol\\lambda$, so only its direction matters, and the initial costates can be sought in $[-1,1]$.\n%\nMinimizing $H$ with respect to $\\alpha$ gives the control law\n%\n\\begin{equation}\n  \\alpha = \\operatorname{atan2}\\!\\left(-\\lambda_\\gamma/v,\\ -\\lambda_v\\right) .\n  \\label{eq:pmp_control}\n\\end{equation}\n%\nBy the Weierstrass--Erdmann corner conditions the costates are continuous across the arcs, and since the final time is free, the durations are closed by the conditions under which the burn time is stationary with respect to each of them,\n"
+   ]
+  ]
+ },
+ {
+  "id": "J-1",
+  "rec": "Replace the sentence as shown and add the Kluever entry to ExtendedAbstract_ref_db.bib.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The \\qty{1900}{\\kg} fairing is jettisoned as the vehicle climbs through \\qty{65}{\\km}, an altitude rather than a load threshold so that the jettison does not move with the variables being optimized.\n",
+    "The \\qty{1900}{\\kg} fairing is jettisoned, and the atmosphere taken as left, as the vehicle climbs through \\qty{65}{\\km}~\\cite{kluever2018space}.\n%\nThe simulator can also end the atmosphere at a dynamic-pressure threshold of \\qty{1000}{\\pascal} or an aerothermal-flux threshold of \\qty{1135}{\\watt\\per\\m\\squared}~\\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}; the altitude is preferred because it is the same for every trajectory, whereas a load- or heating-based threshold would move the jettison with the variables being optimized.\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "new-fairing/},\n  urldate      = {2026-10-12},\n  note         = {Accessed: 2026-10-12}\n}\n",
+    "new-fairing/},\n  urldate      = {2026-10-12},\n  note         = {Accessed: 2026-10-12}\n}\n\n@book{kluever2018space,\n  title     = {Space Flight Dynamics},\n  author    = {Kluever, Craig A.},\n  year      = {2018},\n  publisher = {John Wiley \\& Sons},\n  address   = {Hoboken, NJ},\n  edition   = {2nd},\n  series    = {Aerospace Series},\n  isbn      = {978-1-119-15782-3}\n}\n"
+   ]
+  ]
+ },
+ {
+  "id": "K-1",
+  "rec": "Replace the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "\\paragraph{Apogee check --} A grid search of \\num{1000} points over $\\gamma_p$.\n",
+    "\\paragraph{Apogee check --} A grid search of \\num{1000} points over $\\gamma_p \\in [1.50,\\,1.57]$~\\unit{\\radian}, the interval the swarms also search.\n"
+   ]
+  ]
+ },
+ {
+  "id": "L-1",
+  "rec": "Replace the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The state equations carry the pseudo-forces; the costate equations are kept as published, omitting their derivatives, which amount to less than \\qty{0.4}{\\percent} of the terms retained.\n",
+    "The state equations carry the pseudo-forces; the costate equations are kept as published.\n"
+   ]
+  ]
+ },
+ {
+  "id": "M-1",
+  "rec": "Replace the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The components of the $\\Delta V$ budget of Eq.~\\eqref{eq:dv_budget} rank nothing; they account for the ranking.\n",
+    "The cases are ranked by the propellant left alone; the losses and gain of the $\\Delta V$ budget, Eq.~\\eqref{eq:dv_budget}, are used only to explain that ranking, by showing where one case spends the propellant another keeps.\n"
+   ]
+  ]
+ },
+ {
+  "id": "N-1",
+  "rec": "Add it: a column-width copy in §4.5, cited from the paragraph on the three groups.",
+  "edits": []
+ },
+ {
+  "id": "N-2",
+  "rec": "Add it: a column-width copy in §4.3, cited from the sentence on the coast of 0.01 s and the pitch-down.",
+  "edits": []
+ },
+ {
+  "id": "N-3",
+  "rec": "Optional. Add it only if the abstract has room after N-1 and N-2.",
+  "edits": []
+ },
+ {
+  "id": "N-4",
+  "rec": "Do not add it; Table 1 already gives these numbers.",
+  "edits": []
+ },
+ {
+  "id": "P-0",
+  "rec": "Nothing to apply; this is the answer to your question. P-1 and P-2 are the figures.",
+  "edits": []
+ },
+ {
+  "id": "P-1",
+  "rec": "Add it: a three-panel column-width figure in §4.2, each panel cited from its sentence.",
+  "edits": []
+ },
+ {
+  "id": "P-2",
+  "rec": "Add it: a two-panel column-width figure in §4.3, before fig:segmented.",
+  "edits": []
+ },
+ {
+  "id": "P-3",
+  "rec": "Optional: add one or two sentences to §4.2 with these three findings.",
+  "edits": []
+ },
+ {
+  "id": "Q-1",
+  "rec": "Apply the figure change, the caption and the citation as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The steering of the first burn is close to the linear tangent law: fitted by least squares,",
+    "The steering of the first burn is close to the linear tangent law (Figure~\\ref{fig:reference}): fitted by least squares,"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "  \\caption{The atmospheric optimal reference.}",
+    "  \\caption{The atmospheric optimal reference, with the linear tangent law fitted to the pitch of its first second-stage burn.}"
+   ]
+  ]
+ },
+ {
+  "id": "S-1",
+  "rec": "Add the figure, its citation and the README line as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "on an ellipse whose lowest point lies \\qty{4.4}{\\km} above the surface, keeping \\qty{0.68}{\\tonne} more.",
+    "on an ellipse whose lowest point lies \\qty{4.4}{\\km} above the surface, keeping \\qty{0.68}{\\tonne} more (Figure~\\ref{fig:coast_bound})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Keeping it also measures every law against the reference under one limit.\n",
+    "Keeping it also measures every law against the reference under one limit.\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_vacuum_coast_bound.png}\n  \\caption{The drag-free reference at the \\qty{2000}{\\s} and \\qty{3500}{\\s} coast bounds.}\n  \\label{fig:coast_bound}\n\\end{figure}\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_README.txt",
+    "  Figures/ea_segmented.png                    make_all --abstract (Plots/results_figures/extended_abstract.py)\n",
+    "  Figures/ea_segmented.png                    make_all --abstract (Plots/results_figures/extended_abstract.py)\n  Figures/ea_vacuum_coast_bound.png           make_all --abstract (Plots/results_figures/extended_abstract.py)\n"
+   ]
+  ]
+ },
+ {
+  "id": "T-1",
+  "rec": "Apply the figure, the caption and the two citations as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:reference} shows the atmospheric one and Table~\\ref{tab:all} lists all three.",
+    "Figure~\\ref{fig:reference}a shows the atmospheric one and Table~\\ref{tab:all} lists all three."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The steering of the first burn is close to the linear tangent law (Figure~\\ref{fig:reference}):",
+    "The steering of the first burn is close to the linear tangent law (Figure~\\ref{fig:reference}b):"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "  \\caption{The atmospheric optimal reference, with the linear tangent law fitted to the pitch of its first second-stage burn.}",
+    "  \\caption{The atmospheric optimal reference: (a) profile; (b) steering of its first second-stage burn, with the linear tangent law fitted to the pitch.}"
+   ]
+  ]
+ },
+ {
+  "id": "U-1",
+  "rec": "Apply the figure, the caption, the new sentence, the citations and the bib entry as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "staging at \\qty{96}{\\km} (Figure~\\ref{fig:peg}), and the law",
+    "staging at \\qty{96}{\\km} (Figure~\\ref{fig:peg}a), and the law"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "so the shortfall grows to \\qty{7.43}{\\tonne}: the loss lies in the arc structure, not in the environment.\n",
+    "so the shortfall grows to \\qty{7.43}{\\tonne}: the loss lies in the arc structure, not in the environment.\n%\nWith the atmosphere the drag loss is only \\qty{23}{\\m\\per\\s} (Figure~\\ref{fig:peg}b), and the dynamic pressure peaks at \\qty{41}{\\kilo\\pascal} after \\qty{61}{\\s}, against the \\qty{28}{\\kilo\\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \\qty{67}{\\s}~\\cite{TelemetryData_shahar603} (Figure~\\ref{fig:peg}c).\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "  \\caption{Powered explicit guidance aimed at the orbit, against the reference: altitude.}",
+    "  \\caption{Powered explicit guidance aimed at the orbit: (a) altitude, against the reference; (b) cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere; (c) dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn      = {978-1-119-15782-3}\n}\n",
+    "  isbn      = {978-1-119-15782-3}\n}\n\n@misc{TelemetryData_shahar603,\n  author       = {{shahar603}},\n  title        = {Telemetry-Data: Telemetry of {SpaceX} Launch Webcasts},\n  year         = {2019},\n  url          = {https://github.com/shahar603/Telemetry-Data},\n  urldate      = {2026-10-09},\n  note         = {Extracted with SpaceXtract, https://github.com/shahar603/SpaceXtract. Accessed: 2026-10-09}\n}\n"
+   ]
+  ]
+ },
+ {
+  "id": "V-1",
+  "rec": "Replace the sentence with the three shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Without the rotation the gravity turn keeps \\qty{3.36}{\\tonne} less, close to the reference's \\qty{3.30}{\\tonne}, so its shortfall barely moves (Figure~\\ref{fig:gt_factors}b).",
+    "Without the rotation the vehicle loses the \\qty{441}{\\m\\per\\s} launch-site credit, and every flight must supply it from its propellant: the gravity turn keeps \\qty{3.36}{\\tonne} less and the reference \\qty{3.30}{\\tonne} less (Figure~\\ref{fig:gt_factors}b).\n%\nThe two costs differ by only \\qty{55}{\\kg}, so the gravity turn's shortfall to the reference grows from \\qty{0.58}{} to \\qty{0.63}{\\tonne}: the lost credit is paid almost equally by both, not worse by a law whose steering is fixed by its kick.\n%\nWhat separates them is gravity loss, which grows by \\qty{34}{\\m\\per\\s} for the gravity turn and by \\qty{9}{\\m\\per\\s} for the reference."
+   ]
+  ]
+ },
+ {
+  "id": "W-1",
+  "rec": "Replace “the centrifugal work is 5 m/s” as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "does no work, and the centrifugal work is \\qty{5}{\\m\\per\\s} (Figure~\\ref{fig:gt_factors}c).",
+    "does no work, and the centrifugal acceleration, integrated along the velocity, adds \\qty{5}{\\m\\per\\s} to the speed (Figure~\\ref{fig:gt_factors}c)."
+   ]
+  ]
+ },
+ {
+  "id": "X-1",
+  "rec": "Replace line 141 with the three sentences shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Aimed instead at the reference's coast-start waypoint, the same law recovers $6.0$ of the \\qty{6.8}{\\tonne} (Figure~\\ref{fig:segmented}, Table~\\ref{tab:all}).",
+    "The rest of this section concerns the segmented mode, which gives the first burn an intermediate target (Figure~\\ref{fig:arc_structures}).\n%\nIn it the gravity turn flies the ascent up to a hand-off altitude, and PEG flies the remainder: its first burn is aimed at the reference's coast-start waypoint instead of the orbit, and both of its burns end on its own time-to-go, while the swarm chooses the hand-off altitude, the kick and the coast.\n%\nAimed at the waypoint, PEG recovers $6.0$ of the \\qty{6.8}{\\tonne} (Figure~\\ref{fig:segmented}, Table~\\ref{tab:all})."
+   ]
+  ]
+ },
+ {
+  "id": "Y-1",
+  "rec": "Add the conditions, the section reference and the citation as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The open-loop laws might have been expected to rank higher, since their family contains the optimal steering, and the bilinear form",
+    "The open-loop laws might have been expected to rank higher, since without aerodynamic forces and with constant gravity their family contains the optimal steering (Section~\\ref{ssec:guidance})~\\cite{Ulrich}, and the bilinear form"
+   ]
+  ]
+ },
+ {
+  "id": "Z-1",
+  "rec": "Replace §4.5's two paragraphs with the text shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The cases fall into three groups by their shortfall against the reference (Table~\\ref{tab:all}).\n%\nThe apogee check, the gravity turn and the two segmented cases finish \\qtyrange{0.33}{0.83}{\\tonne} short; they stage at \\qtyrange{61}{71}{\\km} and coast for \\qtyrange{1663}{2721}{\\s}.\n%\nThree open-loop laws finish \\qtyrange{2.74}{3.29}{\\tonne} short, staging at \\qtyrange{86}{96}{\\km} and coasting for at most \\qty{780}{\\s}.\n%\nThe exponential law and the explicit laws aimed at the orbit finish \\qtyrange{5.15}{6.79}{\\tonne} short and stage at \\qtyrange{96}{108}{\\km}.\n%\nThe groups separate on gravity loss: \\qtyrange{1496}{1613}{\\m\\per\\s} for the first, against \\qty{1484}{\\m\\per\\s} for the reference, \\qtyrange{1909}{1949}{\\m\\per\\s} for the second and \\qtyrange{2026}{2302}{\\m\\per\\s} for the third, whose explicit laws add \\qtyrange{136}{545}{\\m\\per\\s} of steering loss (Table~\\ref{tab:all}).\n%\nAt insertion one meter per second of loss costs \\qtyrange{6}{8}{\\kg} of propellant, so these two losses account for almost every shortfall.\n%\nEvery case inserts within \\qty{0.3}{\\km} of the circular orbit except direct insertion, whose miss changes no position in the ranking.\n\nThe search limits the ranking as much as the laws do.\n%\nThe swarm settles on an arc structure without always finding the best one: the references' swarm points stop up to \\qty{2.56}{\\tonne} short of their extremals, and the gravity turn's gains \\qty{1.06}{\\tonne} when refined.\n%\nEvery swarm result other than the references comes from a single run at a fixed seed, so it carries an uncertainty of the order of a tonne, and differences within a group are left unresolved.",
+    "The cases fall into three groups by their shortfall against the reference, and the groups follow the arc structure (Table~\\ref{tab:all}).\n%\nThe apogee check, the gravity turn and the two segmented cases finish \\qtyrange{0.33}{0.83}{\\tonne} short; they stage at \\qtyrange{61}{71}{\\km} and coast for \\qtyrange{1663}{2721}{\\s}, the structure of the reference: a low first burn onto an ellipse whose apoapsis is the target altitude, and a short burn there, the scheme recommended for orbits above about \\qty{400}{\\km}~\\cite{Edberg}.\n%\nThree open-loop laws finish \\qtyrange{2.74}{3.29}{\\tonne} short, staging at \\qtyrange{86}{96}{\\km} and coasting for at most \\qty{780}{\\s}, after climbing under thrust to \\qtyrange{312}{365}{\\km} (Section~\\ref{ssec:res_other}).\n%\nThe exponential law and the explicit laws aimed at the orbit finish \\qtyrange{5.15}{6.79}{\\tonne} short and stage at \\qtyrange{96}{108}{\\km}.\n%\nThe explicit laws plan a single burn to the orbit and cannot use the coast (Section~\\ref{ssec:res_peg}); the exponential law starts its pitch program at a constant of its own rather than at the flight-path angle, and its swarm chose a pitch of \\ang{1} on a \\ang{41} climb, a step in the angle of attack to \\ang{-40} that costs \\qty{211}{\\m\\per\\s} of steering loss.\n%\nThe groups separate on gravity loss: \\qtyrange{1496}{1613}{\\m\\per\\s} for the first, against \\qty{1484}{\\m\\per\\s} for the reference, \\qtyrange{1909}{1949}{\\m\\per\\s} for the second and \\qtyrange{2026}{2302}{\\m\\per\\s} for the third, whose explicit laws add \\qtyrange{136}{545}{\\m\\per\\s} of steering loss (Table~\\ref{tab:all}).\n%\nGravity loss is the component of gravity along the velocity, which vanishes only in horizontal flight~\\cite{Edberg}, so a vehicle that stages higher and keeps climbing under thrust pays it for longer.\n%\nAt insertion one meter per second of loss costs \\qtyrange{6}{8}{\\kg} of propellant, the final mass over the effective exhaust velocity in the rocket equation~\\cite{Edberg}: \\qtyrange{19.8}{26.5}{\\tonne} at insertion over the second stage's \\qty{3.41}{\\km\\per\\s}.\n%\nThese two losses therefore account for almost every shortfall.\n%\nEvery case inserts within \\qty{0.3}{\\km} of the circular orbit except direct insertion, which ends its burn on the law's own time-to-go rather than on the target state; its miss changes no position in the ranking.\n\nThe search limits the ranking as much as the laws do.\n%\nA particle swarm has no guarantee of converging even to a local optimum and can stagnate at the best point it has found~\\cite{vandenbergh2010convergence}: the references' swarm points stop up to \\qty{2.56}{\\tonne} short of their extremals, and the gravity turn's gains \\qty{1.06}{\\tonne} when refined.\n%\nThe long-coast structure is the hardest to find, since a small error at the start of the coast moves the apoapsis by kilometers (Section~\\ref{ssec:res_peg}), so only a narrow region of the design space meets the terminal constraints; the open-loop laws, whose family contains the drag-free optimal steering, settle on shorter coasts.\n%\nThe swarm is stochastic~\\cite{kennedy1995particle}, and every swarm result other than the references comes from a single run at a fixed seed; across five seeds the references' swarm points spread over up to \\qty{0.93}{\\tonne}, so a swarm result carries an uncertainty of the order of a tonne, and differences within a group are left unresolved.\n%\nA swarm solve costs \\num{250000} flights, \\num{250} particles over \\num{1000} generations, and \\qtyrange{2.6}{11.1}{\\hour} per case; a grid search, which varies one parameter, about two minutes; and each reference \\qtyrange{12.7}{22.2}{\\hour}, computed once."
+   ]
+  ]
+ },
+ {
+  "id": "Z-2",
+  "rec": "Approve to have me draft the three thesis edits as their own cards; Reject to leave the thesis as it is.",
+  "edits": []
+ },
+ {
+  "id": "AA-1",
+  "rec": "Add the subsection and its table, and drop the cost sentence from §4.5.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n%\nA swarm solve costs \\num{250000} flights and \\qtyrange{2.6}{11.1}{\\hour} per case, a grid search about two minutes, and each reference \\qtyrange{12.7}{22.2}{\\hour}, computed once.",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n\\subsection{Validation}",
+    "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n\\subsection{Computing Cost}\n\\label{ssec:res_cost}\n\nThe architectures differ in what their searches cost as well as in what they find.\n%\nTable~\\ref{tab:cost} gives, for each, the flights evaluated per case and the wall-clock time, as a range over its cases.\n%\nThe grid searches vary one design variable: the apogee check flies \\num{1000} kick angles, and direct insertion \\num{518}, a grid refined by Brent's method (Section~\\ref{ssec:architectures}), about two minutes each.\n%\nEvery swarm flies 250 particles over 1000 generations, \\num{250000} flights per case, and takes hours rather than minutes.\n%\nEach reference adds a larger swarm, 750 particles over 1500 generations, and the refinement of Section~\\ref{ssec:refinement}, and is computed once; the segmented cases reuse the atmospheric one, and the three refined gravity-turn cases add \\numrange{648}{693} flights and \\qtyrange{19}{32}{\\s} of refinement to their swarm.\n%\nEvery swarm had settled when it stopped, its last quarter of generations improving the objective by less than \\qty{0.004}{\\percent}, but settled is not optimal (Section~\\ref{ssec:res_comparison}).\n%\nThe costs compare only roughly: a grid search varies one parameter to meet one terminal condition, while a swarm minimizes the penalized objective of Eq.~\\eqref{eq:objective} over up to seven, and each architecture integrates its flights to its own tolerance, so a flight does not cost the same in each.\n\n\\begin{table}[!htbp]\n  \\centering\n  \\setlength{\\tabcolsep}{4pt}\n  \\caption{Search cost per case of each architecture.}\n  \\label{tab:cost}\n  \\input{Tables/ea_architecture_cost.tex}\n\\end{table}\n\n%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n\\subsection{Validation}"
+   ]
+  ]
+ },
+ {
+  "id": "AA-2",
+  "rec": "Add the table, its citation and the Starlink-mission sentence.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\label{ssec:res_validation}\n\n",
+    "\\label{ssec:res_validation}\n\n\\begin{table*}[!htbp]\n  \\centering\n  \\caption{Event times, flight data~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019, NSF_Paz_2018} against the reference. The guide and Starlink rows are planned times. The coast of the Starlink-mission reference is limited by its \\qty{2500}{\\s} bound.}\n  \\label{tab:validation}\n  \\input{Tables/ea_validation_timeline.tex}\n\\end{table*}\n\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019, NSF_Paz_2018}.\n",
+    "~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019, NSF_Paz_2018} (Table~\\ref{tab:validation}).\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "and a different target orbit.\n",
+    "and a different target orbit.\n%\nFlown to the Starlink mission, a \\qty{280}{\\km} circular orbit with a \\qty{15.6}{\\tonne} payload, the reference ends its first burn \\qty{71}{\\s} before that flight instead of \\qty{123}{\\s}, so the payload and the orbit account for \\qty{52}{\\s} of the gap.\n"
+   ]
+  ]
+ },
+ {
+  "id": "AB-1",
+  "rec": "Add the reason as shown.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "insertion one meter per second of loss costs \\qtyrange{6}{8}{\\kg} of propellant, so these two losses\naccount for almost every shortfall.",
+    "insertion one meter per second of loss costs \\qtyrange{6}{8}{\\kg} of propellant: with the mass at ignition\nfixed, Eq.~\\eqref{eq:dv_ideal} gives $\\delta m = m_f\\,\\delta V/(g_0 I_{sp})$, with $m_f$ between \\qtyrange{19.8}{26.5}{\\tonne} at\ninsertion and $g_0 I_{sp} = \\qty{3.41}{\\km\\per\\s}$ for the second stage~\\cite{Turner, Edberg}. These two losses therefore\naccount for almost every shortfall."
+   ]
+  ]
+ },
+ {
+  "id": "AB-2",
+  "rec": "Add the cause as shown.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "second-stage ignition, stages at \\qty{107}{\\km} and pays \\qty{211}{\\m\\per\\s} of steering loss.",
+    "second-stage ignition, stages at \\qty{107}{\\km} and pays \\qty{211}{\\m\\per\\s} of steering loss. Its pitch program\nstarts at the constant $a$ of Section~\\ref{ssec:exp_pitch}, which nothing ties to the flight-path angle\nat staging, and the swarm set it to \\ang{1} against a flight-path angle of \\ang{41}."
+   ]
+  ]
+ },
+ {
+  "id": "AB-3",
+  "rec": "Add the sentence as shown.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "losses account for almost all of the difference (Section~\\ref{section:losses}).",
+    "losses account for almost all of the difference (Section~\\ref{section:losses}). The gravity loss\nis the component of gravity along the velocity and vanishes only in horizontal flight\n(Section~\\ref{sec:performance}), so a vehicle that stages higher and steeper keeps its second\nstage climbing under thrust for longer~\\cite{Edberg, Ulrich}."
+   ]
+  ]
+ },
+ {
+  "id": "AC-1",
+  "rec": "Split the three figures as shown: the panel PNGs, the floats and the code.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile.png}\n  \\caption{The atmospheric optimal reference: (a) profile; (b) steering of its first second-stage burn, with the linear tangent law fitted to the pitch.}\n  \\label{fig:reference}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile_a.png}\n  \\caption{The atmospheric optimal reference: (a) profile; (b) steering of its first second-stage burn, with the linear tangent law fitted to the pitch.}\n  \\label{fig:reference}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile_b.png}\n  \\caption[]{The atmospheric optimal reference (continued).}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn.png}\n  \\caption{Gravity turn, altitude: (a) coast-parameter search and apogee check, each coast shaded; (b) with and without Earth rotation; (c) pseudo-forces of the rotating flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}\n  \\label{fig:gt_factors}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_a.png}\n  \\caption{Gravity turn, altitude: (a) coast-parameter search and apogee check, each coast shaded; (b) with and without Earth rotation; (c) pseudo-forces of the rotating flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}\n  \\label{fig:gt_factors}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_b.png}\n  \\caption[]{Gravity turn (continued).}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_c.png}\n  \\caption[]{Gravity turn (continued).}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg.png}\n  \\caption{Powered explicit guidance aimed at the orbit: (a) altitude, against the reference; (b) cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere; (c) dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}\n  \\label{fig:peg}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_a.png}\n  \\caption{Powered explicit guidance aimed at the orbit: (a) altitude, against the reference; (b) cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere; (c) dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}\n  \\label{fig:peg}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_b.png}\n  \\caption[]{Powered explicit guidance aimed at the orbit (continued).}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_c.png}\n  \\caption[]{Powered explicit guidance aimed at the orbit (continued).}\n\\end{figure}"
+   ]
+  ]
+ },
+ {
+  "id": "AD-1",
+  "rec": "Apply the eight figures, their captions and labels, the reference updates and the code.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile_a.png}\n  \\caption{The atmospheric optimal reference: (a) profile; (b) steering of its first second-stage burn, with the linear tangent law fitted to the pitch.}\n  \\label{fig:reference}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile_b.png}\n  \\caption[]{The atmospheric optimal reference (continued).}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_profile.png}\n  \\caption{The atmospheric optimal reference: altitude, flight-path angle, thrust acceleration and dynamic pressure.}\n  \\label{fig:reference}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_reference_steering.png}\n  \\caption{Steering of the reference's first second-stage burn, with the linear tangent law fitted to the pitch.}\n  \\label{fig:reference_steering}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_a.png}\n  \\caption{Gravity turn, altitude: (a) coast-parameter search and apogee check, each coast shaded; (b) with and without Earth rotation; (c) pseudo-forces of the rotating flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}\n  \\label{fig:gt_factors}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_b.png}\n  \\caption[]{Gravity turn (continued).}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_c.png}\n  \\caption[]{Gravity turn (continued).}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_architecture.png}\n  \\caption{Gravity turn altitude under the coast-parameter search and the apogee check, each coast shaded.}\n  \\label{fig:gt_architecture}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_rotation.png}\n  \\caption{Gravity turn altitude with and without Earth rotation.}\n  \\label{fig:gt_rotation}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_pseudo_forces.png}\n  \\caption{Pseudo-forces of the rotating gravity-turn flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}\n  \\label{fig:gt_pseudo_forces}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_a.png}\n  \\caption{Powered explicit guidance aimed at the orbit: (a) altitude, against the reference; (b) cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere; (c) dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}\n  \\label{fig:peg}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_b.png}\n  \\caption[]{Powered explicit guidance aimed at the orbit (continued).}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\ContinuedFloat\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_c.png}\n  \\caption[]{Powered explicit guidance aimed at the orbit (continued).}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_altitude.png}\n  \\caption{Powered explicit guidance aimed at the orbit: altitude, against the reference.}\n  \\label{fig:peg}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_losses.png}\n  \\caption{Powered explicit guidance: cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere.}\n  \\label{fig:peg_losses}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_dynamic_pressure.png}\n  \\caption{Powered explicit guidance: dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}\n  \\label{fig:peg_q}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:reference}a",
+    "Figure~\\ref{fig:reference}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:reference}b",
+    "Figure~\\ref{fig:reference_steering}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:gt_factors}a",
+    "Figure~\\ref{fig:gt_architecture}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:gt_factors}b",
+    "Figure~\\ref{fig:gt_rotation}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:gt_factors}c",
+    "Figure~\\ref{fig:gt_pseudo_forces}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:peg}a",
+    "Figure~\\ref{fig:peg}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:peg}b",
+    "Figure~\\ref{fig:peg_losses}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Figure~\\ref{fig:peg}c",
+    "Figure~\\ref{fig:peg_q}"
+   ]
+  ]
+ },
+ {
+  "id": "AE-1",
+  "rec": "Add the block to the preamble as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract.tex",
+    "\\usepackage{float}\n",
+    "\\usepackage{float}\n\n%% Float placement for a two-column page with many figures (review AE-1).\n% twocolumn sets \\flushbottom, which stretches the space around floats to make\n% every column end at the same height: the blank gaps after figures. Let columns\n% end where their text ends instead.\n\\raggedbottom\n% LaTeX's defaults allow at most 70 % of a column for floats at its top and 30 %\n% at its foot, and accept float-only pages half empty. Let floats take more of a\n% column, and fill a float-only page to 80 % before it is used.\n\\renewcommand{\\topfraction}{0.9}\n\\renewcommand{\\bottomfraction}{0.8}\n\\renewcommand{\\textfraction}{0.07}\n\\renewcommand{\\floatpagefraction}{0.8}\n\\renewcommand{\\dbltopfraction}{0.9}\n\\renewcommand{\\dblfloatpagefraction}{0.8}\n\\setcounter{topnumber}{3}\n\\setcounter{bottomnumber}{3}\n\\setcounter{totalnumber}{5}\n\\setcounter{dbltopnumber}{2}\n"
+   ]
+  ]
+ },
+ {
+  "id": "AF-1",
+  "rec": "Add the block as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract.tex",
+    "\\setcounter{dbltopnumber}{2}\n",
+    "\\setcounter{dbltopnumber}{2}\n%% Space around floats and captions (review AF-1). LaTeX's defaults leave 20 pt\n% between a float and the text, 12 pt between two floats and 10 pt between a\n% figure and its caption.\n\\setlength{\\textfloatsep}{10pt plus 2pt minus 2pt}\n\\setlength{\\dbltextfloatsep}{10pt plus 2pt minus 2pt}\n\\setlength{\\floatsep}{8pt plus 2pt minus 2pt}\n\\setlength{\\dblfloatsep}{8pt plus 2pt minus 2pt}\n\\setlength{\\intextsep}{8pt plus 2pt minus 2pt}\n% caption is already loaded by subcaption. Tables carry their caption on top, so\n% the gap goes below it there.\n\\captionsetup{skip=4pt}\n\\captionsetup[table]{position=top}\n"
+   ]
+  ]
+ },
+ {
+  "id": "AF-2",
+  "rec": "Add the block as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract.tex",
+    "\\newcommand{\\eqnref}[1]{Eq.(\\ref{#1})}\n",
+    "\\newcommand{\\eqnref}[1]{Eq.(\\ref{#1})}\n\n%% Space above and below displayed equations (review AF-2): 5 pt instead of the\n% 10 pt default. \\normalsize resets these lengths, so they are appended to it.\n\\makeatletter\n\\g@addto@macro\\normalsize{%\n  \\setlength{\\abovedisplayskip}{5pt plus 2pt minus 2pt}%\n  \\setlength{\\belowdisplayskip}{5pt plus 2pt minus 2pt}%\n  \\setlength{\\abovedisplayshortskip}{0pt plus 2pt}%\n  \\setlength{\\belowdisplayshortskip}{3pt plus 2pt minus 1pt}}\n\\makeatother\n"
+   ]
+  ]
+ },
+ {
+  "id": "AF-3",
+  "rec": "Add the line as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract.tex",
+    "\\usepackage[numbers,sort&compress]{natbib} % <<<<< References in numbered list [1],[2],...\n",
+    "\\usepackage[numbers,sort&compress]{natbib} % <<<<< References in numbered list [1],[2],...\n% No extra space between bibliography entries (review AF-4).\n\\setlength{\\bibsep}{0.5pt plus 0.5pt}\n"
+   ]
+  ]
+ },
+ {
+  "id": "AF-4",
+  "rec": "Delete the 17 lines shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn={9781563475399},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  url={https://books.google.pt/books?id=8YB-ngEACAAJ},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "note = \"Publisher Copyright: {\\textcopyright} Springer Nature Switzerland AG 2018.\",\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "isbn = \"9783319743721\",\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn={978-0-12-824025-0}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "isbn = {9781624106422},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  url     = {https://dl.acm.org/doi/10.1007/s00158-022-03285-y}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn={978-81-322-2531-7},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn      = {978-3-031-75762-4},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  issn    = {0094-5765},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  url       = {https://digitalcommons.usu.edu/smallsat/2022/all2022/122/}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  url     = {https://www.mdpi.com/2076-3417/12/11/5685}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  url       = {https://doi.org/10.1063/1.1722828}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  issn    = {0021-9142},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "issn = {0273-1177},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "url = {https://www.sciencedirect.com/science/article/pii/S0273117714005900},\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_ref_db.bib",
+    "  isbn      = {978-1-119-15782-3}\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AG-1",
+  "rec": "Apply the change to the code and redraw the figure.",
+  "edits": []
+ },
+ {
+  "id": "AG-2",
+  "rec": "Apply the change to the code and redraw the figure.",
+  "edits": []
+ },
+ {
+  "id": "AG-3",
+  "rec": "Apply the change to the code and redraw the figure.",
+  "edits": []
+ },
+ {
+  "id": "AG-4",
+  "rec": "Apply the change to the script and redraw the figure.",
+  "edits": []
+ },
+ {
+  "id": "AG-5",
+  "rec": "Remove the figure and its citation.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_rotation.png}\n  \\caption{Gravity turn altitude with and without Earth rotation.}\n  \\label{fig:gt_rotation}\n\\end{figure}",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    " (Figure~\\ref{fig:gt_rotation})",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AG-6",
+  "rec": "Remove the figure and its citation.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_pseudo_forces.png}\n  \\caption{Pseudo-forces of the rotating gravity-turn flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}\n  \\label{fig:gt_pseudo_forces}\n\\end{figure}",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    " (Figure~\\ref{fig:gt_pseudo_forces})",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AG-7",
+  "rec": "Remove the figure, its citation and its code.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_losses.png}\n  \\caption{Powered explicit guidance: cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere.}\n  \\label{fig:peg_losses}\n\\end{figure}",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    " (Figure~\\ref{fig:peg_losses})",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AH-1",
+  "rec": "Remove the table and move the two definitions as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "Table~\\ref{tab:laws} lists the eight laws compared.\n%\nEvery law commands the same single control",
+    "The eight laws compared command the same single control"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "\\begin{table}[!htbp]\n  \\centering\n  \\caption{The eight guidance laws compared.}\n  \\label{tab:laws}\n  \\begin{tabularx}{\\linewidth}{l X}\n    \\toprule\n    \\textbf{Law} & \\textbf{Basis of the command} \\\\\n    \\midrule\n    Gravity turn        & $\\alpha = 0$; turns under gravity alone \\\\\n    Constant pitch rate & Pitch ramped linearly to the horizontal \\\\\n    Linear tangent      & $\\tan\\theta$ linear in time \\\\\n    Bilinear tangent    & $\\tan\\theta$ a ratio of linear functions of time \\\\\n    Exponential pitch   & $\\theta = a\\,e^{b t}$ \\\\\n    Apollo (polynomial) & Acceleration linear in time \\\\\n    PEG                 & Velocity to be gained, $\\mathbf{v}_{go}$ \\\\\n    Indirect (PMP)      & Costate-optimal, Eq.~\\eqref{eq:pmp_control} \\\\\n    \\bottomrule\n  \\end{tabularx}\n\\end{table}\n\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_backg.tex",
+    "as are the pitch rate of the constant-pitch-rate law and the constants $(a,b)$ of the exponential pitch law, introduced in this work.",
+    "as are the pitch rate of the constant-pitch-rate law, which ramps the pitch linearly to the horizontal, and the constants $(a,b)$ of the exponential pitch law $\\theta = a\\,e^{bt}$, introduced in this work."
+   ]
+  ]
+ },
+ {
+  "id": "AH-2",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The gravity turn commands no steering, so the effect of the environment shows in full; it carries the rotation, the engine model and the apogee check.\n%\nPEG steers to an explicit terminal state and recomputes its solution in flight; it carries direct insertion and the atmosphere.\n%\nThe other five laws are flown once, at the baseline, and the optimal reference is computed in each of the three environments flown (Table~\\ref{tab:cases}).",
+    "The gravity turn commands no steering, so the effect of the environment shows in full, and PEG steers to an explicit terminal state and recomputes its solution in flight; the other five laws are flown once, at the baseline (Table~\\ref{tab:cases})."
+   ]
+  ]
+ },
+ {
+  "id": "AH-3",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "without the rotation it keeps \\qty{3.30}{\\tonne} less, through \\qty{454}{\\m\\per\\s} more, of which \\qty{441}{\\m\\per\\s} is the launch-site credit, about \\qty{7}{\\kg} of propellant per meter per second.",
+    "without the rotation it keeps \\qty{3.30}{\\tonne} less (Section~\\ref{ssec:res_gt})."
+   ]
+  ]
+ },
+ {
+  "id": "AH-4",
+  "rec": "Apply the 2 edits shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Both explicit laws were designed for direct insertion: PEG plans a single burn to its target~\\cite{jaggers1974peg}, and the Apollo law, as implemented, steers from engagement to the terminal state with no coast between burns.",
+    "Both explicit laws were designed for direct insertion (Section~\\ref{ssec:guidance}); the Apollo law, as implemented, steers from engagement to the terminal state with no coast between burns."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The explicit laws plan a single burn to the orbit and cannot use the coast (Section~\\ref{ssec:res_peg});",
+    "The explicit laws cannot use the coast (Section~\\ref{ssec:res_peg});"
+   ]
+  ]
+ },
+ {
+  "id": "AH-5",
+  "rec": "Apply the 4 edits shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the structure of the reference for orbits above about \\qty{400}{\\km}~\\cite{Edberg}.",
+    "the structure of the reference (Section~\\ref{ssec:res_reference})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Three open-loop laws finish \\qtyrange{2.74}{3.29}{\\tonne} short, staging at \\qtyrange{86}{96}{\\km} and coasting for at most \\qty{780}{\\s}, after climbing under thrust to \\qtyrange{312}{365}{\\km} (Section~\\ref{ssec:res_other}).",
+    "Three open-loop laws finish \\qtyrange{2.74}{3.29}{\\tonne} short, with the higher staging and shorter coasts of Section~\\ref{ssec:res_other}."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "A particle swarm has no guarantee of converging even to a local optimum and can stagnate at the best point it has found~\\cite{vandenbergh2010convergence}: the references' swarm points stop up to \\qty{2.56}{\\tonne} short of their extremals, and the gravity turn's gains \\qty{1.06}{\\tonne} when refined.",
+    "The swarm stops short of the optimum (Section~\\ref{ssec:refinement}): the references' swarm points by up to \\qty{2.56}{\\tonne} (Section~\\ref{ssec:res_reference}), and the gravity turn's gains \\qty{1.06}{\\tonne} when refined."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "; the open-loop laws, whose family contains the drag-free optimal steering, settle on shorter coasts.",
+    "; the open-loop laws settle on shorter coasts."
+   ]
+  ]
+ },
+ {
+  "id": "AH-6",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The launch-site credit is that of a launch due east and the cross-plane force reaches \\qty{18}{\\kilo\\newton}, which the planar model computes but cannot act on.",
+    "The cross-plane force, which the planar model cannot act on (Section~\\ref{ssec:flight_mechanics}), reaches \\qty{18}{\\kilo\\newton}."
+   ]
+  ]
+ },
+ {
+  "id": "AI-1",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The \\qty{1900}{\\kg} fairing is jettisoned, and the atmosphere taken as left, as the vehicle climbs through \\qty{65}{\\km}~\\cite{kluever2018space}.\n%\nThe simulator can also end the atmosphere at a dynamic-pressure threshold of \\qty{1000}{\\pascal} or an aerothermal-flux threshold of \\qty{1135}{\\watt\\per\\m\\squared}~\\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}; the altitude is preferred because it is the same for every trajectory, whereas a load- or heating-based threshold would move the jettison with the variables being optimized.",
+    "The \\qty{1900}{\\kg} fairing is jettisoned, and the atmosphere taken as left, as the vehicle climbs through \\qty{65}{\\km}~\\cite{kluever2018space}, an altitude that, unlike a load- or heating-based threshold~\\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, does not move with the variables being optimized."
+   ]
+  ]
+ },
+ {
+  "id": "AI-2",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "\n%\nEach case runs in its own process, so no simulator state carries from one case into the next.",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AI-3",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_intro.tex",
+    "in which nine guidance laws, four optimization architectures",
+    "in which the guidance laws, four optimization architectures"
+   ]
+  ]
+ },
+ {
+  "id": "AI-4",
+  "rec": "Apply the edit shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_concl.tex",
+    "aimed at the orbit, PEG, which like the Apollo law was designed for direct insertion, cannot use the coast and finishes \\qty{6.79}{\\tonne} short, and the Apollo law behaves alike, while aimed at the coast-start waypoint the same law finishes \\qty{0.77}{\\tonne} short.",
+    "aimed at the orbit, PEG and the Apollo law, both designed for direct insertion, cannot use the coast, and PEG finishes \\qty{6.79}{\\tonne} short, while aimed at the coast-start waypoint it finishes \\qty{0.77}{\\tonne} short."
+   ]
+  ]
+ },
+ {
+  "id": "AJ-1",
+  "rec": "Apply the caption and the paragraph as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\caption{Event times, flight data~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019} against the reference. All times in seconds.}",
+    "\\caption{Planned event times of the guide's sample mission and the Starlink flight~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019}, against the reference flown to the Starlink mission with its coast bounded at \\qty{2500}{\\s}. All times in seconds.}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "No flown Falcon~9 mission matches the configuration, so the event times of the atmospheric reference are checked for plausibility against the launcher's user's guide, the Starlink flight of 11 November 2019 and the Paz flight of 22 February 2018~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019, NSF_Paz_2018} (Table~\\ref{tab:validation}).\n%\nThe first stage agrees with the guide: main-engine cut-off at \\qty{146}{\\s} against \\qty{145}{\\s}, and maximum dynamic pressure at \\qty{71}{\\s} against \\qty{67}{\\s}.\n%\nThe arc structure agrees with the guide and the Starlink flight: the guide's sample mission coasts for \\qty{2572}{\\s} before a \\qty{4}{\\s} final burn, and the Starlink flight coasted \\qty{2161}{\\s} and fired for \\qty{2}{\\s}, where the reference coasts \\qty{1823}{\\s} and fires for \\qty{3.9}{\\s}.\n%\nThe reference's first second-stage burn ends \\qtyrange{108}{132}{\\s} before those of the flights, which follows from known differences in configuration: no payload, a first stage burned to depletion with no propellant held for recovery, no throttling, an \\qty{8}{\\s} staging interval against \\qty{11}{\\s}, and a different target orbit.\n%\nFlown to the Starlink mission, a \\qty{280}{\\km} circular orbit with a \\qty{15.6}{\\tonne} payload, the reference ends its first burn \\qty{71}{\\s} before that flight instead of \\qty{123}{\\s}, so the payload and the orbit account for \\qty{52}{\\s} of the gap.\n%\n",
+    "No flown Falcon~9 mission matches the baseline configuration, so the reference is checked for plausibility by flying it to the mission of the Starlink flight of 11 November 2019, a \\qty{280}{\\km} circular orbit with a \\qty{15.6}{\\tonne} payload, the rest of the configuration unchanged and the coast bounded at \\qty{2500}{\\s}.\n%\nIts event times are compared with the planned times of that flight and of the sample mission of the launcher's user's guide~\\cite{SpaceX_StarlinkPressKit_2019, SpaceX_FalconUsersGuide_2025} (Table~\\ref{tab:validation}).\n%\nThe first stage agrees: maximum dynamic pressure at \\qty{70}{\\s} and main-engine cut-off at \\qty{146}{\\s}, against $74$ and \\qty{153}{\\s} for the Starlink flight and $67$ and \\qty{145}{\\s} for the guide.\n%\nThe arc structure agrees: the reference cuts off at \\qty{458}{\\s}, coasts and fires a final burn of \\qty{1.4}{\\s}, where the Starlink flight cut off at \\qty{529}{\\s}, coasted \\qty{2161}{\\s} and fired for \\qty{2}{\\s}.\n%\nIts coast, \\qty{2093}{\\s}, is not a measure of agreement: a longer coast still saves propellant, so the coast grows towards its bound.\n%\nThe first burn ends \\qty{71}{\\s} before the flight's, which follows from known differences in configuration: a first stage burned to depletion with no propellant held for recovery, no throttling, and an \\qty{8}{\\s} staging interval against \\qty{11}{\\s}.\n%\nFlown to its own mission, with no payload, the reference ends its first burn \\qty{123}{\\s} before that flight, so the payload and the orbit account for \\qty{52}{\\s} of that gap.\n%\n"
+   ]
+  ]
+ },
+ {
+  "id": "AK-1",
+  "rec": "Apply the float and caption, and change the code to write the transposed body.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{table*}[!htbp]\n  \\centering\n  \\caption{Planned event times of the guide's sample mission and the Starlink flight~\\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019}, against the reference flown to the Starlink mission with its coast bounded at \\qty{2500}{\\s}. All times in seconds.}\n  \\label{tab:validation}\n  \\input{Tables/ea_validation_timeline.tex}\n\\end{table*}",
+    "\\begin{table}[!htbp]\n  \\centering\n  \\caption{Planned event times of the sample mission of the user's guide~\\cite{SpaceX_FalconUsersGuide_2025} (Guide) and of the Starlink flight of November 2019~\\cite{SpaceX_StarlinkPressKit_2019} (Starlink), against the reference flown to the Starlink mission with its coast bounded at \\qty{2500}{\\s} (Reference). All times in seconds.}\n  \\label{tab:validation}\n  \\input{Tables/ea_validation_timeline.tex}\n\\end{table}"
+   ]
+  ]
+ },
+ {
+  "id": "AL-1",
+  "rec": "Insert the sentence after the figure, before 'Four architectures'.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "  \\label{fig:optimisation_loop}\n\\end{figure}\n%\nFour architectures",
+    "  \\label{fig:optimisation_loop}\n\\end{figure}\n%\nEach evaluation flies one trajectory to its final cut-off, along which the active law sets the angle of attack from the time and the current state: an open-loop law from constants carried in $\\mathbf{x}$, a closed-loop law from coefficients it recomputes once per guidance cycle on the state the integrator has accepted, and the indirect method from costates integrated with the state.\n%\nFour architectures"
+   ]
+  ]
+ },
+ {
+  "id": "AL-2",
+  "rec": "Redraw the figure as shown (the script changes; no LaTeX changes).",
+  "edits": []
+ },
+ {
+  "id": "AM-1",
+  "rec": "Add the figure, the sentence and the README line as shown, and the drawing code.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "but settled is not optimal (Section~\\ref{ssec:res_comparison}).\n%\n",
+    "but settled is not optimal (Section~\\ref{ssec:res_comparison}).\n%\nFigure~\\ref{fig:convergence} shows this for the swarm from which the atmospheric reference was refined: its best objective falls from 104 to below 1 within 300 generations, as the penalties on the terminal errors vanish, and changes by \\qty{0.25}{\\percent} over the last 1000, ending \\qty{3}{\\percent} above the refined extremal, which keeps \\qty{2.22}{\\tonne} more propellant.\n%\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "so a flight does not cost the same in each.\n",
+    "so a flight does not cost the same in each.\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_convergence.png}\n  \\caption{Best objective of the atmospheric reference's swarm, 750 particles, against generation, with the extremal refined from it.}\n  \\label{fig:convergence}\n\\end{figure}\n"
+   ]
+  ]
+ },
+ {
+  "id": "AN-1",
+  "rec": "Replace the paragraph as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The architectures differ in what their searches cost as well as in what they find.\n%\nTable~\\ref{tab:cost} gives, for each, the flights evaluated per case and the wall-clock time, as a range over its cases.\n%\nThe flights follow from the search settings of Section~\\ref{ssec:architectures}, so the grid searches take about two minutes and the swarms hours.\n%\nEach reference is computed once, and the segmented cases reuse the atmospheric one; refining the three gravity-turn cases (Section~\\ref{ssec:refinement}) adds \\numrange{648}{693} flights and \\qtyrange{19}{32}{\\s} to their swarm.\n%\nEvery swarm had settled when it stopped, its last quarter of generations improving the objective by less than \\qty{0.004}{\\percent}, but settled is not optimal (Section~\\ref{ssec:res_comparison}).\n%\nFigure~\\ref{fig:convergence} shows this for the swarm from which the atmospheric reference was refined: its best objective falls from 104 to below 1 within 300 generations, as the penalties on the terminal errors vanish, and changes by \\qty{0.25}{\\percent} over the last 1000, ending \\qty{3}{\\percent} above the refined extremal, which keeps \\qty{2.22}{\\tonne} more propellant.\n%\nThe costs compare only roughly: a grid search varies one parameter to meet one terminal condition, while a swarm minimizes the penalized objective of Eq.~\\eqref{eq:objective} over up to seven, and each architecture integrates its flights to its own tolerance (Section~\\ref{ssec:numerics}), so a flight does not cost the same in each.",
+    "Table~\\ref{tab:cost} gives the flights and wall-clock time per case: the grid searches take about two minutes and the swarms hours, and each reference is computed once, the segmented cases reusing the atmospheric one.\n%\nEvery swarm had settled when it stopped, its last quarter of generations improving the objective by less than \\qty{0.004}{\\percent}, but settled is not optimal: the swarm of the atmospheric reference is within \\qty{0.25}{\\percent} of its final objective by generation 500 and ends \\qty{3}{\\percent} above the extremal refined from it, which keeps \\qty{2.22}{\\tonne} more propellant (Figure~\\ref{fig:convergence}).\n%\nThe costs compare only roughly, since a grid search varies one parameter and a swarm up to seven, and each architecture integrates its flights to its own tolerance (Section~\\ref{ssec:numerics})."
+   ]
+  ]
+ },
+ {
+  "id": "AO-1",
+  "rec": "Replace the two figures with the merged one, repoint the two citations, and change the code and README.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_architecture.png}\n  \\caption{Gravity turn altitude under the coast-parameter search and the apogee check.}\n  \\label{fig:gt_architecture}\n\\end{figure}\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_rotation.png}\n  \\caption{Gravity turn altitude with and without Earth rotation.}\n  \\label{fig:gt_rotation}\n\\end{figure}",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_gravity_turn_altitude.png}\n  \\caption{Gravity turn altitude: the baseline (coast-parameter search, rotating Earth), the apogee check and the flight without Earth rotation, each differing from the baseline in one factor. Coasts dashed.}\n  \\label{fig:gt_altitude}\n\\end{figure}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "is free of the \\qty{2000}{\\s} bound (Figure~\\ref{fig:gt_architecture}).",
+    "is free of the \\qty{2000}{\\s} bound (Figure~\\ref{fig:gt_altitude})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the reference \\qty{3.30}{\\tonne} less (Figure~\\ref{fig:gt_rotation}).",
+    "the reference \\qty{3.30}{\\tonne} less (Figure~\\ref{fig:gt_altitude})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_README.txt",
+    "  Figures/ea_gravity_turn_architecture.png    make_all --abstract (Plots/results_figures/extended_abstract.py)\n  Figures/ea_gravity_turn_rotation.png        make_all --abstract (Plots/results_figures/extended_abstract.py)\n",
+    "  Figures/ea_gravity_turn_altitude.png        make_all --abstract (Plots/results_figures/extended_abstract.py)\n"
+   ]
+  ]
+ },
+ {
+  "id": "AT-1",
+  "rec": "Change the figure and the caption as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\caption{The atmospheric optimal reference: altitude, flight-path angle, thrust acceleration and dynamic pressure.}",
+    "\\caption{The atmospheric optimal reference: altitude, flight-path angle, thrust acceleration and dynamic pressure, with that of the flown Intelsat~35e ascent dotted.}"
+   ]
+  ]
+ },
+ {
+  "id": "AT-2",
+  "rec": "Replace the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Without the atmosphere the reference keeps \\qty{1.89}{\\tonne} more, through \\qty{183}{\\m\\per\\s} less ideal $\\Delta V$; without the rotation it keeps \\qty{3.30}{\\tonne} less (Section~\\ref{ssec:res_gt}).",
+    "Without the atmosphere the reference keeps \\qty{1.89}{\\tonne} more, through \\qty{183}{\\m\\per\\s} less ideal $\\Delta V$, \\qty{48}{\\m\\per\\s} of it drag; without the rotation it keeps \\qty{3.30}{\\tonne} less (Section~\\ref{ssec:res_gt}).\n%\nWith the atmosphere its dynamic pressure peaks at \\qty{55}{\\kilo\\pascal} after \\qty{71}{\\s}, the highest of any case, since it stages lowest, against \\qtyrange{38}{53}{\\kilo\\pascal} for the others and the \\qty{28}{\\kilo\\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \\qty{67}{\\s}~\\cite{TelemetryData_shahar603} (Figure~\\ref{fig:reference}); the model neither throttles nor limits the load."
+   ]
+  ]
+ },
+ {
+  "id": "AT-3",
+  "rec": "Delete the two sentences and the figure; redraw fig:peg without the drag-free curve.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n%\nWithout the atmosphere the law keeps \\qty{1.24}{\\tonne} more, but the drag-free reference gains more still, so the shortfall grows to \\qty{7.43}{\\tonne}: the loss lies in the arc structure, not in the environment.\n%\nWith the atmosphere the drag loss is only \\qty{23}{\\m\\per\\s}, and the dynamic pressure peaks at \\qty{41}{\\kilo\\pascal} after \\qty{61}{\\s}, against the \\qty{28}{\\kilo\\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \\qty{67}{\\s}~\\cite{TelemetryData_shahar603} (Figure~\\ref{fig:peg_q}).\n",
+    "\n"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_peg_dynamic_pressure.png}\n  \\caption{Powered explicit guidance: dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}\n  \\label{fig:peg_q}\n\\end{figure}\n\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_README.txt",
+    "  Figures/ea_peg_dynamic_pressure.png         make_all --abstract (Plots/results_figures/extended_abstract.py)\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AT-4",
+  "rec": "Regenerate the table without the row.",
+  "edits": []
+ },
+ {
+  "id": "AT-5",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The secondary factors do not act on every law alike, so they are varied around two laws of opposite kinds rather than across all of them.",
+    "The secondary factors do not act on every law alike, so they are varied around two laws of opposite kinds, the gravity turn and PEG, rather than across all of them; the atmosphere, which acts mainly on the first stage that every case flies with the same vehicle and engine, is varied on the reference alone."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "\\caption{The seventeen cases.}",
+    "\\caption{The sixteen cases.}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "PEG            & baseline; direct insertion; no atmosphere \\\\",
+    "PEG            & baseline; direct insertion \\\\"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_intro.tex",
+    "comparison of seventeen trajectories",
+    "comparison of sixteen trajectories"
+   ]
+  ]
+ },
+ {
+  "id": "AU-1",
+  "rec": "Change the figure, caption and paragraph as shown.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "\\caption{The three optimal references: (a) atmospheric, (b) drag-free, (c) non-rotating.}",
+    "\\caption{The three optimal references: (a) atmospheric, with the dynamic pressure of the flown Intelsat~35e ascent dotted, (b) drag-free, (c) non-rotating.}"
+   ],
+   [
+    "Thesis_Results.tex",
+    "second each and a credit equal to the speed of the launch site.\n",
+    "second each and a credit equal to the speed of the launch site.\nWith the atmosphere the reference's dynamic pressure peaks at \\qty{55}{\\kilo\\pascal} after \\qty{71}{\\s}\n(Figure~\\ref{fig:reference_card}a), the highest of any case, since it stages lowest; the others\npeak at \\qtyrange{38}{53}{\\kilo\\pascal}. The flown Intelsat~35e ascent, which throttled its first\nstage down from $48$ to \\qty{67}{\\s}~\\cite{TelemetryData_shahar603}, peaked at \\qty{28}{\\kilo\\pascal},\nits dynamic pressure recomputed from its webcast speed and altitude with the simulator's\natmosphere. The model neither throttles nor limits the load.\n"
+   ]
+  ]
+ },
+ {
+  "id": "AU-2",
+  "rec": "Apply the edits as shown and regenerate the table.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "flown under the coast-parameter and direct-insertion architectures, and without the atmosphere\n(Section~\\ref{ssec:one_factor}). Figure~\\ref{fig:peg_architectures} compares the two\n",
+    "flown under the coast-parameter and direct-insertion architectures\n(Section~\\ref{ssec:one_factor}). Figure~\\ref{fig:peg_architectures} compares the two\n"
+   ],
+   [
+    "Thesis_Results.tex",
+    "Table~\\ref{tab:peg_results} lists, for the three cases and the gravity-turn baseline, the\n",
+    "Table~\\ref{tab:peg_results} lists, for the two cases and the gravity-turn baseline, the\n"
+   ],
+   [
+    "Thesis_Results.tex",
+    "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n\n\\subsection{Atmosphere}\n\\label{ssec:peg_atmosphere}\n\nFigure~\\ref{fig:peg_atmosphere} compares the law flown with and without the atmosphere: (a) the altitude against downrange,\n(b) the cumulative gravity and drag losses and (c) the dynamic pressure of the flight with\nthe atmosphere, beside that of the flown Intelsat~35e ascent, which throttled its first stage down\nfrom $48$ to \\qty{67}{\\s}~\\cite{TelemetryData_shahar603}; the flight's dynamic pressure is\nrecomputed from its webcast speed and altitude with the simulator's atmosphere. Both flights are direct insertions, with coasts of\n$0.01$ and \\qty{0.3}{\\s}, so they differ in environment alone; their budgets are in\nTable~\\ref{tab:loss_budget} (Section~\\ref{section:losses}).\n\n\\begin{figure}[htbp]\n  \\centering\n  \\resultsfig{results_peg_atmosphere}\n  \\caption{Powered explicit guidance with and without the atmosphere: (a) altitude;\n    (b) cumulative losses; (c) dynamic pressure with the atmosphere, and that of the flown\n    Intelsat~35e ascent, throttled down through maximum dynamic pressure.}\n  \\label{fig:peg_atmosphere}\n\\end{figure}\n\n",
+    ""
+   ],
+   [
+    "Thesis_Results.tex",
+    "burn of about \\qty{23}{\\kg} would remove.\n\nRemoving the atmosphere confirms that the loss lies in the arc structure rather than in the\nenvironment. The law keeps \\qty{1.24}{\\tonne} more: the \\qty{23}{\\m\\per\\s} of drag and \\qty{65}{\\m\\per\\s} of pressure loss\nvanish, and the steering loss falls by \\qty{108}{\\m\\per\\s} through a different staging state. The\ndrag-free reference gains more, \\qty{1.89}{\\tonne}, so the shortfall grows from \\qtyrange{6.79}{7.43}{\\tonne}. The law\ncannot follow the lower staging and long coast\nthrough which the optimum exploits the drag-free environment.\nSection~\\ref{section:segmented_results}",
+    "burn of about \\qty{23}{\\kg} would remove.\nSection~\\ref{section:segmented_results}"
+   ]
+  ]
+ },
+ {
+  "id": "AU-3",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "Thesis_Methodology.tex",
+    "secondary factors do not act on the laws identically: what the atmosphere costs a passive\n",
+    "secondary factors do not act on the laws identically: what the rotation costs a passive\n"
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "length from the optimizer, and the atmosphere, whose effect falls on the first stage that every\nlaw flies alike, so that the drag-free run shows how a law steering to its terminal state\nabsorbs a different staging state. The five remaining laws are each flown once, at the\nbaseline. The\nindirect optimal-control trajectory is computed as the reference in each of the three\nenvironments flown: atmospheric, drag-free and non-rotating.\n",
+    "length from the optimizer. The five remaining laws are each flown once, at the\nbaseline. The\nindirect optimal-control trajectory is computed as the reference in each of the three\nenvironments flown: atmospheric, drag-free and non-rotating. The atmosphere is varied on the\nreference alone: it acts mainly on the first stage, which every case flies with the same\nvehicle and engine, shaped only by its kick, and the drag-free reference measures what it\ncosts the best ascent each environment allows.\n"
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "    \\texttt{peg\\_vacuum} & PEG, vector predictor--corrector & no atmosphere \\\\\n",
+    ""
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "reports seventeen trajectories.",
+    "reports sixteen trajectories."
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "bounds the design at seventeen trajectories",
+    "bounds the design at sixteen trajectories"
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "lists the seventeen cases, each",
+    "lists the sixteen cases, each"
+   ],
+   [
+    "Thesis_Methodology.tex",
+    "\\caption{The seventeen cases.}",
+    "\\caption{The sixteen cases.}"
+   ],
+   [
+    "Thesis_Results.tex",
+    "fixed the seventeen cases,",
+    "fixed the sixteen cases,"
+   ],
+   [
+    "Thesis_Introduction.tex",
+    "baseline mission and the seventeen cases flown,",
+    "baseline mission and the sixteen cases flown,"
+   ]
+  ]
+ },
+ {
+  "id": "AU-4",
+  "rec": "Apply the edits as shown and regenerate the figures and tables.",
+  "edits": [
+   [
+    "Thesis_Results.tex",
+    "The environment variants stay beside their law:\n\\qty{0.63}{\\tonne} for the non-rotating gravity turn, \\qty{7.43}{\\tonne} for powered explicit guidance without the\natmosphere. Every case",
+    "The environment variant stays beside its law:\n\\qty{0.63}{\\tonne} for the non-rotating gravity turn. Every case"
+   ],
+   [
+    "Thesis_Conclusions.tex",
+    "\\qty{6.79}{\\tonne} short, and the Apollo law behaves alike. Without the atmosphere, powered explicit guidance\n        keeps \\qty{1.24}{\\tonne} more but its reference gains more still, so its shortfall grows\n        to \\qty{7.43}{\\tonne}: the loss lies in the arc structure, not in the environment. Aimed at the reference's coast-start\n",
+    "\\qty{6.79}{\\tonne} short, and the Apollo law behaves alike. Aimed at the reference's coast-start\n"
+   ]
+  ]
+ },
+ {
+  "id": "AV-0",
+  "rec": "Nothing to apply here; AV-1 to AV-3 are the decisions, AV-4 onwards the edits.",
+  "edits": []
+ },
+ {
+  "id": "AV-1",
+  "rec": "Decided: seed 3, segmented cases re-flown.",
+  "edits": []
+ },
+ {
+  "id": "AV-2",
+  "rec": "Decided: 5000 s; see AV-16 for the caveat sentence.",
+  "edits": []
+ },
+ {
+  "id": "AV-3",
+  "rec": "Leave them; optionally re-run the Starlink reference at 5000 s with the switches.",
+  "edits": []
+ },
+ {
+  "id": "AV-4",
+  "rec": "Write Tables/ea_all_cases.tex and ea_architecture_cost.tex from the new set (TAB_OUT=… tables --abstract --root …).",
+  "edits": []
+ },
+ {
+  "id": "AV-5",
+  "rec": "Write the seven figures into ExtendedAbstract/Figures from the new set.",
+  "edits": []
+ },
+ {
+  "id": "AV-6",
+  "rec": "Replace the two sentences as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The first stage is flown with the pressure-dependent engine model of Section~\\ref{ssec:flight_mechanics}, its specific impulse scaled linearly with the ambient pressure between its published endpoints; the second stage flies its vacuum values.\n%\nIts engine is built for vacuum and would be neither efficient nor suitable low in the atmosphere, where its nozzle is over-expanded~\\cite{sutton2017rocket}; every case stages above \\qty{59}{\\km}, where the ambient pressure is below \\qty{0.1}{\\percent} of its sea-level value, so the vacuum values are kept.",
+    "The first stage is flown with the pressure-dependent engine model of Section~\\ref{ssec:flight_mechanics}, its specific impulse scaled linearly with the ambient pressure between its published endpoints.\n%\nThe second-stage engine is built for vacuum, and its nozzle is over-expanded low in the atmosphere~\\cite{sutton2017rocket}; its thrust follows the same model from its vacuum value, with an assumed exit area of \\qty{8.55}{\\m\\squared} and the mass flow held at its vacuum value, and the second stage carries drag.\n%\nEvery case stages above \\qty{59}{\\km}, where the ambient pressure is below \\qty{0.1}{\\percent} of its sea-level value, so both terms matter only on a coast that descends into the atmosphere: re-flown with them, the other coast-parameter flights reach insertion within \\qty{11}{\\m} and \\qty{3}{\\cm\\per\\s} of the states reported, and their searches were not repeated."
+   ]
+  ]
+ },
+ {
+  "id": "AV-7",
+  "rec": "Replace the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The state equations carry the pseudo-forces; the costate equations are kept as published.",
+    "The state equations carry the pseudo-forces and the second-stage drag; the costate equations are kept as published."
+   ]
+  ]
+ },
+ {
+  "id": "AV-8",
+  "rec": "Add the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_imple.tex",
+    "The same refinement applies to the gravity turn, whose three durations are fixed by the three terminal constraints, but not to a closed-loop law, whose terminal errors barely respond to the durations.",
+    "The same refinement applies to the gravity turn, whose three durations are fixed by the three terminal constraints, but not to a closed-loop law, whose terminal errors barely respond to the durations.\n%\nThe swarms bound the coast at \\qty{2000}{\\s} and the refinements at \\qty{5000}{\\s}, which no refined coast reaches."
+   ]
+  ]
+ },
+ {
+  "id": "AV-9",
+  "rec": "Delete the block and the figure.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\nEvery search and refinement bounds the coast at \\qty{2000}{\\s}.\n%\nWithout the atmosphere nothing keeps the optimum from turning early towards the horizontal: with the bound raised to \\qty{3500}{\\s}, the drag-free reference stages at \\qty{52}{\\km} and coasts for \\qty{3129}{\\s} on an ellipse whose lowest point lies \\qty{4.4}{\\km} above the surface, keeping \\qty{0.68}{\\tonne} more (Figure~\\ref{fig:coast_bound}).\n%\nSuch a path is not flyable: it crosses the atmosphere that the drag-free model omits and leaves no margin for dispersions, so the bound excludes it.\n%\nThe same bound holds the refined gravity turn, whose propellant grows with its coast up to the bound: raised to \\qty{4000}{\\s}, the bound lets its coast descend to \\qty{36}{\\km} above the surface, and to \\qty{5}{\\km} with the sea-level engine.\n%\nKeeping all the coasts at the same bounds also measures every law against the reference under one limit.\n\n\\begin{figure}[!htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{Figures/ea_vacuum_coast_bound.png}\n  \\caption{The drag-free reference at the \\qty{2000}{\\s} and \\qty{3500}{\\s} coast bounds.}\n  \\label{fig:coast_bound}\n\\end{figure}\n",
+    ""
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_README.txt",
+    "  Figures/ea_vacuum_coast_bound.png           make_all --abstract (Plots/results_figures/extended_abstract.py)\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "AV-10",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "They stage between $59$ and \\qty{63}{\\km}, and the first second-stage burn does almost all of the remaining work: it ends at \\qtyrange{124}{144}{\\km},",
+    "They stage between $52$ and \\qty{60}{\\km}, and the first second-stage burn does almost all of the remaining work: with the atmosphere it ends at \\qtyrange{111}{135}{\\km},"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The vehicle coasts for \\qtyrange{1823}{1987}{\\s} to that apoapsis and circularizes in \\qtyrange{3}{4}{\\s}.",
+    "The vehicle coasts for \\qtyrange{1840}{3091}{\\s} to that apoapsis and circularizes in \\qtyrange{3}{5}{\\s}."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "and with it the gravity loss, \\qty{1484}{\\m\\per\\s} for the atmospheric reference.",
+    "and with it the gravity loss, \\qty{1483}{\\m\\per\\s} for the atmospheric reference."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the law departs from the pitch flown by \\ang{0.32} root mean square, as expected of a law that is propellant-optimal under assumptions the drag-free second stage nearly meets~\\cite{Ulrich}.",
+    "the law departs from the pitch flown by \\ang{0.33} root mean square, as expected of a law that is propellant-optimal under assumptions the second stage, above the dense atmosphere, nearly meets~\\cite{Ulrich}."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Without the atmosphere the reference keeps \\qty{1.89}{\\tonne} more, through \\qty{183}{\\m\\per\\s} less ideal $\\Delta V$, \\qty{48}{\\m\\per\\s} of it drag; without the rotation it keeps \\qty{3.30}{\\tonne} less",
+    "Without the atmosphere the reference keeps \\qty{2.57}{\\tonne} more, through \\qty{265}{\\m\\per\\s} less ideal $\\Delta V$, \\qty{48}{\\m\\per\\s} of it drag; without the rotation it keeps \\qty{3.08}{\\tonne} less"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the refinement adds \\qtyrange{1.71}{2.56}{\\tonne} to the swarm points,",
+    "the refinement adds \\qtyrange{1.92}{3.23}{\\tonne} to the swarm points,"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the references' swarm points by up to \\qty{2.56}{\\tonne},",
+    "the references' swarm points by up to \\qty{3.23}{\\tonne},"
+   ]
+  ]
+ },
+ {
+  "id": "AV-17",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Aimed at the waypoint, PEG recovers $6.0$ of the \\qty{6.8}{\\tonne}",
+    "Aimed at the waypoint, PEG recovers $6.1$ of the \\qty{6.8}{\\tonne}"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "ending \\qty{36}{\\m} high and \\ang{0.06} steep of the waypoint, at its speed.",
+    "ending \\qty{37}{\\m} high and \\ang{0.06} steep of the waypoint, at its speed."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The remaining \\qty{0.77}{\\tonne} is lost after the coast",
+    "The remaining \\qty{0.71}{\\tonne} is lost after the coast"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "and the final burn spends \\qty{88}{\\m\\per\\s} of steering loss canceling the climb.",
+    "and the final burn spends \\qty{87}{\\m\\per\\s} of steering loss canceling the climb."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The optimal hand-off falls at \\qty{65}{\\km}, just before second-stage ignition, so the gravity turn flies the first stage and PEG the whole of the second,",
+    "The optimal hand-off falls at \\qty{67}{\\km}, just after second-stage ignition, so the gravity turn flies the first stage and PEG almost the whole of the second,"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "fixing it at \\qty{120}{\\km} costs only \\qty{57}{\\kg}.",
+    "fixing it at \\qty{120}{\\km} costs only \\qty{107}{\\kg}."
+   ]
+  ]
+ },
+ {
+  "id": "AV-16",
+  "rec": "Add the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n%\nWith the atmosphere its dynamic pressure peaks",
+    "\n%\nNothing resists a low path without the atmosphere: the drag-free reference stages at \\qty{52}{\\km}, ends its first burn there descending, and coasts down to \\qty{13}{\\km} above the surface, so its saving is that of an unconstrained model, not of a flyable ascent.\n%\nWith the atmosphere its dynamic pressure peaks"
+   ]
+  ]
+ },
+ {
+  "id": "AV-11",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The baseline gravity turn finishes \\qty{0.58}{\\tonne} short of the reference",
+    "The baseline gravity turn finishes \\qty{0.16}{\\tonne} short of the reference"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "It stages higher and steeper, at \\qty{71}{\\km} and \\ang{19} against \\qty{59}{\\km} and \\ang{13}, as a law with only its kick to shape the ascent is expected to, and its shortfall is gravity loss, \\num{1613} against \\qty{1484}{\\m\\per\\s},",
+    "It stages higher and steeper, at \\qty{66}{\\km} and \\ang{16} against \\qty{59}{\\km} and \\ang{13}, as a law with only its kick to shape the ascent is expected to, and its shortfall is gravity loss, \\num{1543} against \\qty{1483}{\\m\\per\\s},"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The apogee check keeps \\qty{0.25}{\\tonne} more than the refined coast-parameter flight, at a hundredth of its cost: its impulsive circularization assumes the optimal size and direction, and its coast to apogee, \\qty{2721}{\\s}, is free of the \\qty{2000}{\\s} bound (Figure~\\ref{fig:gt_altitude}).",
+    "The apogee check keeps \\qty{0.16}{\\tonne} less than the refined coast-parameter flight, at a hundredth of its cost and although its impulsive circularization assumes the optimal size and direction: it stages at \\qty{68.5}{\\km}, pays \\qty{1576}{\\m\\per\\s} of gravity loss and coasts \\qty{2721}{\\s}, against \\qty{3240}{\\s} (Figure~\\ref{fig:gt_altitude})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the gravity turn keeps \\qty{3.36}{\\tonne} less and the reference \\qty{3.30}{\\tonne} less (Figure~\\ref{fig:gt_altitude}).",
+    "the gravity turn keeps \\qty{3.36}{\\tonne} less and the reference \\qty{3.08}{\\tonne} less (Figure~\\ref{fig:gt_altitude})."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The two costs differ by only \\qty{55}{\\kg}, so the gravity turn's shortfall to the reference grows from \\qty{0.58}{} to \\qty{0.63}{\\tonne}: the lost credit is paid almost equally by both, not worse by a law whose steering is fixed by its kick.",
+    "The two costs differ by \\qty{0.28}{\\tonne}, so the gravity turn's shortfall to the reference grows from \\qty{0.16}{} to \\qty{0.44}{\\tonne}: the law whose steering is fixed by its kick pays about a tenth more for the lost credit."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "What separates them is gravity loss, which grows by \\qty{34}{\\m\\per\\s} for the gravity turn and by \\qty{9}{\\m\\per\\s} for the reference.",
+    "What separates them is gravity loss, which grows by \\qty{36}{\\m\\per\\s} for the gravity turn and falls by \\qty{32}{\\m\\per\\s} for the reference, whose non-rotating extremal coasts \\qty{633}{\\s} longer."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the Coriolis acceleration, up to \\qty{0.84}{\\m\\per\\s\\squared}, does no work,",
+    "the Coriolis acceleration, up to \\qty{0.86}{\\m\\per\\s\\squared}, does no work,"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "the cross-plane force reaches \\qty{18}{\\kilo\\newton},",
+    "the cross-plane force reaches \\qty{19.5}{\\kilo\\newton},"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "With constant sea-level thrust and specific impulse the gravity turn keeps \\qty{2.99}{\\tonne} less,",
+    "With constant sea-level thrust and specific impulse the gravity turn keeps \\qty{2.96}{\\tonne} less,"
+   ]
+  ]
+ },
+ {
+  "id": "AV-12",
+  "rec": "Optional: add the sentence as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "\n%\nWithout the rotation the vehicle loses",
+    "\n%\nThe refined flight's coast first descends from \\qty{146}{} to \\qty{106}{\\km}, where it pays \\qty{6.5}{\\m\\per\\s} of drag, before climbing to apoapsis; with the sea-level engine it reaches \\qty{103}{\\km} and pays \\qty{10}{\\m\\per\\s}.\n%\nWithout the rotation the vehicle loses"
+   ]
+  ]
+ },
+ {
+  "id": "AV-13",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "The result is \\qty{6.79}{\\tonne} short of the reference, with \\qty{545}{\\m\\per\\s} of steering loss, an order of magnitude above the typical figure, and \\qty{542}{\\m\\per\\s} more gravity loss than the reference.",
+    "The result is \\qty{6.77}{\\tonne} short of the reference, with \\qty{545}{\\m\\per\\s} of steering loss, an order of magnitude above the typical figure, and \\qty{543}{\\m\\per\\s} more gravity loss than the reference."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "Yet they lose \\qtyrange{2.16}{4.57}{\\tonne} to the gravity turn,",
+    "Yet they lose \\qtyrange{2.57}{4.97}{\\tonne} to the gravity turn,"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "finish \\qtyrange{0.33}{0.83}{\\tonne} short of it, while those that climb under thrust towards the orbit finish \\qtyrange{2.74}{6.79}{\\tonne} short.",
+    "finish \\qtyrange{0.16}{0.81}{\\tonne} short of it, while those that climb under thrust towards the orbit finish \\qtyrange{2.73}{6.77}{\\tonne} short."
+   ]
+  ]
+ },
+ {
+  "id": "AV-14",
+  "rec": "Apply the edit as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_resul.tex",
+    "which keeps \\qty{2.22}{\\tonne} more propellant",
+    "which keeps \\qty{2.20}{\\tonne} more propellant"
+   ]
+  ]
+ },
+ {
+  "id": "AV-15",
+  "rec": "Apply the edits as shown.",
+  "edits": [
+   [
+    "ExtendedAbstract/ExtendedAbstract_concl.tex",
+    "finish within \\qty{0.83}{\\tonne} of the reference",
+    "finish within \\qty{0.81}{\\tonne} of the reference"
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_concl.tex",
+    "PEG finishes \\qty{6.79}{\\tonne} short, while aimed at the coast-start waypoint it finishes \\qty{0.77}{\\tonne} short.",
+    "PEG finishes \\qty{6.77}{\\tonne} short, while aimed at the coast-start waypoint it finishes \\qty{0.71}{\\tonne} short."
+   ],
+   [
+    "ExtendedAbstract/ExtendedAbstract_concl.tex",
+    "the choice between grid search and swarm by \\qty{0.25}{\\tonne}, yet they barely change the shortfall between laws.",
+    "the choice between grid search and swarm by \\qty{0.16}{\\tonne}, yet the rotation moves the gravity turn's shortfall to the reference only from \\qty{0.16}{} to \\qty{0.44}{\\tonne}."
+   ]
+  ]
+ }
+]

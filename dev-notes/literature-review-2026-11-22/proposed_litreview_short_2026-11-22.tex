@@ -1,0 +1,73 @@
+% Proposed replacement for Section 1.3 (Literature Review) of Thesis_Introduction.tex
+% Drafted 2026-11-22. NOT applied to the thesis. US spelling, matching the thesis
+% (user decision 2026-11-22).
+% New citation keys are defined in new_entries.bib (same folder).
+% Scope (user rule 2026-11-22): guidance literature only. The optimization literature
+% (indirect/direct/heuristic methods, PSO, convex optimization, design coupling) is
+% Section 4.1 (Optimal Trajectory Design Methods) and is not repeated here.
+
+\section{Literature Review}
+\label{section:litreview}
+
+% (1) Origins: the optimal-control results behind the steering laws
+The ascent to orbit was among the first problems treated with the calculus of variations. Bryson
+and Ross obtained the optimal steering of a rocket subject to drag~\cite{bryson1958optimum}, and
+the work of the following years is surveyed by Lawden~\cite{Lawden}. One result of that period
+shaped the guidance laws that followed: in a vacuum and a uniform gravity field the optimal thrust
+direction obeys a linear-tangent law, whatever the thrust history~\cite{perkins1966linear}, and a
+bilinear-tangent law when further terminal constraints are imposed~\cite{brusch1979bilinear}.
+
+% (2) Explicit closed-loop guidance built on those results
+Explicit guidance (Section~\ref{sec:guidance_classification}) carried these results
+onboard. Teren derived such equations for the Atlas--Centaur~\cite{PEGteren1966explicit}. The
+Iterative Guidance Mode (IGM) of the Saturn vehicles approximated the thrust angle as a linear
+function of time~\cite{IGM_Saturn, martin1967saturnv_gnc}, and the Apollo lunar module expressed
+the commanded acceleration as a polynomial in time~\cite{bennett1970lunar}.
+
+Powered Explicit Guidance (PEG), developed for the Space Shuttle, applies the linear-tangent law in
+vector form and solves a single iterative equation for the time-to-go~\cite{jaggers1974peg,
+mchenry1979shuttle_ascent_gnc}; its development is traced by Goodman~\cite{goodman2021jaggers,
+goodman2024onboard}. A higher-order form was proposed for Indian launch
+vehicles~\cite{sinha1990optimal_explicit_guidance}, PEG was extended to the multi-phase burns of the
+Space Launch System~\cite{PEGvon2018powered}, and its gravity integrals have recently been
+generalized to arbitrary force models by numerical quadrature~\cite{mahajan2025peg}.
+
+% (3) The atmospheric arc
+For the atmospheric arc, studies at the NASA Marshall Space Flight Center found programs
+scheduled on altitude or velocity preferable to those scheduled on time, and closed-loop
+atmospheric schemes no better than optimized open-loop ones~\cite{hanson1995ascent}. Optimal
+closed-loop guidance through the atmosphere was nonetheless developed, first with hybrid
+analytic--numerical methods~\cite{leung1994hybrid, calise1998design, dukeman2002atmospheric} and
+then by solving the full optimality conditions onboard~\cite{lu2003closed, lu2010highly}.
+
+% (4) The present trend: onboard replanning
+Recent work extends closed-loop guidance to the replanning of the whole remaining ascent onboard,
+chiefly to recover a feasible orbit after a propulsion fault, as studied for the Long March
+vehicles~\cite{song2022autonomous, SongZhaoTheil2023AutonomousTrajectory}. The optimization methods
+on which such guidance rests are reviewed in Section~\ref{sec:optimal_methods}.
+
+% (5) Comparisons between laws
+The classical laws remain those flown. A trade study for the upper stage of the Space Launch System
+Block~1B retained PEG over an optimal guidance algorithm based on the full Euler--Lagrange
+equations, chiefly for its simplicity~\cite{ahmad2018closed}. Comparisons between laws have been
+made within specific programs: open- and closed-loop schemes on several
+vehicles~\cite{hanson1995ascent}, IGM and PEG~\cite{SONG2015463}, and polynomial and gravity-turn
+guidance for a lunar ascent~\cite{Mooij_lunar_ascent}, each on the vehicle and mission it served.
+
+% (6) The bridge to this thesis
+A comparison across a wider set of laws under common conditions remains open. This thesis offers a
+preliminary one: eight laws, from the gravity turn to costate-optimal steering, fly one vehicle,
+orbit and force model, with the free parameters of each chosen by the same optimization, and any
+of the ascents flown, whatever its guidance or trajectory structure, can be compared with any other
+through the propellant left at insertion and the velocity losses.
+
+% ---------------------------------------------------------------------------------------------
+% Companion edit, Section 1.4 (Thesis Overview), second sentence of the first paragraph.
+% Current:
+%   Earlier studies each introduce or refine one law and assess it against the mission that
+%   motivated it; direct comparisons are limited to two laws on one vehicle and one
+%   orbit~\cite{SONG2015463, Mooij_lunar_ascent}.
+% Proposed:
+%   Earlier studies each introduce or refine one law and assess it against the mission that
+%   motivated it; the comparisons that exist cover two or three schemes within one
+%   program~\cite{hanson1995ascent, SONG2015463, Mooij_lunar_ascent, ahmad2018closed}.

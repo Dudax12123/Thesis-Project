@@ -1,0 +1,383 @@
+<title>Chapter 1 Literature Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, sticky tab bar, items as ruled entries (not cards); verdict as a left stripe. */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --ink:#1b2230; --muted:#5d6676; --rule:#dde1e8;
+  --accent:#1f5f7a; --accent-soft:#e3eef3;
+  --keep:#2f7d4f; --fix:#b26a00; --drop:#b23a3a; --ask:#5b4bb0; --code:#eef1f5;
+  --display:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --body:Inter, "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --surface:#1a2029; --ink:#e6e9ef; --muted:#9aa3b2; --rule:#2c3440;
+  --accent:#6fb3cf; --accent-soft:#1d3440;
+  --keep:#6cc28f; --fix:#e0a54a; --drop:#e27c7c; --ask:#a99cf0; --code:#222a35; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --surface:#1a2029; --ink:#e6e9ef; --muted:#9aa3b2; --rule:#2c3440;
+  --accent:#6fb3cf; --accent-soft:#1d3440;
+  --keep:#6cc28f; --fix:#e0a54a; --drop:#e27c7c; --ask:#a99cf0; --code:#222a35; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding-block:28px 64px}
+h1{font:600 clamp(1.6rem,4vw,2.1rem)/1.2 var(--display);margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:68ch}
+.tally{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted);margin-bottom:8px}
+.tally b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+#conn{font-size:12.5px;color:var(--muted);margin:4px 0 0}
+#conn.warn{color:var(--fix)}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:4px;flex-wrap:wrap;
+  border-bottom:1px solid var(--rule);margin:18px 0 8px;padding-top:6px}
+nav button{font:500 14px var(--body);background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);
+  padding:8px 12px;cursor:pointer}
+nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav button:focus-visible,.dec button:focus-visible,textarea:focus-visible,.copy:focus-visible,.chips button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.intro{color:var(--muted);font-size:14px;margin:10px 0 4px;max-width:70ch}
+article.rec{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:4px;
+  padding:14px 16px;margin:12px 0;display:grid;gap:8px;min-width:0}
+article.rec[data-v="keep"]{border-left-color:var(--keep)} article.rec[data-v="fix"]{border-left-color:var(--fix)}
+article.rec[data-v="drop"]{border-left-color:var(--drop)} article.rec[data-v="ask"]{border-left-color:var(--ask)}
+article.rec[data-v="new"]{border-left-color:var(--accent)}
+.head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.id{font:500 12.5px var(--mono);color:var(--muted)}
+.key{font:500 13.5px var(--mono);overflow-wrap:anywhere}
+.tag{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:3px;border:1px solid currentColor}
+.t-keep{color:var(--keep)} .t-fix{color:var(--fix)} .t-drop{color:var(--drop)} .t-ask{color:var(--ask)}
+.t-new{color:var(--accent)} .t-bib{color:var(--fix)} .t-thesis{color:var(--muted)} .t-grey{color:var(--muted);font-style:italic}
+.sub3{font:600 13px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px} .pat{margin:0 0 16px;padding-left:22px;display:grid;gap:6px;max-width:72ch} .chk{margin:0;font-size:12.5px;color:var(--muted)}
+.lines{font-size:12.5px;color:var(--muted)}
+.find{margin:0} .rec .act{margin:0;font-weight:500}
+.yr{font:600 1.15rem var(--display);font-variant-numeric:tabular-nums;min-width:3.2em}
+.ttl{font-weight:600} .meta{font-size:13px;color:var(--muted)}
+.cites{font:12.5px var(--mono);color:var(--muted)}
+.dec{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dec button{font:500 13px var(--body);border:1px solid var(--rule);background:var(--surface);color:var(--ink);
+  border-radius:3px;padding:5px 11px;cursor:pointer}
+.dec button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.st{font-size:12px;color:var(--muted);margin-left:auto}
+.st.warn{color:var(--fix)}
+textarea{width:100%;min-height:2.6em;resize:vertical;font:14px/1.45 var(--body);color:var(--ink);background:var(--bg);
+  border:1px solid var(--rule);border-radius:3px;padding:7px 9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips button{font:500 12.5px var(--body);border:1px solid var(--rule);background:var(--surface);color:var(--muted);border-radius:20px;padding:4px 11px;cursor:pointer}
+.chips button[aria-pressed="true"]{color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
+.prose{font:16px/1.65 var(--display);max-width:68ch}
+.prose h3{font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.prose p{margin:0}
+cite{font:500 11.5px var(--mono);font-style:normal;color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 4px;white-space:nowrap}
+.codebox{position:relative;min-width:0}
+pre{background:var(--code);border-radius:4px;padding:14px;overflow-x:auto;font:12.5px/1.5 var(--mono);margin:0;white-space:pre}
+.copy{position:absolute;top:8px;right:8px;font:500 12px var(--body);border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:3px;padding:4px 9px;cursor:pointer}
+.legend{font-size:13px;color:var(--muted);margin:6px 0 0}
+@media (max-width:560px){.st{margin-left:0;width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <h1>Chapter 1 Literature Audit</h1>
+  <p class="sub">Every citation in <span class="key">Thesis_Introduction.tex</span> checked against its source, the literature the review could draw on, and a proposed new §1.3. Choose a decision on any item and add a note; answers save as you type.</p>
+  <div class="tally" id="tally"></div>
+  <p id="conn">Connecting to the answer store…</p>
+
+  <nav role="tablist">
+    <button role="tab" id="tab-audit" aria-selected="true" data-p="audit">Citation audit</button>
+    <button role="tab" id="tab-cand" aria-selected="false" data-p="cand">Candidate literature</button>
+    <button role="tab" id="tab-pre" aria-selected="false" data-p="pre">Preliminary evaluation</button>
+    <button role="tab" id="tab-prop" aria-selected="false" data-p="prop">Proposed text: guidance</button>
+    <button role="tab" id="tab-prop2" aria-selected="false" data-p="prop2">Proposed text: evaluation</button>
+    <button role="tab" id="tab-prop3" aria-selected="false" data-p="prop3">Bridge (superseded)</button>
+    <button role="tab" id="tab-q" aria-selected="false" data-p="q">Questions</button>
+  </nav>
+
+  <section id="p-audit" role="tabpanel">
+    <p class="intro">Verdicts: <span class="t-keep">keep</span> (claim supported), <span class="t-fix">fix</span> (source real, claim or metadata wrong), <span class="t-drop">drop</span> (off theme or misreported), <span class="t-ask">ask</span> (I could not read the source). Line numbers refer to Overleaf <span class="key">__COMMIT__</span>.</p>
+    <div id="audit"></div>
+  </section>
+
+  <section id="p-cand" role="tabpanel" hidden>
+    <p class="intro">Ordered by year. Citation counts are from OpenAlex on 22 November 2026, or Semantic Scholar where marked S2; NASA reports are mostly not indexed. Status: <span class="t-thesis">in thesis</span> already cited, <span class="t-bib">in bib</span> in the bibliography but not in Chapter 1, <span class="t-new">new</span> not yet in the bibliography. Entries tagged <span class="key">Optimization (§4.1)</span> belong to the optimization review of Section 4.1 and are not used in the proposed Section 1.3.</p>
+    <div class="chips" id="filters"></div>
+    <div id="cand"></div>
+  </section>
+
+  <section id="p-pre" role="tabpanel" hidden>
+    <p class="intro">A second strand, searched 22 November 2026: works on evaluating ascent performance at the design stage, since the thesis offers a tool for preliminary ascent evaluation rather than a new method. Ordered by year. Every entry was checked against an index or repository; the check line says what was confirmed. Status: <span class="t-bib">in bib</span>, <span class="t-new">new</span>, <span class="t-grey">report</span> (thesis, report or slides). Choose Include, Skip or Discuss. Its own proposal is under Proposed text: evaluation.</p>
+    <h3 class="sub3">Pattern across the strand</h3>
+    <ol class="pat" id="prepat"></ol>
+    <div class="chips" id="prefilters"></div>
+    <div id="pre"></div>
+    <h3 class="sub3">Grey sources, kept out of the list</h3>
+    <ul class="pat" id="pregrey"></ul>
+  </section>
+
+  <section id="p-prop" role="tabpanel" hidden>
+    <p class="intro">A replacement for §1.3 in nine paragraphs, expanded from the current text: sentences kept from the thesis are marked [kept] in the LaTeX comments, followed by one sentence for §1.4. It uses existing keys plus the new entries in <span class="key">dev-notes/literature-review-2026-11-22/new_entries.bib</span>. Nothing has been written to the thesis.</p>
+    <div id="prop"></div>
+    <h3 style="font:600 13px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:26px 0 8px">LaTeX source</h3>
+    <div class="codebox"><button class="copy" id="copy" type="button">Copy</button><pre id="latex"></pre></div>
+  </section>
+
+  <section id="p-prop2" role="tabpanel" hidden>
+    <p class="intro">A separate proposal built from the Preliminary evaluation strand, in five paragraphs. It does not replace the guidance proposal and is not merged with it. It uses existing keys plus <span class="key">dev-notes/literature-review-2026-11-22/new_entries_prelim.bib</span>. Nothing has been written to the thesis.</p>
+    <div id="prop2"></div>
+    <h3 class="sub3">LaTeX source</h3>
+    <div class="codebox"><button class="copy" id="copy2" type="button">Copy</button><pre id="latex2"></pre></div>
+  </section>
+
+  <section id="p-prop3" role="tabpanel" hidden>
+    <p class="intro"><b>Superseded 2026-11-23:</b> each review now ends with its own broad claim, and no separate contributions section is planned. Kept for reference only. Originally: the text that would follow both reviews once they are joined: where the two strands meet, what the thesis contributes, and the scope of those claims. It does not merge the reviews. When joined, the last paragraph of each review would shrink to its "remains open" sentence. Every claim is stated in the thesis (Abstract, §1.4, Chapter 2, Chapter 5). Nothing has been written to the thesis.</p>
+    <div id="prop3"></div>
+    <h3 class="sub3">LaTeX source</h3>
+    <div class="codebox"><button class="copy" id="copy3" type="button">Copy</button><pre id="latex3"></pre></div>
+  </section>
+
+  <section id="p-q" role="tabpanel" hidden>
+    <p class="intro">Answer in the note box of each question.</p>
+    <div id="qs"></div>
+  </section>
+</div>
+
+<script>
+const DATA = __DATA__;
+const LATEX = __LATEX__;
+const LATEX2 = __LATEX2__;
+const LATEX3 = __LATEX3__;
+const LS = "c1lit-pending", LSA = "c1lit-answers";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch(e){ return {}; } }
+function lsSet(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+let pending = lsGet(LS), answers = lsGet(LSA), col = null;
+Object.assign(answers, pending);
+
+const DEC = {
+  audit: [["agree","Agree"],["change","Change"],["discuss","Discuss"]],
+  cand:  [["include","Include"],["skip","Skip"],["discuss","Discuss"]],
+  prop:  [["approve","Approve"],["change","Make changes"],["reject","Reject"]],
+  q:     [["answered","Answered"]],
+};
+
+function controls(id, kind){
+  return `<div class="dec">${DEC[kind].map(([v,l]) => `<button type="button" data-dec="${v}" aria-pressed="false">${l}</button>`).join("")}<span class="st" id="st-${id}"></span></div>
+  <textarea id="n-${id}" aria-label="Note on ${id}" placeholder="Note (optional)"></textarea>`;
+}
+
+// Audit
+document.getElementById("audit").innerHTML = DATA.audit.map(([id,lines,key,v,find,act]) => `
+<article class="rec" data-id="${id}" data-v="${v}" data-kind="audit">
+  <div class="head"><span class="id">${id}</span><span class="key">${esc(key)}</span><span class="tag t-${v}">${v}</span><span class="lines">${esc(lines)}</span></div>
+  <p class="find">${esc(find)}</p>
+  <p class="act">${esc(act)}</p>
+  ${controls(id,"audit")}
+</article>`).join("");
+
+// Candidates
+const themes = ["All", ...new Set(DATA.cand.map(c => c[6]))];
+const stLabel = {thesis:"in thesis", bib:"in bib", new:"new"};
+document.getElementById("cand").innerHTML = DATA.cand.map((c,i) => {
+  const [yr,au,ti,ve,ci,st,th,idea] = c; const id = "L-" + String(i+1).padStart(2,"0");
+  return `<article class="rec" data-id="${id}" data-v="${st==='new'?'new':''}" data-kind="cand" data-theme="${esc(th)}">
+  <div class="head"><span class="yr">${yr}</span><span class="ttl">${esc(au)}</span><span class="tag t-${st}">${stLabel[st]}</span><span class="tag t-thesis">${esc(th)}</span><span class="id">${id}</span></div>
+  <div class="meta">${esc(ti)} · <i>${esc(ve)}</i>${ci ? ` · <span class="cites">cited ${esc(ci)}</span>` : ""}</div>
+  <p class="find">${esc(idea)}</p>
+  ${controls(id,"cand")}
+</article>`; }).join("");
+const fl = document.getElementById("filters");
+fl.innerHTML = themes.map((t,i) => `<button type="button" aria-pressed="${i===0}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+fl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  fl.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x===b));
+  document.querySelectorAll('#cand article.rec').forEach(a => a.hidden = !(b.dataset.t==="All" || a.dataset.theme===b.dataset.t));
+});
+
+// Proposed text 2 (evaluation strand): same paragraph markers, ids R-n
+(function(){
+  const bl = []; let c = null;
+  LATEX2.split(/\r?\n/).forEach(line => {
+    const m = line.match(/^% \((\d+)\) (.*)$/);
+    if(m){ c = {n:m[1], title:m[2], body:[]}; bl.push(c); return; }
+    if(c && !line.startsWith("%")) c.body.push(line);
+  });
+  document.getElementById("prop2").innerHTML = bl.map(b => {
+    const id = "R-" + b.n;
+    const body = b.body.join("\n").split(/\n\s*\n/).filter(p => p.trim()).map(p => `<p>${texToHtml(p)}</p>`).join("");
+    return `<article class="rec" data-id="${id}" data-kind="prop"><div class="head"><span class="id">${id}</span><span class="ttl">${esc(b.title)}</span></div><div class="prose" style="display:grid;gap:10px">${body}</div>${controls(id,"prop")}</article>`;
+  }).join("");
+  document.getElementById("latex2").textContent = LATEX2;
+  document.getElementById("copy2").addEventListener("click", async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(LATEX2); b.textContent = "Copied"; }
+    catch(err){ const r = document.createRange(); r.selectNodeContents(document.getElementById("latex2")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected; press Ctrl+C"; }
+    setTimeout(() => b.textContent = "Copy", 2500);
+  });
+})();
+
+// Bridge and contributions: ids B-n; itemize rendered as a list
+(function(){
+  const bl = []; let c = null;
+  LATEX3.split(/\r?\n/).forEach(line => {
+    const m = line.match(/^% \((\d+)\) (.*)$/);
+    if(m){ c = {n:m[1], title:m[2], body:[]}; bl.push(c); return; }
+    if(c && !line.startsWith("%")) c.body.push(line);
+  });
+  const para = p => {
+    if(p.includes("\\begin{itemize}")){
+      const [head, rest] = p.split("\\begin{itemize}");
+      const items = rest.split("\\end{itemize}")[0].split("\\item").map(s => s.trim()).filter(Boolean);
+      return `<p>${texToHtml(head)}</p><ul style="margin:0;padding-left:22px;display:grid;gap:6px">${items.map(i => `<li>${texToHtml(i)}</li>`).join("")}</ul>`;
+    }
+    return `<p>${texToHtml(p)}</p>`;
+  };
+  document.getElementById("prop3").innerHTML = bl.map(b => {
+    const id = "B-" + b.n;
+    const body = b.body.join("\n").split(/\n\s*\n/).filter(p => p.trim()).map(para).join("");
+    return `<article class="rec" data-id="${id}" data-kind="prop"><div class="head"><span class="id">${id}</span><span class="ttl">${esc(b.title)}</span></div><div class="prose" style="display:grid;gap:10px">${body}</div>${controls(id,"prop")}</article>`;
+  }).join("");
+  document.getElementById("latex3").textContent = LATEX3;
+  document.getElementById("copy3").addEventListener("click", async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(LATEX3); b.textContent = "Copied"; }
+    catch(err){ const r = document.createRange(); r.selectNodeContents(document.getElementById("latex3")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected; press Ctrl+C"; }
+    setTimeout(() => b.textContent = "Copy", 2500);
+  });
+})();
+
+// Preliminary evaluation strand
+const preLabel = {thesis:"in thesis", bib:"in bib", new:"new", grey:"report"};
+document.getElementById("prepat").innerHTML = DATA.prePat.map(s => `<li>${esc(s)}</li>`).join("");
+document.getElementById("pregrey").innerHTML = DATA.preGrey.map(s => `<li>${esc(s)}</li>`).join("");
+document.getElementById("pre").innerHTML = DATA.pre.map((c,i) => {
+  const [yr,au,ti,ve,st,th,chk,idea] = c; const id = "E-" + String(i+1).padStart(2,"0");
+  return `<article class="rec" data-id="${id}" data-v="${st==='new'?'new':''}" data-kind="cand" data-theme="${esc(th)}">
+  <div class="head"><span class="yr">${yr}</span><span class="ttl">${esc(au)}</span><span class="tag t-${st}">${preLabel[st]}</span><span class="tag t-thesis">${esc(th)}</span><span class="id">${id}</span></div>
+  <div class="meta">${esc(ti)} · <i>${esc(ve)}</i></div>
+  <p class="find">${esc(idea)}</p>
+  <p class="chk">Check: ${esc(chk)}</p>
+  ${controls(id,"cand")}
+</article>`; }).join("");
+const pthemes = ["All", ...new Set(DATA.pre.map(c => c[5]))];
+const pfl = document.getElementById("prefilters");
+pfl.innerHTML = pthemes.map((t,i) => `<button type="button" aria-pressed="${i===0}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+pfl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  pfl.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x===b));
+  document.querySelectorAll('#pre article.rec').forEach(a => a.hidden = !(b.dataset.t==="All" || a.dataset.theme===b.dataset.t));
+});
+
+// Proposed text: split the LaTeX into its commented paragraphs
+function texToHtml(s){
+  s = esc(s).replace(/\\cite\{([^}]*)\}/g, (m,k) => k.split(",").map(x => `<cite>${x.trim()}</cite>`).join(" "));
+  return s.replace(/~/g," ").replace(/---/g,"—").replace(/--/g,"–").replace(/``|''/g,'"').replace(/\\\\/g,"").replace(/\s+/g," ");
+}
+const blocks = []; let cur = null;
+LATEX.split(/\r?\n/).forEach(line => {
+  const m = line.match(/^% \((\d+)\) (.*)$/);
+  if(m){ cur = {n:m[1], title:m[2], body:[]}; blocks.push(cur); return; }
+  if(line.startsWith("% Companion edit")){ cur = {n:"C", title:"§1.4 Thesis Overview, companion sentence", body:[], companion:true}; blocks.push(cur); return; }
+  if(!cur) return;
+  if(cur.companion){ if(line.startsWith("%   ")) cur.body.push(line.slice(4)); else if(/^% (Current|Proposed):/.test(line)) cur.body.push("@@"+line.slice(2)); return; }
+  if(!line.startsWith("%")) cur.body.push(line);
+});
+document.getElementById("prop").innerHTML = blocks.map(b => {
+  const id = "P-" + b.n;
+  let body;
+  if(b.companion){
+    const parts = b.body.join("\n").split(/@@(Current|Proposed):\n?/).filter(Boolean);
+    body = ""; for(let i=0;i<parts.length;i+=2) body += `<h3>${parts[i]}</h3><p>${texToHtml(parts[i+1]||"")}</p>`;
+  } else {
+    body = b.body.join("\n").split(/\n\s*\n/).filter(p => p.trim()).map(p => `<p>${texToHtml(p)}</p>`).join("");
+  }
+  return `<article class="rec" data-id="${id}" data-kind="prop"><div class="head"><span class="id">${id}</span><span class="ttl">${esc(b.title)}</span></div><div class="prose" style="display:grid;gap:10px">${body}</div>${controls(id,"prop")}</article>`;
+}).join("");
+document.getElementById("latex").textContent = LATEX;
+document.getElementById("copy").addEventListener("click", async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(LATEX); b.textContent = "Copied"; }
+  catch(err){ const r = document.createRange(); r.selectNodeContents(document.getElementById("latex")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected; press Ctrl+C"; }
+  setTimeout(() => b.textContent = "Copy", 2500);
+});
+
+// Questions
+document.getElementById("qs").innerHTML = DATA.q.map(([id,t,q]) => `
+<article class="rec" data-id="${id}" data-kind="q" data-v="ask">
+  <div class="head"><span class="id">${id}</span><span class="ttl">${esc(t)}</span></div>
+  <p class="find">${esc(q)}</p>${controls(id,"q")}
+</article>`).join("");
+
+// Tally
+const cnt = {keep:0,fix:0,drop:0,ask:0}; DATA.audit.forEach(a => cnt[a[3]]++);
+const nNew = DATA.cand.filter(c => c[5]==="new").length;
+document.getElementById("tally").innerHTML =
+  ["keep","fix","drop","ask"].map(k => `<span><span class="dot" style="background:var(--${k})"></span><b>${cnt[k]}</b> ${k}</span>`).join("") +
+  `<span><b>${DATA.cand.length}</b> candidate works, <b>${nNew}</b> new to the bibliography</span>` +
+  `<span><b>${DATA.pre.length}</b> preliminary-evaluation works</span>`;
+
+// Tabs
+document.querySelector("nav").addEventListener("click", e => {
+  const b = e.target.closest("button[role=tab]"); if(!b) return;
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll("section[role=tabpanel]").forEach(s => s.hidden = s.id !== "p-" + b.dataset.p);
+  try { localStorage.setItem("c1lit-tab", b.dataset.p); } catch(err){}
+});
+try { const t = localStorage.getItem("c1lit-tab"); if(t) document.querySelector(`nav button[data-p="${t}"]`)?.click(); } catch(err){}
+
+// Answers: device copy on every keystroke, store write after a pause, retry on failure
+function stamp(id, txt, warn){ const el = document.getElementById("st-"+id); if(el){ el.textContent = txt; el.classList.toggle("warn", !!warn); } }
+function paint(id){
+  const a = answers[id] || {}; const art = document.querySelector(`article.rec[data-id="${id}"]`); if(!art) return;
+  art.querySelectorAll("[data-dec]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dec === a.decision));
+  const ta = art.querySelector("textarea"); if(ta && document.activeElement !== ta) ta.value = a.note || "";
+}
+const timers = {}, busy = {};
+function record(id, patch){
+  answers[id] = Object.assign({decision:"", note:""}, answers[id], patch, {at:new Date().toISOString()});
+  pending[id] = answers[id]; lsSet(LS, pending); lsSet(LSA, answers);
+  stamp(id, col ? "Saving…" : "Kept on this device", !col);
+  clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 600);
+}
+async function push(id){
+  if(!col || !pending[id]) return;
+  if(busy[id]){ clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 400); return; }
+  busy[id] = true; const v = pending[id];
+  try {
+    await col.doc(id).set({decision:v.decision||"", note:v.note||"", at:v.at});
+    if(pending[id] === v){ delete pending[id]; lsSet(LS, pending); }
+    stamp(id, "Saved " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}));
+  } catch(e){
+    stamp(id, "Kept on this device; retrying", true);
+    clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 5000);
+  } finally { busy[id] = false; }
+}
+function flush(){ Object.keys(pending).forEach(push); }
+document.querySelectorAll("article.rec").forEach(art => {
+  const id = art.dataset.id;
+  art.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", () => {
+    const cur = (answers[id]||{}).decision; record(id, {decision: cur === b.dataset.dec ? "" : b.dataset.dec}); paint(id);
+  }));
+  const ta = art.querySelector("textarea");
+  if(ta) ta.addEventListener("input", () => record(id, {note: ta.value}));
+  paint(id);
+  if(pending[id]) stamp(id, "Kept on this device", true);
+});
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") flush(); });
+
+(async () => {
+  const conn = document.getElementById("conn");
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch(e){ db = null; }
+  if(!db){ conn.textContent = "The answer store is not available here; answers are kept on this device only."; conn.classList.add("warn"); return; }
+  col = db.collection("reviews");
+  const slow = setTimeout(() => { conn.textContent = "The answer store has not answered yet; answers are kept on this device until it does."; conn.classList.add("warn"); }, 10000);
+  col.onSnapshot(snap => {
+    snap.docs.forEach(d => { if(!pending[d.id]){ answers[d.id] = d.data(); paint(d.id); } });
+    lsSet(LSA, answers);
+    if(!snap.metadata.fromCache){ clearTimeout(slow); conn.textContent = "Answers save to the review store as you type."; conn.classList.remove("warn"); }
+  }, err => { clearTimeout(slow); conn.textContent = "Lost the connection to the answer store; answers are kept on this device."; conn.classList.add("warn"); col = null; });
+  flush();
+})();
+</script>

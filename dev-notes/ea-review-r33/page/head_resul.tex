@@ -1,0 +1,211 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     File: ExtendedAbstract_resul.tex                               %
+%     Tex Master: ExtendedAbstract.tex                               %
+%                                                                    %
+%     Author: Andre Calado Marta                                     %
+%     Last modified : 6 Dec 2022                                     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Results
+% Results should be clear and concise.
+% Discussion
+% This should explore the significance of the results of the work, not
+% repeat them. A combined Results and Discussion section is often
+% appropriate. Avoid extensive citations and discussion of published
+% literature.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% DRAFT (2026-10-21): from Chapter 6 (Thesis_Results.tex). Figures and table bodies are the
+% thesis's own (Figures/results_*.png, Tables/*.tex), generated from the Chapter 6 results set;
+% they are not copied, so they follow any re-generation of the thesis.
+
+\section{Results and Discussion}
+\label{sec:resul}
+
+Table~\ref{tab:all} lists every case: the propellant left at insertion, the staging altitude, the coast, the gravity and steering losses that account for the ranking, and the orbit reached.
+
+\begin{table*}[!htbp]
+  \centering
+  \setlength{\tabcolsep}{4pt}
+  \caption{Every case, by environment.}
+  \label{tab:all}
+  \input{Tables/ea_all_cases.tex}
+\end{table*}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{The Optimal Reference}
+\label{ssec:res_reference}
+
+The three references, atmospheric, drag-free and non-rotating, fly one arc structure: Figure~\ref{fig:reference}a shows the atmospheric one and Table~\ref{tab:all} lists all three.
+%
+They stage between $59$ and \qty{63}{\km}, and the first second-stage burn does almost all of the remaining work: it ends at \qtyrange{124}{144}{\km}, climbing at a few degrees at the speed of an ellipse whose apoapsis is the target altitude.
+%
+The vehicle coasts for \qtyrange{1823}{1987}{\s} to that apoapsis and circularizes in \qtyrange{3}{4}{\s}.
+%
+This is the scheme recommended for orbits above about \qty{400}{\km}~\cite{Edberg}: burning low and early keeps the climb under thrust short, and with it the gravity loss, \qty{1484}{\m\per\s} for the atmospheric reference.
+%
+The steering of the first burn is close to the linear tangent law (Figure~\ref{fig:reference}b): fitted by least squares, the law departs from the pitch flown by \ang{0.32} root mean square, as expected of a law that is propellant-optimal under assumptions the drag-free second stage nearly meets~\cite{Ulrich}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_reference_profile.png}
+  \caption{The atmospheric optimal reference: (a) profile; (b) steering of its first second-stage burn, with the linear tangent law fitted to the pitch.}
+  \label{fig:reference}
+\end{figure}
+
+The environment changes the propellant more than the structure.
+%
+Without the atmosphere the reference keeps \qty{1.89}{\tonne} more, through \qty{183}{\m\per\s} less ideal $\Delta V$; without the rotation it keeps \qty{3.30}{\tonne} less, through \qty{454}{\m\per\s} more, of which \qty{441}{\m\per\s} is the launch-site credit, about \qty{7}{\kg} of propellant per meter per second.
+%
+The swarm's best particle lies near an extremal and not on it: the refinement adds \qtyrange{1.71}{2.56}{\tonne} to the swarm points, whose coasts lasted only about \qty{300}{\s}.
+%
+%Across the five seeds the swarm points spread over up to \qty{0.93}{\tonne} and the refined extremals over at most \qty{0.40}{\tonne}, so the refinement halves the spread between seeds or better.
+
+Every search and refinement bounds the coast at \qty{2000}{\s}.
+%
+Without the atmosphere nothing keeps the optimum from turning early towards the horizontal: with the bound raised to \qty{3500}{\s}, the drag-free reference stages at \qty{52}{\km} and coasts for \qty{3129}{\s} on an ellipse whose lowest point lies \qty{4.4}{\km} above the surface, keeping \qty{0.68}{\tonne} more (Figure~\ref{fig:coast_bound}).
+%
+Such a path is not flyable: it crosses the atmosphere that the drag-free model omits and leaves no margin for dispersions, so the bound excludes it.
+%
+The same bound holds the refined gravity turn, whose propellant grows with its coast up to the bound: raised to \qty{4000}{\s}, the bound lets its coast descend to \qty{36}{\km} above the surface, and to \qty{5}{\km} with the sea-level engine.
+%
+Keeping all the coasts at the same bounds also measures every law against the reference under one limit.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_vacuum_coast_bound.png}
+  \caption{The drag-free reference at the \qty{2000}{\s} and \qty{3500}{\s} coast bounds.}
+  \label{fig:coast_bound}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Gravity Turn and the Modeling Factors}
+\label{ssec:res_gt}
+
+The baseline gravity turn finishes \qty{0.58}{\tonne} short of the reference (Table~\ref{tab:all}).
+%
+It stages higher and steeper, at \qty{71}{\km} and \ang{19} against \qty{59}{\km} and \ang{13}, as a law with only its kick to shape the ascent is expected to, and its shortfall is gravity loss, \num{1613} against \qty{1484}{\m\per\s}, partly offset by the steering loss it never pays.
+%
+This is the law's best case: its whole trajectory is fixed in advance by the kick and the arc durations, chosen here for a vehicle and environment known exactly, and nothing in the law corrects a dispersion.
+
+The apogee check keeps \qty{0.25}{\tonne} more than the refined coast-parameter flight, at a hundredth of its cost: its impulsive circularization assumes the optimal size and direction, and its coast to apogee, \qty{2721}{\s}, is free of the \qty{2000}{\s} bound (Figure~\ref{fig:gt_factors}a).
+%
+Without the rotation the vehicle loses the \qty{441}{\m\per\s} launch-site credit, and every flight must supply it from its propellant: the gravity turn keeps \qty{3.36}{\tonne} less and the reference \qty{3.30}{\tonne} less (Figure~\ref{fig:gt_factors}b).
+%
+The two costs differ by only \qty{55}{\kg}, so the gravity turn's shortfall to the reference grows from \qty{0.58}{} to \qty{0.63}{\tonne}: the lost credit is paid almost equally by both, not worse by a law whose steering is fixed by its kick.
+%
+What separates them is gravity loss, which grows by \qty{34}{\m\per\s} for the gravity turn and by \qty{9}{\m\per\s} for the reference.
+%
+The terms along the path change the trajectory little: the Coriolis acceleration, up to \qty{0.84}{\m\per\s\squared}, does no work, and the centrifugal acceleration is about \qty{0.03}{\m\per\s\squared} (Figure~\ref{fig:gt_factors}c).
+%
+The launch-site credit is that of a launch due east and the cross-plane force reaches \qty{18}{\kilo\newton}, which the planar model computes but cannot act on.
+%
+With constant sea-level thrust and specific impulse the gravity turn keeps \qty{2.99}{\tonne} less, through a shorter first-stage burn and a steeper kick.
+%
+Both factors act on the first stage that every law shares, so they set the absolute values more than the comparison between laws.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_gravity_turn.png}
+  \caption{Gravity turn, altitude: (a) coast-parameter search and apogee check, each coast shaded; (b) with and without Earth rotation; (c) pseudo-forces of the rotating flight up to the end of its first second-stage burn, with the lateral force that would cancel the cross-plane term.}
+  \label{fig:gt_factors}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Powered Explicit Guidance and the Coast-Start Waypoint}
+\label{ssec:res_peg}
+
+Both explicit laws were designed for direct insertion: PEG plans a single burn to its target~\cite{jaggers1974peg}, and the Apollo law, as implemented, steers from engagement to the terminal state with no coast between burns.
+%
+Under the coast-parameter architecture the swarm can shorten the first burn of PEG but cannot make the law use the coast: the law plans a single burn to the orbit and renews that plan every cycle, so wherever the burn is cut the vehicle is left on an arc aimed at an insertion it has not reached.
+%
+The swarm converges on a coast of \qty{0.01}{\s} and a steep kick, staging at \qty{96}{\km} (Figure~\ref{fig:peg}a), and the law pitches the vehicle down through the burn.
+%
+The result is \qty{6.79}{\tonne} short of the reference, with \qty{545}{\m\per\s} of steering loss, an order of magnitude above the typical figure, and \qty{542}{\m\per\s} more gravity loss than the reference.
+%
+Ending the burn on the law's own time-to-go, by direct insertion, keeps \qty{0.20}{\tonne} more, on a \qtyproduct{507 x 493}{\km} orbit that a trim burn of about \qty{23}{\kg} would correct.
+%
+Without the atmosphere the law keeps \qty{1.24}{\tonne} more, but the drag-free reference gains more still, so the shortfall grows to \qty{7.43}{\tonne}: the loss lies in the arc structure, not in the environment.
+%
+With the atmosphere the drag loss is only \qty{23}{\m\per\s} (Figure~\ref{fig:peg}b), and the dynamic pressure peaks at \qty{41}{\kilo\pascal} after \qty{61}{\s}, against the \qty{28}{\kilo\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \qty{67}{\s}~\cite{TelemetryData_shahar603} (Figure~\ref{fig:peg}c).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_peg.png}
+  \caption{Powered explicit guidance aimed at the orbit: (a) altitude, against the reference; (b) cumulative gravity (solid) and drag (dashed) losses with and without the atmosphere; (c) dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}
+  \label{fig:peg}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_segmented.png}
+  \caption{Segmented guidance, first burn aimed at the coast-start waypoint: altitude.}
+  \label{fig:segmented}
+\end{figure}
+
+The rest of this section concerns the segmented mode, which gives the first burn an intermediate target (Figure~\ref{fig:arc_structures}).
+%
+In it the gravity turn flies the ascent up to a hand-off altitude, and PEG flies the remainder: its first burn is aimed at the reference's coast-start waypoint instead of the orbit, and both of its burns end on its own time-to-go, while the swarm chooses the hand-off altitude, the kick and the coast.
+%
+Aimed at the waypoint, PEG recovers $6.0$ of the \qty{6.8}{\tonne} (Figure~\ref{fig:segmented}, Table~\ref{tab:all}).
+%
+Through the first burn it follows the reference closely, ending \qty{36}{\m} high and \ang{0.06} steep of the waypoint, at its speed.
+%
+The remaining \qty{0.77}{\tonne} is lost after the coast and is set by that accuracy: the flight-path error raises the apoapsis by about \qty{6}{\km}, so the coast ends as the vehicle climbs through the target altitude, and the final burn spends \qty{88}{\m\per\s} of steering loss canceling the climb.
+%
+A long coast amplifies any error at its start.
+%
+The optimal hand-off falls at \qty{65}{\km}, just before second-stage ignition, so the gravity turn flies the first stage and PEG the whole of the second, the division between atmospheric and exo-atmospheric guidance of Section~\ref{ssec:guidance}; fixing it at \qty{120}{\km} costs only \qty{57}{\kg}.
+%
+The waypoint is a state of the offline optimum, which a flight implementation would have to compute in advance or on board.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{The Remaining Laws}
+\label{ssec:res_other}
+
+Within the coast-parameter architecture the gravity turn ranks first, the open-loop laws next and the two laws that steer to a terminal state last (Table~\ref{tab:all}).
+%
+The open-loop laws might have been expected to rank higher, since without aerodynamic forces and with constant gravity their family contains the optimal steering (Section~\ref{ssec:guidance})~\cite{Ulrich}, and the bilinear form finishes \qty{0.55}{\tonne} ahead of the linear one, as the wider family allows.
+%
+Yet they lose \qtyrange{2.16}{4.57}{\tonne} to the gravity turn, through the arc structure the search settles on rather than the steering form: the three best stage at \qtyrange{86}{96}{\km}, burn to \qtyrange{312}{365}{\km} and coast for \qtyrange{165}{780}{\s}, and their gravity losses exceed the reference's by more than \qty{400}{\m\per\s}.
+%
+The Apollo law, aimed at the orbit, behaves like PEG: the swarm cuts its first burn after \qty{26}{\s}, with the vehicle climbing at \ang{40}, and its gravity loss, \qty{2302}{\m\per\s}, is the largest of any case.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Comparison of All Cases}
+\label{ssec:res_comparison}
+
+The cases fall into three groups by their shortfall against the reference (Table~\ref{tab:all}).
+%
+The apogee check, the gravity turn and the two segmented cases finish \qtyrange{0.33}{0.83}{\tonne} short; they stage at \qtyrange{61}{71}{\km} and coast for \qtyrange{1663}{2721}{\s}.
+%
+Three open-loop laws finish \qtyrange{2.74}{3.29}{\tonne} short, staging at \qtyrange{86}{96}{\km} and coasting for at most \qty{780}{\s}.
+%
+The exponential law and the explicit laws aimed at the orbit finish \qtyrange{5.15}{6.79}{\tonne} short and stage at \qtyrange{96}{108}{\km}.
+%
+The groups separate on gravity loss: \qtyrange{1496}{1613}{\m\per\s} for the first, against \qty{1484}{\m\per\s} for the reference, \qtyrange{1909}{1949}{\m\per\s} for the second and \qtyrange{2026}{2302}{\m\per\s} for the third, whose explicit laws add \qtyrange{136}{545}{\m\per\s} of steering loss (Table~\ref{tab:all}).
+%
+At insertion one meter per second of loss costs \qtyrange{6}{8}{\kg} of propellant, so these two losses account for almost every shortfall.
+%
+Every case inserts within \qty{0.3}{\km} of the circular orbit except direct insertion, whose miss changes no position in the ranking.
+
+The search limits the ranking as much as the laws do.
+%
+The swarm settles on an arc structure without always finding the best one: the references' swarm points stop up to \qty{2.56}{\tonne} short of their extremals, and the gravity turn's gains \qty{1.06}{\tonne} when refined.
+%
+Every swarm result other than the references comes from a single run at a fixed seed, so it carries an uncertainty of the order of a tonne, and differences within a group are left unresolved.
+%
+A swarm solve costs \num{250000} flights and \qtyrange{2.6}{11.1}{\hour} per case, a grid search about two minutes, and each reference \qtyrange{12.7}{22.2}{\hour}, computed once.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Validation}
+\label{ssec:res_validation}
+
+No flown Falcon~9 mission matches the configuration, so the event times of the atmospheric reference are checked for plausibility against the launcher's user's guide, the Starlink flight of 11 November 2019 and the Paz flight of 22 February 2018~\cite{SpaceX_FalconUsersGuide_2025, SpaceX_StarlinkPressKit_2019, NSF_Paz_2018}.
+%
+The first stage agrees with the guide: main-engine cut-off at \qty{146}{\s} against \qty{145}{\s}, and maximum dynamic pressure at \qty{71}{\s} against \qty{67}{\s}.
+%
+The arc structure agrees with the guide and the Starlink flight: the guide's sample mission coasts for \qty{2572}{\s} before a \qty{4}{\s} final burn, and the Starlink flight coasted \qty{2161}{\s} and fired for \qty{2}{\s}, where the reference coasts \qty{1823}{\s} and fires for \qty{3.9}{\s}.
+%
+The reference's first second-stage burn ends \qtyrange{108}{132}{\s} before those of the flights, which follows from known differences in configuration: no payload, a first stage burned to depletion with no propellant held for recovery, no throttling, an \qty{8}{\s} staging interval against \qty{11}{\s}, and a different target orbit.
+%
+These causes are shared by every case, so they bear on the absolute values more than on the comparison.

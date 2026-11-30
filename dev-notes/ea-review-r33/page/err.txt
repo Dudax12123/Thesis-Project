@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "C:\Users\eduar\AppData\Local\Temp\claude\C--Users-eduar-Desktop-Tese-Code-Thesis-Project\53c90b03-5687-44ab-b10d-3e0c6c2951fa\scratchpad\eareview\list_live.py", line 9, in <module>
+    st[d["id"]] = d["data"]
+                  ~^^^^^^^^
+KeyError: 'data'

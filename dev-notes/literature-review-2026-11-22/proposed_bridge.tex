@@ -1,0 +1,43 @@
+% SUPERSEDED 2026-11-23 (user): no separate bridge or contributions section. Each review ends
+% with a broad claim of what this thesis takes up (guidance (9), evaluation (5)). Kept for reference.
+% Proposed bridge between the two literature reviews, and the contributions of the thesis.
+% Drafted 2026-11-23. NOT applied to the thesis and NOT a merge of the two reviews: it is the text
+% that would follow them once they are joined (user, 2026-11-23).
+% When joined, the last paragraph of each review (guidance (10), evaluation (6)) would shrink to
+% its "remains open" sentence, and the text below would follow both.
+% Tone (user rules 2026-11-22): no negative claims about cited works, no overselling, the
+% comparison is preliminary, any ascent can be compared with any other (no "optimal-control
+% reference"), and the tool is simplified with respect to the established programs.
+% Every claim below is stated in the thesis: Abstract, Section 1.4, Chapter 2 (losses) and
+% Chapter 5 (capabilities, ascent cases, input file).
+
+% (1) Where the two strands meet
+The two strands reviewed above meet in one question. Guidance laws have been developed and
+assessed within the programs they served, and preliminary design has evaluated the ascent with its
+steering represented by a gravity turn or an optimized pitch program. How the choice of guidance
+law and of trajectory structure affects the performance of a given vehicle, while that vehicle is
+still being defined, lies between the two, and it is the question this thesis takes up.
+
+% (2) What the thesis contributes
+This thesis develops a simplified tool for a preliminary answer to that question. Its
+contributions are:
+\begin{itemize}
+  \item a three-degree-of-freedom simulator of a two-stage launcher ascending in a vertical plane
+        over a spherical, rotating Earth with an atmosphere, in which eight guidance laws, from the
+        gravity turn to costate-optimal steering, are implemented as published and flown on one
+        vehicle, mission and force model;
+  \item four ascent cases that fix the burn-and-coast structure, one of them chaining two laws,
+        with the free parameters of every law chosen by the same optimization, so that the
+        guidance law and the trajectory structure can be varied separately;
+  \item a modular configuration, in which the guidance law, the ascent case and the physical
+        models (Earth rotation, atmosphere and first-stage engine model) are selected from one
+        input file, so that one factor can be changed at a time without changing the code;
+  \item a common measure for any ascent flown, the propellant left at insertion and the breakdown
+        of the velocity losses into gravity, drag and steering losses, applied here to compare the
+        laws and ascent cases on a Falcon-9-class vehicle.
+\end{itemize}
+
+% (3) Scope of the claims
+The comparison is nominal and preliminary. It is meant to inform the choice of guidance law and
+trajectory structure early in design, and it does not replace the established trajectory programs
+or an analysis of the vehicle under dispersions.

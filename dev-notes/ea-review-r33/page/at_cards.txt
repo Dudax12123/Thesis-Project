@@ -1,0 +1,63 @@
+===== AT-1 §4.1 The Optimal Reference, Figure 4 (fig:reference) and its caption; extended_abstract.py
+TITLE: Figure 4: the flown Intelsat 35e dynamic pressure, dotted in the dynamic-pressure colour
+WHY: Drawn by ea_reference_profile() with three additions: the flight's q dotted on the reference's q axis, cut at the same 65 km at which the reference's curve ends; a legend entry 'Intelsat 35e, flown'; and the figure 0.22 in taller, since the legend now has four rows and the fourth would print into the steering panel. The throttle-down band of the PEG figure is not drawn: the panel already shades the coast, and a second grey band would read as one. The throttle-down times go into the sentence of AT-2 instead. Checked against the archives: the first stage is the same vehicle and engine in every case, but each kick shapes its path, so the peak dynamic pressure is not common to all cases. Across the atmospheric cases it runs from 38.4 kPa (PEG, direct insertion) to 54.5 kPa (the reference), and the reference is the highest of all: it stages lowest, at 59 km, so it stays longest in dense air. The segmented cases, which fly near its kick, reach 53.2-53.4 kPa; the gravity turn 48.4; PEG 40.9. So the reference shows the worst case, not the typical one, and the sentence says so. The flown Intelsat 35e curve is the one the PEG figure draws now: shahar603 webcast telemetry, q recomputed with the simulator's atmosphere, peak 27.9 kPa at 84 s, after the throttle-up.
+REC: Change the figure and the caption as shown.
+--- FILE ExtendedAbstract/ExtendedAbstract_resul.tex
+OLD<<<\caption{The atmospheric optimal reference: altitude, flight-path angle, thrust acceleration and dynamic pressure.}>>>
+NEW<<<\caption{The atmospheric optimal reference: altitude, flight-path angle, thrust acceleration and dynamic pressure, with that of the flown Intelsat~35e ascent dotted.}>>>
+===== AT-2 §4.1 The Optimal Reference, the paragraph after Figure 5 (ExtendedAbstract_resul.tex)
+TITLE: The atmosphere's cost and the dynamic-pressure comparison move to the reference
+WHY: The drag-free reference already gives what the atmosphere costs: 1.89 t and 183 m/s of ideal ΔV. The clause adds how much of that is drag (48 m/s); the abstract never defines the pressure loss, so it is left out here and kept in the thesis. The comparison with Intelsat 35e is the sentence that now sits in §4.3, moved and re-numbered for the reference. Checked against the archives: the first stage is the same vehicle and engine in every case, but each kick shapes its path, so the peak dynamic pressure is not common to all cases. Across the atmospheric cases it runs from 38.4 kPa (PEG, direct insertion) to 54.5 kPa (the reference), and the reference is the highest of all: it stages lowest, at 59 km, so it stays longest in dense air. The segmented cases, which fly near its kick, reach 53.2-53.4 kPa; the gravity turn 48.4; PEG 40.9. So the reference shows the worst case, not the typical one, and the sentence says so. The flown Intelsat 35e curve is the one the PEG figure draws now: shahar603 webcast telemetry, q recomputed with the simulator's atmosphere, peak 27.9 kPa at 84 s, after the throttle-up.
+REC: Replace the sentence as shown.
+--- FILE ExtendedAbstract/ExtendedAbstract_resul.tex
+OLD<<<Without the atmosphere the reference keeps \qty{1.89}{\tonne} more, through \qty{183}{\m\per\s} less ideal $\Delta V$; without the rotation it keeps \qty{3.30}{\tonne} less (Section~\ref{ssec:res_gt}).>>>
+NEW<<<Without the atmosphere the reference keeps \qty{1.89}{\tonne} more, through \qty{183}{\m\per\s} less ideal $\Delta V$, \qty{48}{\m\per\s} of it drag; without the rotation it keeps \qty{3.30}{\tonne} less (Section~\ref{ssec:res_gt}).
+%
+With the atmosphere its dynamic pressure peaks at \qty{55}{\kilo\pascal} after \qty{71}{\s}, the highest of any case, since it stages lowest, against \qtyrange{38}{53}{\kilo\pascal} for the others and the \qty{28}{\kilo\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \qty{67}{\s}~\cite{TelemetryData_shahar603} (Figure~\ref{fig:reference}); the model neither throttles nor limits the load.>>>
+===== AT-3 §4.3 Powered Explicit Guidance: the last two sentences, fig:peg_q, and the 'No atmosphere' curve of fig:peg
+TITLE: PEG loses its atmosphere sentences and its dynamic-pressure figure
+WHY: With the atmosphere studied on the references, the drag-free PEG case no longer has a place in the abstract. What goes: the 1.24 t / 7.43 t sentence, the 41 kPa sentence (its content moves to §4.1 by AT-2) and fig:peg_q. What is lost: the finding that PEG's shortfall lies in the arc structure, not in the environment. §4.4 Segmented Guidance makes that point more directly (aimed at the waypoint, the same law recovers 6.0 of the 6.8 t), so the abstract does not need it. Code on approval: ea_peg() draws only the altitude, without the drag-free curve, and stops writing ea_peg_dynamic_pressure.png; that file and its README line are removed. Figures after it renumber by one.
+REC: Delete the two sentences and the figure; redraw fig:peg without the drag-free curve.
+--- FILE ExtendedAbstract/ExtendedAbstract_resul.tex
+OLD<<<
+%
+Without the atmosphere the law keeps \qty{1.24}{\tonne} more, but the drag-free reference gains more still, so the shortfall grows to \qty{7.43}{\tonne}: the loss lies in the arc structure, not in the environment.
+%
+With the atmosphere the drag loss is only \qty{23}{\m\per\s}, and the dynamic pressure peaks at \qty{41}{\kilo\pascal} after \qty{61}{\s}, against the \qty{28}{\kilo\pascal} of the flown Intelsat~35e ascent, which throttled its first stage down from $48$ to \qty{67}{\s}~\cite{TelemetryData_shahar603} (Figure~\ref{fig:peg_q}).
+>>>
+NEW<<<
+>>>
+--- FILE ExtendedAbstract/ExtendedAbstract_resul.tex
+OLD<<<\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ea_peg_dynamic_pressure.png}
+  \caption{Powered explicit guidance: dynamic pressure with the atmosphere, beside the flown, throttled Intelsat~35e ascent.}
+  \label{fig:peg_q}
+\end{figure}
+
+>>>
+NEW<<<>>>
+--- FILE ExtendedAbstract/ExtendedAbstract_README.txt
+OLD<<<  Figures/ea_peg_dynamic_pressure.png         make_all --abstract (Plots/results_figures/extended_abstract.py)
+>>>
+NEW<<<>>>
+===== AT-4 Table tab:all, the 'No atmosphere' group; tables.py
+TITLE: The all-cases table drops the drag-free PEG row
+WHY: The 'No atmosphere' group keeps the reference alone. Code on approval: tables.py's abstract table loses peg_vacuum from that group; Tables/ea_all_cases.tex is regenerated, never edited by hand. No other row changes.
+REC: Regenerate the table without the row.
+===== AT-5 §3.5 Experimental Design and its Table 3 (ExtendedAbstract_imple.tex); §1 Introduction
+TITLE: Sixteen cases, and where the atmosphere is varied
+WHY: The case count falls from seventeen to sixteen in the table caption and the introduction. The table's PEG row loses 'no atmosphere'. The sentence on the secondary factors names which law carries which, and says why the atmosphere goes on the reference: it acts mainly on the first stage, the same vehicle and engine in every case.
+REC: Apply the edits as shown.
+--- FILE ExtendedAbstract/ExtendedAbstract_imple.tex
+OLD<<<The secondary factors do not act on every law alike, so they are varied around two laws of opposite kinds rather than across all of them.>>>
+NEW<<<The secondary factors do not act on every law alike, so they are varied around two laws of opposite kinds, the gravity turn and PEG, rather than across all of them; the atmosphere, which acts mainly on the first stage that every case flies with the same vehicle and engine, is varied on the reference alone.>>>
+--- FILE ExtendedAbstract/ExtendedAbstract_imple.tex
+OLD<<<\caption{The seventeen cases.}>>>
+NEW<<<\caption{The sixteen cases.}>>>
+--- FILE ExtendedAbstract/ExtendedAbstract_imple.tex
+OLD<<<PEG            & baseline; direct insertion; no atmosphere \\>>>
+NEW<<<PEG            & baseline; direct insertion \\>>>
+--- FILE ExtendedAbstract/ExtendedAbstract_intro.tex
+OLD<<<comparison of seventeen trajectories>>>
+NEW<<<comparison of sixteen trajectories>>>

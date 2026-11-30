@@ -1,0 +1,356 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  Chapter 5 -- Implementation  (DRAFT 2026-11-25, based on thesis def6128)
+%
+%  5.1 the simulator, 5.2 its variables and limitations, 5.3 from variables to a
+%  design vector, 5.4 the four ascent cases.
+%  %CHECK comments mark points still to be settled.
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\chapter{Implementation}
+\label{chapter:implementation}
+
+The previous chapters supply the parts from which an ascent is built. Chapter~\ref{chapter:ascent_background} set out the model of the flight: the forces, the atmosphere, the rotating Earth and the equations of motion in a vertical plane. Chapter~\ref{chapter:guidance} posed the ascent problem and presented the guidance laws that steer the vehicle to its target, and Chapter~\ref{chapter:optimization_background} the algorithms that optimize an ascent.
+
+This chapter joins these parts and gives each choice made in doing so, with its reason. It first describes the simulator and what it does. It then goes through the variables that a simulation needs, how the simulator handles each one, and the limitations that follow. Finally, it explains how the variables left to define are reduced to a design vector that an optimizer can search, and defines the four ascent cases used in this work.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{The Simulator}
+\label{sec:simulator}
+
+The simulator is a program written in Python that flies the ascent of a two-stage vehicle from the pad to the target orbit. It treats the vehicle as a point mass in a vertical plane, whose state is the downrange distance, the radius, the speed, the flight-path angle and the mass, and integrates the equations of motion of Chapter~\ref{chapter:ascent_background}. A guidance law of Chapter~\ref{chapter:guidance} steers the flight, and its only output is the angle of attack.
+
+One flight is a sequence of phases, each integrated with an adaptive Runge--Kutta method. At every event that changes the dynamics, such as main-engine cut-off or the fairing jettison, the integration stops, the vehicle is updated and the integration restarts. A closed-loop law updates its coefficients once per guidance cycle from the current state of the vehicle. Appendix~\ref{sec:numerical_methods} describes the integration and the detection of events.
+
+A flight returns its trajectory, the propellant left at insertion and the budget of velocity losses. Each flight is stored with its full configuration, so that every result can be traced to the settings that produced it.
+
+A single flight needs every one of its variables to be given. To choose some of them, the simulator flies the ascent many times in two nested loops (Figure~\ref{fig:optimization_loop}). In the outer loop, an optimizer of Chapter~\ref{chapter:optimization_background} proposes a value for each \emph{design variable}, a variable that it is left to choose. In the inner loop, one ascent is flown with those values, and a cost $J$ computed from its final state is returned to the optimizer, which proposes the next values.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{Figures/simulator_overview_blocks.png}
+\caption{The optimization loop. In the outer loop the optimizer proposes the design variables; in the inner loop one ascent is flown with them, the guidance law steering the vehicle from its state and the dynamics returning the rates that are integrated into the next state. The cost computed from the final state is returned to the optimizer.}
+\label{fig:optimization_loop}
+\end{figure}
+
+The two loops meet only at the design variables and the cost. The optimizer sees nothing else of the flight, and the flight sees nothing of how its variables were chosen. This separation keeps the simulator modular: the optimizer or the guidance law can be changed without touching the other. Every flight also uses the same models, so that a difference between two results does not come from the simulator itself.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Simulator Capabilities}
+\label{sec:capabilities}
+
+A simulation needs a large number of variables, which fall into three groups: the \emph{model and ambient} variables (the planet, the launch site, the atmosphere and the physical model), the \emph{launcher} variables (the stages, the engines and the aerodynamic data) and the \emph{guidance} variables (the target, the kick, the steering and the burn sequence). Figure~\ref{fig:ascent_variables} shows how an ascent flown by the simulator can be defined. It presents the guidance variables that define the trajectory, each at the point or over the phase of the flight where it takes effect in the simulation.
+
+% CHECK: this figure writes t_k, the guidance tree writes T_k.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ascent_variables_b.png}
+  \caption{The guidance variables on the phases of the ascent. Durations are not to scale.}
+  \label{fig:ascent_variables}
+\end{figure}
+
+Each of the next three subsections takes one group. It first presents the options that a launch simulator could offer, and then a figure that states which variables this simulator has and how it defines each one. Appendix~\ref{chapter:appendix_guidance_options} explains the options that are not described here. The figures mark each variable by its \emph{kind}:
+\begin{itemize}
+  \item a \emph{constant} is set by the simulator and cannot be changed by the user; the constants, in some cases, can be limitations of the simulator;
+  \item an \emph{input} is set by the user, either as a number, such as the target altitude, or as a choice between ways in which the simulator acts on a variable: the pitch-over, for example, is either an instantaneous jump of the flight-path angle or a triangular ramp of the angle of attack over a period of time.
+\end{itemize}
+
+\subsection{Model and Ambient Variables}
+\label{ssec:cap_model}
+
+In general, the planet can be any planet or moon and can be modeled at several levels of fidelity. Its shape may be a sphere or an oblate ellipsoid, and its gravity field a point mass, a point mass with the $J_2$ term of the oblateness, or a full harmonic expansion~\cite{vallado2013fundamentals}. The launch site may lie at any latitude, longitude and altitude, and the planet may rotate or not.
+
+The atmosphere may be absent, exponential with a single scale height, or tabulated as in the U.S. Standard Atmosphere~\cite{usstandard1976}. Winds may be ignored, given as a profile or drawn as dispersions, and the aerodynamic coefficients may depend on the Mach number and the angle of attack. The vehicle may be a point mass in a vertical plane or in three dimensions, or a rigid body with attitude dynamics. The rotating-frame terms, the drag and the lift may each be carried or left out.
+
+This simulator implements part of these options, as Figure~\ref{fig:cap_model} defines: a spherical Earth with point-mass gravity, an exponential atmosphere without wind, and a point mass that moves in the vertical plane and pitches (3DoF). The atmosphere, the rotation and the Coriolis and centrifugal terms can each be switched off. The launch longitude is not considered: on a spherical Earth and in a planar ascent nothing depends on it, and the rotation enters only through the launch latitude.
+
+Since the vehicle moves in the vertical plane, it has no cross-range motion. With the Earth rotating, the Coriolis acceleration also has a component across that plane. It is not integrated, but computed along the flight as a diagnostic: the lateral force that the attitude control would have to supply to hold the launch azimuth (Section~\ref{ssec:pseudo_forces}) and reach the required orbit inclination.
+
+% CHECK: the tree shows Lift as an on/off input; the thesis says lift is not simulated.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/cap_model_tree.png}
+  \caption{Model and ambient variables, and what this simulator implements for each.}
+  \label{fig:cap_model}
+\end{figure}
+
+\subsection{Launcher Variables}
+\label{ssec:cap_rocket}
+
+In general, a launcher may have one or more stages in series and parallel boosters that burn beside the core. Each stage is defined by its structural and propellant masses, the thrust and specific impulse of its engines, and the aerodynamic data of the stack; the payload and the fairing complete the mass.
+
+The engine thrust may be held at one value, ramped in time, or computed from the ambient pressure on the nozzle. The engines may be throttled, shut down and restarted, and a stage may keep a propellant reserve. The staging events may be timed or triggered by the state, and the flight may be bounded by limits on the dynamic pressure, the acceleration and the heating.
+
+Figure~\ref{fig:cap_rocket} defines which of these options the simulator implements. The launcher is the Falcon~9, and its data are constants of the simulator; only the engine models are chosen by the user. The stage masses, thrusts and specific impulses are compiled from Falcon~9 v1.2 and Block~5 data~\cite{NASA_Falcon9v12_Datasheet_2018, Wevolver_Falcon9v12_Block5_2019, SpaceX_Falcon9_2025}, and the fairing mass is taken from the NASA data sheet~\cite{NASA_Falcon9v12_Datasheet_2018}. The reference area is the cross-section of the vehicle body, and the aerodynamic coefficients and the staging delays are assumed values.
+
+The engines burn at full thrust, the first stage burns to depletion, and the second stage restarts once at most. No load or heating limit is enforced during the flight; the loads are recorded so that a flight can be checked afterwards.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/cap_launcher_tree.png}
+  \caption{Launcher variables, and what this simulator implements for each.}
+  \label{fig:cap_rocket}
+\end{figure}
+
+\subsection{Guidance Variables}
+\label{ssec:cap_guidance}
+
+In general, the target may be a circular or an elliptical orbit of any altitude and inclination. The vertical rise may end at a set time, altitude or speed, and the pitch-over that follows may be an instantaneous change of the flight-path angle or a programmed pitch profile, of a set or an optimized size.
+
+One guidance law may steer the whole ascent, or several in sequence, each handing over to the next at an altitude, a time, a speed or a flight event. The command may be the pitch in one plane or the full thrust direction. A law that hands over may aim at orbit insertion, as the last one does, or at a \emph{waypoint}: a point along the ascent defined by an altitude, a velocity and a flight-path angle.
+
+A closed-loop law takes its coefficients from the state at each update, an open-loop law needs its constants $\mathbf{c}$, and the optimal-control law needs its initial costates $\boldsymbol{\lambda}_0$ (Chapter~\ref{chapter:guidance}). The constants and the costates may be set or optimized.
+
+The second stage may fly one burn or several separated by coasts. Each burn and coast may end at a set time, on a condition of the flight, or on the guidance law's own time-to-go, and the orbit may be closed by a finite burn or by impulsive burns.
+
+This simulator implements part of these options, as Figure~\ref{fig:cap_guidance} defines: circular targets, a vertical rise set by time, at most two laws, both commanding the angle of attack and aimed at orbit insertion, and at most one coast in the final stage.
+
+% CHECK: eight laws here, nine in the Appendix A settings table; the triangular kick exists
+% only under apogee circularization, which is not an ascent case.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/cap_guidance_tree.png}
+  \caption{Guidance variables, and what this simulator implements for each.}
+  \label{fig:cap_guidance}
+\end{figure}
+
+\subsection{Limitations}
+\label{ssec:cap_limits}
+
+Each constant of the three figures limits what the simulator can represent. Together they restrict it to a point mass that moves in the vertical plane and is steered by its angle of attack, a spherical Earth with point-mass gravity, an exponential atmosphere without wind, the two-stage Falcon~9, a circular target, a vertical rise set by time and a single coast. The loads and the heating are checked only after the flight, since no path constraint can bound them.
+
+Most of these limits are kept because removing them would add more complexity to the implementation than this study needs. Three need their own reason:
+\begin{itemize}
+  \item The optimal-control law can only be used in the second stage. Using it in the lower stage would add complexity to the implementation and depart from the literature reviewed.
+  \item The first of two guidance laws can only aim at orbit insertion, since no waypoint can be set. A waypoint would need up to three values, depending on the law. These could be obtained in several ways, for example by adding them to the search so that they are optimized, or by taking them from a reference trajectory computed beforehand. This is possible, but is left as future work.
+
+  Without a waypoint, a closed-loop first law plans a burn to the orbit that the second law abandons at the hand-off, so it would not give a realistic, or likely optimal, result. An open-loop first law can give an optimal one, within its form, since its constants are optimized in the outer loop with the rest of the flight. The first law also always flies through the atmospheric arc. As discussed in Section~\ref{sec:guidance_classification}, the steering there is shaped to limit the aerodynamic loading, and closed-loop guidance is typically employed only once the vehicle has cleared the dense atmosphere.
+  \item The engines can only burn at full thrust, and no propellant reserve can be kept. A reserve would only subtract the same mass from the propellant left at insertion, the quantity compared.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{From Free Variables to a Design Vector}
+\label{sec:free_variables}
+\label{sec:optimization}
+
+The constants of Section~\ref{sec:capabilities} are already defined. The inputs are not: any admissible combination of their values and options defines an ascent, and these are the \emph{free} variables. Searching all of them together is beyond the computational budget of this work, so the best trajectory over the whole space is not sought.
+
+The problem is reduced instead. Some free variables are fixed, by choice or from the literature, and the rest are left to the optimizer. A set of such decisions is an \emph{ascent case}. The variables that it leaves to the optimizer form its design vector $\mathbf{x}$, which is what the outer loop of Figure~\ref{fig:optimization_loop} searches.
+
+The guidance law is one of these decisions. A law needs a starting point and a target, which are guidance variables that the ascent case fixes or leaves free like any other. It may also add variables of its own. A closed-loop law adds none, since it determines its command from the state of the vehicle and the time-to-go that it estimates. An open-loop law prescribes the form of the pitch history but not its constants, and the optimal-control law needs its initial costates. Table~\ref{tab:law_constants} lists what each law can add to $\mathbf{x}$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variables added to the design vector $\mathbf{x}$ by each guidance law.}
+  \label{tab:law_constants}
+  \begin{tabular}{l l}
+    \toprule
+    \textbf{Law} & \textbf{Variables} \\
+    \midrule
+    Gravity turn              & none \\
+    Constant pitch rate       & $\dot\theta$ \\
+    Linear tangent            & $\theta_i,\ \theta_f$ \\
+    Bilinear tangent          & $\theta_i,\ \theta_f,\ \eta$ \\
+    Exponential pitch         & $a,\ b$ \\
+    Apollo guidance           & none \\
+    Powered explicit guidance & none \\
+    Optimal-control law       & $\lambda_{0r},\ \lambda_{0v},\ \lambda_{0\gamma}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The size of $\mathbf{x}$ decides how it is searched. With one or two variables, the grid search with Brent refinement is used. With more, its cost grows exponentially, so the particle swarm is used instead, and its result can then be refined locally (Section~\ref{sec:optimization_algorithms}). Fixing variables is therefore what makes the optimization affordable, and the choice of what to fix is what distinguishes one ascent case from another.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Ascent Cases}
+\label{sec:trajectory_framework}
+
+Four ascent cases are defined in this work. They are not the only ones the simulator can fly: any set of decisions that respects the limitations of Section~\ref{ssec:cap_limits} defines another, selected by the settings of Appendix~\ref{chapter:appendix_guidance_options}. The number of possible combinations is too large to compare them all.
+
+\subsection{Ascent Case A: Segmented Multi-Law Guidance}
+\label{ssec:segmented}
+
+Ascent Case A is the most general of the four. It leaves the choice of the guidance laws open on both stages, and each of the three cases that follow fixes more of its variables.
+
+It flies the typical ascent: a vertical rise, the pitch-over, the first-stage burn up to main-engine cut-off (MECO), and a second stage that can coast, ended by a burn that circularizes the orbit. Several events of this ascent are fixed first, with the values of Table~\ref{tab:events}. They keep these values in all four ascent cases. Appendix~\ref{sec:numerical_methods} explains how they are detected and enforced in the simulation.
+
+% CHECK: 280 km here and in Ch. 6; the code and the stored Ch. 6 results use 500 km.
+\begin{table}[htbp]
+  \centering
+  \caption{Variables fixed in every ascent case, and their values.}
+  \label{tab:events}
+  \begin{tabular}{l l l}
+    \toprule
+    \textbf{Variable} & \textbf{Value or condition} & \textbf{Role} \\
+    \midrule
+    Vertical rise         & \qty{7.5}{\s}                    & Ends in the pitch-over \\
+    Kick profile          & Instantaneous jump of $\gamma$ to $\gamma_p$ & The angle $\gamma_p$ is left free \\
+    Atmosphere exit       & $h = \qty{65}{\km}$\footnotemark & Fairing jettisoned, instantaneous mass drop \\
+    Main-engine cut-off   & First-stage propellant exhausted & Ends the first powered arc \\
+    Stage separation      & $t = t_{\mathrm{MECO}} + \qty{3}{\s}$    & Inert-mass drop \\
+    Second-stage ignition & $t = t_{\mathrm{MECO}} + \qty{8}{\s}$    & Starts the second-stage arcs \\
+    Final orbit           & Circular, $h = \qty{280}{\km}$   & Target of the insertion\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\footnotetext{This is the geometric criterion of Section~\ref{ssec:fairing}. A fixed altitude jettisons the fairing at the same point of every ascent, whereas a load or heating threshold would move the jettison with the variables being optimized and compromise the comparison between results.}
+
+After these are fixed, the variables of Table~\ref{tab:left_variables} remain. Each ascent case defines some of them and leaves the others to its design vector $\mathbf{x}$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variables not fixed by Table~\ref{tab:events}.}
+  \label{tab:left_variables}
+  \begin{tabular}{l c p{0.52\linewidth}}
+    \toprule
+    \textbf{Variable} & \textbf{Symbol} & \textbf{Meaning} \\
+    \midrule
+    Pitch-over angle      & $\gamma_p$ & Flight-path angle to which the kick drops $\gamma$ \\
+    Coast duration        & $\Delta t_c$ & Length of the unpowered arc between the two second-stage burns \\
+    Burn fraction         & $\Delta t_r\%$ & Second-stage burn time $\Delta t_1+\Delta t_3$, as a percentage of the maximum burn time $T_{\max,2}$ \\
+    Coast start           & coast-start$\%$ & Onset of the coast: the first burn $\Delta t_1$, as a percentage of $\Delta t_1+\Delta t_3$ \\
+    Guidance laws         & --- & The law that steers each arc \\
+    Hand-off criterion    & --- & The condition at which one law replaces another \\
+    Law constants         & $\mathbf{c}$ & Constants of an open-loop law (Table~\ref{tab:law_constants}) \\
+    Initial costates      & $\boldsymbol{\lambda}_0$ & Initial costates of the optimal-control law \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Ascent Case A defines two of them: the pair of guidance laws and a hand-off altitude $h_{\mathrm{ho}}$, both chosen in advance. The first law steers from the pitch-over until the vehicle climbs through $h_{\mathrm{ho}}$, and the second from there to insertion (Figure~\ref{fig:segmented_waypoints}). The hand-off is set by an altitude and not by an event of the vehicle, so it may fall before or after MECO.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/segmented_waypoints.png}
+  \caption{Ascent Case A: the two-law schedule.}
+  \label{fig:segmented_waypoints}
+\end{figure}
+
+Following the limitation of Section~\ref{ssec:cap_limits}, the first law aims at orbit insertion. A closed-loop first law therefore plans a burn to the orbit that the second law abandons at the hand-off, so its steering is not shaped by the rest of the flight. An open-loop first law does not have this difficulty, since the optimizer sets its constants together with those of the second law.
+
+The second stage is a thrust--coast--thrust sequence of three arcs, an established decomposition of the ascent path~\cite{pontani2014particle}. The coast is a free interval, so the design vector holds the timing of the three arcs, the pitch-over angle and the law constants~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt},
+\begin{equation}
+  \mathbf{x} = \bigl[\,\Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p,\; \mathbf{c}\,\bigr],
+  \label{eq:segmented_vector}
+\end{equation}
+where $\mathbf{c}$ holds the constants of the open-loop laws of the pair and is empty when both laws are closed-loop. Expressing two of the timing variables as percentages keeps their search bounds independent of the vehicle, so that the bounds stay admissible if the propellant load changes.
+
+% CHECK: the segmented solver appends c only for constant pitch rate and exponential
+% pitch, not for the tangent laws, so "4 to 10" is not what the code does today.
+The vector has four variables when both laws are closed-loop, and more otherwise. It is searched by the particle swarm of Section~\ref{ssec:pso}, with the penalized objective $J$ of Section~\ref{ssec:cost_function}~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}. Figure~\ref{fig:arch_vars_A} gathers the decisions of the case.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_waterfall_A.png}
+  \caption{Variables of the ascent: those fixed in every case, and those that Ascent Case A defines or leaves to its design vector.}
+  \label{fig:arch_vars_A}
+\end{figure}
+
+\subsection{Ascent Case B: PSO-Optimized Coast}
+\label{ssec:pso_coast}
+
+Ascent Case A leaves the placement of the laws open. Ascent Case B fixes it, following the classification of Section~\ref{sec:guidance_classification}. Along the endo-atmospheric arc the steering is shaped to limit the aerodynamic loading, with a small, ideally near-zero, angle of attack, and the gravity turn is a common way of flying it~\cite{Ulrich, Edberg, teofilatto2025trajectories}. The first stage is therefore a gravity turn started by the pitch-over, as in~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, and one chosen law steers the second stage.
+
+The hand-off is then MECO and no longer an altitude. The waypoint limitation does not arise: the law starts at MECO and is the final law, so aiming at the insertion is what it is meant to do. Any law, closed-loop or open-loop, can be flown. Figure~\ref{fig:pso_coast_architecture} shows the flight, with the swarm placing the coast between the two burns of that law.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/pso_coast_architecture.png}
+  \caption{Ascent Case B: a gravity turn followed by one law, with an optimized coast.}
+  \label{fig:pso_coast_architecture}
+\end{figure}
+
+The design vector has the form of that of Ascent Case A,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p,\; \mathbf{c}\,\bigr],
+  \label{eq:pso_coast_vector}
+\end{equation}
+where $\mathbf{c}$ now holds the constants of a single law. The search and the objective are also those of Ascent Case A. Figure~\ref{fig:arch_vars_B} adds the case to the previous one.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_waterfall_AB.png}
+  \caption{Variables of Ascent Cases A and B.}
+  \label{fig:arch_vars_B}
+\end{figure}
+
+The closed-loop laws fit this case only in part. Each plans a single burn to its target from the current state, with a time-to-go taken from the remaining propellant, and none accounts for a coast. Before the coast, such a law therefore steers as for a direct insertion into the final orbit. The swarm then cuts that burn short with a coast that the law did not plan, and after it the law re-targets from the state it finds.
+
+\subsection{Ascent Case C: Optimal Control}
+\label{ssec:indirect_pmp_impl}
+
+The laws of Ascent Case B have fixed forms, and the optimizer can only adjust their constants. Optimal control asks instead for the best steering that the problem allows, whatever its form. Ascent Case C therefore replaces the second-stage law of Ascent Case B with the optimal-control law of Section~\ref{ssec:indirect_ascent}, following the formulation of~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}. It is a case of its own because of what it delivers: the reference ascent against which the guidance laws are compared.
+
+The first stage flies the pitch-over and the gravity turn. At second-stage ignition, the state $[s,r,v,\gamma,m]$ is augmented with the costates $[\lambda_r,\lambda_v,\lambda_\gamma]$ (Eqs.~\eqref{eq:costate_r}--\eqref{eq:costate_gamma}). The second stage is then flown as the thrust--coast--thrust sequence under the control law of Eq.~\eqref{eq:indirect_control}, with the costates propagated continuously across the three arcs (Figure~\ref{fig:optimal_control_architecture}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/optimal_control_architecture.png}
+  \caption{Ascent Case C: a gravity turn followed by the optimal-control law, with an optimized coast.}
+  \label{fig:optimal_control_architecture}
+\end{figure}
+
+The initial values of the costates are not known, so they join the design vector, which has seven variables,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\lambda_{0r},\;\lambda_{0v},\;\lambda_{0\gamma},\;
+        \Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p\,\bigr].
+  \label{eq:indirect_vector}
+\end{equation}
+The costates are searched on $[-1,1]$ (Section~\ref{ssec:indirect_ascent}), and their vector is normalized to unit length at ignition, so that the optimality residual cannot be reduced by shrinking it.
+
+The costates make the optimality conditions part of the problem. Like the terminal constraints, they are not enforced by the swarm, so the cost takes a fifth term, the residual of the stationarity conditions of Eq.~\eqref{eq:duration_stationarity}, as in Eq.~\eqref{eq:indirect_augmented}. The best vector of the swarm is then refined by solving the optimality conditions from that point (Section~\ref{ssec:pmp_polish}). Figure~\ref{fig:arch_vars_C} adds the case to the previous two.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_waterfall_ABC.png}
+  \caption{Variables of Ascent Cases A, B and C.}
+  \label{fig:arch_vars_C}
+\end{figure}
+
+\subsection{Ascent Case D: Direct Insertion}
+\label{ssec:direct}
+
+The closed-loop laws are made for a direct insertion (Section~\ref{ssec:pso_coast}), and a low Earth orbit may be reached in this way~\cite{Edberg}. Ascent Case D removes the coast: the second stage is a single continuous burn, which must itself end at the target altitude, speed and flight-path angle. The first stage and the hand-off at MECO are those of Ascent Cases B and C, and one chosen law steers the burn (Figure~\ref{fig:direct_architecture}). The coast start and the initial costates are not needed.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.60\linewidth]{Figures/direct_architecture.png}
+  \caption{Ascent Case D: a gravity turn followed by one law in a single burn.}
+  \label{fig:direct_architecture}
+\end{figure}
+
+The design vector holds the pitch-over angle, the burn fraction and the constants of an open-loop law,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p,\; \Delta t_{r}\%,\; \mathbf{c}\,\bigr].
+  \label{eq:direct_vector}
+\end{equation}
+% CHECK: Ch. 4 says that with a law-terminated burn the propellant alone is the cost;
+% the code and this paragraph use the four-term J.
+The objective is the penalized sum $J$ of Section~\ref{ssec:cost_function}, \textcolor{red}{with the flight-path-angle weight lowered to $w_\gamma = 3$. For a law that does not steer the flight-path angle, such as the gravity turn, a single burn reaches the target altitude or the target flight-path angle but not both, and the weight chooses which of the two misses remains.}
+
+The size of the vector, and therefore the optimizer, depends on the law. With an open-loop law it has three to five variables and is searched by the swarm of Section~\ref{ssec:pso}. A closed-loop law adds no constants, so the grid search of Section~\ref{ssec:grid_brent} is used on
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p,\; \Delta t_{r}\%\,\bigr].
+  \label{eq:direct_vector_grid}
+\end{equation}
+A law can also end the burn on its own time-to-go, as powered explicit guidance does here. The burn fraction then leaves the vector,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\gamma_p\,\bigr].
+  \label{eq:direct_vector_tgo}
+\end{equation}
+
+A $500$-point grid covers $\gamma_p$ over $[1.50,\,1.57]$~\unit{\radian}. With two variables, the burn fraction that minimizes $J$ is found for each $\gamma_p$ by a $21$-point grid over \qtyrange{50}{100}{\percent} refined by Brent's method, and the outer grid and its refinement act on that minimum. When the law ends the burn, only the outer search remains. Figure~\ref{fig:arch_waterfall} completes the diagram with the four ascent cases.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/arch_waterfall.png}
+  \caption{Variables of the four ascent cases.}
+  \label{fig:arch_waterfall}
+\end{figure}
+
+The four ascent cases therefore share the same fixed events and differ in two respects: what each one defines, and so leaves to its design vector, and when each guidance law acts. Chapter~\ref{chapter:results_and_discussion} compares ascents flown under these cases, on the same vehicle and mission, through the propellant left at insertion.

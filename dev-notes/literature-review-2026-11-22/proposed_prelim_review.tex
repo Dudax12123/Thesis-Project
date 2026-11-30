@@ -1,0 +1,64 @@
+% Proposed literature review: preliminary ascent-trajectory evaluation.
+% Drafted 2026-11-22, refocused 2026-11-23 on the trajectory, not on vehicle sizing (user: the
+% thesis is about the trajectory). A SEPARATE proposal: it does not replace proposed_litreview.tex
+% (the guidance review) and is not merged with it. NOT applied to the thesis. US spelling.
+% New citation keys are defined in new_entries_prelim.bib (same folder); federici2021integrated is
+% in new_entries.bib.
+% Scope: how the ascent trajectory is evaluated in preliminary studies. The optimization methods
+% themselves are Section 4.1 and are not reviewed here.
+% Dropped in the refocus (sizing or engine design, not trajectory): hammond2001design,
+% balesdent2012survey, goldyn2025preliminary, zavoli2022surrogate, zolla2026neural.
+
+% (1) Why the ascent trajectory is evaluated early
+In preliminary studies the ascent trajectory is evaluated many times, to estimate the payload a
+vehicle can place in orbit and the losses it incurs on the way, for different steering, staging
+and coast choices. Each evaluation trades fidelity for speed: the faster it is, the more of these
+choices can be explored~\cite{castellini2014quantitative, Teofilatto2022_AnalyticDerivationAscent}.
+
+% (2) The velocity budget as the measure of an ascent
+The outcome of an evaluation is usually read through the velocity budget of the ascent. The
+velocity change the engines supply exceeds the velocity the vehicle gains by the losses it incurs
+on the way: the gravity loss while the thrust has a vertical component, the drag loss in the
+atmosphere, the thrust loss from the ambient pressure on the nozzle, and the steering loss whenever
+the thrust is not aligned with the velocity~\cite{Edberg}. Comparing the losses of two ascents
+shows where one gains on the other.
+
+% (3) The established trajectory programs
+Two programs have long served this purpose. The Program to Optimize Simulated Trajectories (POST)
+is a point-mass simulator with discrete-parameter targeting and optimization, first written for
+the Space Shuttle~\cite{brauer1977post}. Optimal Trajectories by Implicit Simulation (OTIS) rests
+on direct collocation~\cite{hargraves1987direct}. Both are general programs, whose fidelity is
+paid for in the effort of setting up and converging each case. At the NASA Marshall Space Flight
+Center, runs of POST2, its successor, have been automated to cover large sets of vehicle cases,
+and surrogate models fitted to those runs have replaced the program in trade studies of a Mars
+ascent vehicle, at the cost of some accuracy~\cite{zwack2017post2}.
+
+% (4) Reduced-order trajectory models
+A reduced-order trajectory model, planar or point-mass, is the usual compromise. Castellini et al.
+measured the accuracy of such engineering-level models: payload within about 12\% ($1\sigma$) for
+under \qty{2}{\second} per design cycle~\cite{castellini2014quantitative}. Ascent trajectories of
+this kind have been optimized with particle swarm optimization~\cite{maddock2018conceptual},
+genetic algorithms~\cite{dresia2021multidisciplinary} and multilevel
+heuristics~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, and together with the thrust
+profile of a solid first stage~\cite{federici2021integrated}.
+
+% (5) Analytic trajectory models
+Analytic models make the evaluation faster still. Teofilatto et al. derived ascent trajectories
+and the resulting payload analytically from two parameters, the flight-path angle at the end of
+the gravity turn and the coast duration, to within 10\% of a numerical
+solution~\cite{Teofilatto2022_AnalyticDerivationAscent}.
+
+% (6) Beyond a single nominal case
+A fast evaluation also allows the ascent to be examined beyond a single nominal case. A
+sensitivity-analysis tool for multistage ascent trajectories, modelled on the Minotaur I and
+validated against experimental data, measures how vehicle and trajectory parameters affect the
+ascent~\cite{aksen2024sensitivity}. Reduced-order surrogates of the optimal trajectory have been
+used to propagate uncertainties through the ascent at an affordable
+cost~\cite{brevault2021uncertainty}.
+
+% (7) The steering in these evaluations
+In these evaluations the steering is represented as a gravity turn, a pitch program or an optimal
+steering history chosen by the optimizer, while guidance schemes have been compared in studies of
+their own~\cite{hanson1995ascent}. The effect of the guidance law on the ascent trajectory, and on
+the performance estimated from it, remains open. This thesis develops a simplified tool to examine
+it at a preliminary level.
