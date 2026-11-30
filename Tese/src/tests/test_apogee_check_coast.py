@@ -31,8 +31,10 @@ from Auxiliary import rocket_specs as r
 from Input_File import simulation_parameters as sim_params
 import Simulation.rocket_ascent as ra
 
-# gt_apogee's kick in the 2026-09-26 results matrix [rad].
-KICK = -0.030996526995096696
+# gt_apogee's kick under the drag polar (2026-11-30), found by the grid + Brent
+# search with this fixture's settings [rad]. Under the constant C_D = 0.3 and
+# constant lift it was -0.030996526995096696 (the 2026-09-26 results matrix).
+KICK = -0.029873728483916562
 
 
 @pytest.fixture
@@ -55,9 +57,9 @@ class TestDragCoefficient:
     @pytest.mark.parametrize("frame", ["inertial", "rotating"])
     def test_a_full_flight_leaves_the_drag_coefficient_alone(self, apogee_case,
                                                             monkeypatch, frame):
-        before = r.C_D
+        before = (r.C_D0, r.C_L_ALPHA, r.K_D)
         _fly(monkeypatch, frame)
-        assert r.C_D == before
+        assert (r.C_D0, r.C_L_ALPHA, r.K_D) == before
 
 
 class TestRotatingCoast:

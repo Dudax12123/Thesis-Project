@@ -20,6 +20,8 @@ import run_results_matrix as rm
 import Guidance.peg_guidance_new as peg_new_mod
 import Simulation.direct_pso_solver as dps
 
+import _refly
+
 # Archived results-matrix champions (Output/results_matrix/*/<case>.npz decision_vector)
 # and the J their rows report (<case>.json J_prime), flown at 250x1000. peg_direct's row
 # (J 3.061334676353464) predates peg_new's 2026-09-23 realignment with Mahajan & Condon's
@@ -71,8 +73,9 @@ def test_unknown_optimizer_raises(monkeypatch):
 
 # --- defaults leave the archived swarm path untouched -------------------------
 
-@pytest.mark.parametrize("case, x, J", [("peg_direct", PEG_DIRECT_X, PEG_DIRECT_J),
-                                        ("gt_direct", GT_DIRECT_X, GT_DIRECT_J)])
+@pytest.mark.parametrize("case, x, J", [
+    pytest.param("peg_direct", PEG_DIRECT_X, PEG_DIRECT_J, marks=_refly.needs_refly("peg_direct")),
+    pytest.param("gt_direct", GT_DIRECT_X, GT_DIRECT_J, marks=_refly.needs_refly("gt_direct"))])
 def test_default_path_reproduces_the_archived_rows(monkeypatch, case, x, J):
     # the rows' own configuration: swarm-picked burn (peg_direct is law-terminated
     # in the matrix since 2026-09-25) and the in-RHS refresh
@@ -83,6 +86,7 @@ def test_default_path_reproduces_the_archived_rows(monkeypatch, case, x, J):
     assert dps.compute_direct_objective(dps.run_pso_direct_trajectory(*x)) == J
 
 
+@_refly.needs_refly("gt_direct")
 def test_switch_is_inert_for_a_law_without_its_own_cutoff(monkeypatch):
     _configure(monkeypatch, "gt_direct", DIRECT_LAW_TERMINATED_CUTOFF=True)
     assert not dps.law_terminated()

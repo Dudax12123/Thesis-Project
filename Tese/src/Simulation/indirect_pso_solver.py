@@ -303,8 +303,9 @@ def _stage2_pseudo_rates(s, r_val, v, gamma):
 def _stage2_state_rates(s, r_val, v, gamma, m, thrust, Isp, alpha, pseudo_forces):
     """d[s, r, v, gamma, m]/dt of the Stage-2 arc: inverse-square gravity, thrust
     at angle of attack ``alpha``, plus the rotating-frame pseudo-forces when
-    ``pseudo_forces`` (the "rotating_pseudo_forces" form). Drag-free unless
-    STAGE2_DRAG; ``thrust`` is the vacuum rating, flown through THRUST_2_MODE
+    ``pseudo_forces`` (the "rotating_pseudo_forces" form). Aerodynamically vacuum
+    unless STAGE2_DRAG, which adds the lift and drag of the polar at ``alpha``
+    (state equations only; the costates omit their partials); ``thrust`` is the vacuum rating, flown through THRUST_2_MODE
     (ra.stage2_thrust_isp), as in pso_coast_solver._stage2_ode_guidance."""
     _EPS = 1e-10
     mu = c.MU_EARTH
@@ -332,19 +333,26 @@ def _stage2_state_rates(s, r_val, v, gamma, m, thrust, Isp, alpha, pseudo_forces
         dvdt += d_v
         dgdt += d_g
     if sim_params.STAGE2_DRAG:
-        dvdt -= _stage2_drag_accel(r_val, v, m)
+        a_L, a_D = _stage2_aero_accel(r_val, v, m, alpha)
+        dvdt -= a_D
+        if abs(v) >= _EPS:
+            dgdt += a_L / v
 
     return [dsdt, drdt, dvdt, dgdt, dmdt]
 
 
-def _stage2_drag_accel(r_val, v, m):
-    """Drag deceleration [m/s²] of STAGE2_DRAG. The velocity is ground-relative only
-    in the rotating forms, so the inertial form refuses it. The costate equations
-    omit its partials, as they omit the pseudo-forces'."""
+def _stage2_aero_accel(r_val, v, m, alpha):
+    """(lift, drag) accelerations [m/s²] of STAGE2_DRAG at angle of attack alpha.
+    The velocity is ground-relative only in the rotating forms, so the inertial
+    form refuses it. The costate equations omit their partials, as they omit the
+    pseudo-forces', and the control law stays the published one."""
     if _stage2_inertial():
         raise ValueError('STAGE2_DRAG needs a ground-relative Stage-2 velocity; '
                          'INDIRECT_PMP_STAGE2_FRAME="inertial" does not fly one')
-    return ra.stage2_drag(r_val, v) / m if m > 1e-10 else 0.0
+    if m <= 1e-10:
+        return 0.0, 0.0
+    F_L, F_D = ra.stage2_aero(r_val, v, alpha)
+    return F_L / m, F_D / m
 
 
 def _stage2_ode(t, aug_state, thrust, Isp, pseudo_forces=False):
@@ -355,7 +363,7 @@ def _stage2_ode(t, aug_state, thrust, Isp, pseudo_forces=False):
     (indices 0-4 = physical state, 5-7 = costates)
 
     The PMP control law computes α from the current costates. The state is
-    drag-free; it carries the rotating-frame pseudo-forces when ``pseudo_forces``
+    aerodynamically vacuum unless STAGE2_DRAG; it carries the rotating-frame pseudo-forces when ``pseudo_forces``
     (see the frame block above). The costate equations are the published ones in
     every form.
 
@@ -395,7 +403,10 @@ def _hamiltonian_at(state, lams, thrust, pseudo_forces):
     alpha = pmp_control_law(lam_v, lam_g, v)
     d_v, d_g = _stage2_pseudo_rates(s, r_val, v, gamma) if pseudo_forces else (0.0, 0.0)
     if sim_params.STAGE2_DRAG:
-        d_v -= _stage2_drag_accel(r_val, v, m)
+        a_L, a_D = _stage2_aero_accel(r_val, v, m, alpha)
+        d_v -= a_D
+        if abs(v) >= 1e-10:
+            d_g += a_L / v
     thrust, _ = ra.stage2_thrust_isp(thrust, r.ISP_2, r_val - c.R_EARTH)
     return compute_hamiltonian(r_val, v, gamma, thrust, m, alpha, lam_r, lam_v, lam_g,
                                delta_dvdt=d_v, delta_dgammadt=d_g)

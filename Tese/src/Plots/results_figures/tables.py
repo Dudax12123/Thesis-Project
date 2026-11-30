@@ -1004,6 +1004,7 @@ def main():
 
     cases = _data.load_many(_data.REPORTED_CASES, root=args.root)
     _data.check_one_rotation_model(cases)
+    _data.check_one_aero_model(cases)
     print("=" * 70)
     print("CHAPTER 6 TABLES -- %d of %d cases available"
           % (len(cases), len(_data.REPORTED_CASES)))

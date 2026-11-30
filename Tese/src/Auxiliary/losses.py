@@ -88,7 +88,7 @@ def _pressure_deficit_accel(t, alt, m, thrust, t_meco, thrust_mode,
 
 def loss_histories(t, alt, v, gamma, m, thrust, alpha,
                    t_meco=None, include_drag=True, thrust_mode=None,
-                   C_D=r.C_D, A=r.A):
+                   include_lift=True, aero=None):
     """Cumulative delta-v losses along the trajectory.
 
     Parameters
@@ -111,6 +111,12 @@ def loss_histories(t, alt, v, gamma, m, thrust, alpha,
     thrust_mode : str, optional
         The ``THRUST_1_MODE`` the trajectory was flown under. Only "pressure"
         produces a pressure loss; see ``_pressure_deficit_accel``.
+    include_lift : bool
+        Mirrors ``INCLUDE_LIFT``: False drops the induced drag, leaving C_D0.
+    aero : dict, optional
+        Drag-polar constants ``C_D0``, ``C_L_ALPHA``, ``K_D``, ``A``. Default:
+        rocket_specs, read at call time. An archive passes the ones it was flown
+        with (``results_figures._data.Case.aero_constants``).
 
     Returns
     -------
@@ -129,7 +135,10 @@ def loss_histories(t, alt, v, gamma, m, thrust, alpha,
 
     q = np.array([atm.dynamic_pressure(float(v_i), float(max(0.0, h)))
                   for v_i, h in zip(np.asarray(v, dtype=float), alt)])
-    drag_accel = (q * C_D * A) / m if include_drag else np.zeros_like(t)
+    k = aero_constants() if aero is None else aero
+    _, C_D = atm.aero_coefficients(alpha, include_lift, C_D0=k['C_D0'],
+                                   C_L_ALPHA=k['C_L_ALPHA'], K_D=k['K_D'])
+    drag_accel = (q * C_D * k['A']) / m if include_drag else np.zeros_like(t)
 
     thrust_accel = thrust / m
     steering_accel = thrust_accel * (1.0 - np.cos(alpha))
@@ -156,6 +165,11 @@ def loss_histories(t, alt, v, gamma, m, thrust, alpha,
     }
 
 
+def aero_constants():
+    """The drag-polar constants of rocket_specs, read now (not at import)."""
+    return {'C_D0': r.C_D0, 'C_L_ALPHA': r.C_L_ALPHA, 'K_D': r.K_D, 'A': r.A}
+
+
 def launch_site_gain():
     """Rotational gain credited by Eq. (dv_gain), read from the active configuration.
 
@@ -179,7 +193,7 @@ def launch_site_gain():
 
 def delta_v_budget(t, alt, v, gamma, m, thrust, alpha,
                    t_meco=None, include_drag=True, thrust_mode=None,
-                   dv_gain=None, C_D=r.C_D, A=r.A):
+                   dv_gain=None, include_lift=True, aero=None):
     """The closed delta-v budget as scalars.
 
     Same arguments as ``loss_histories``, plus:
@@ -204,7 +218,8 @@ def delta_v_budget(t, alt, v, gamma, m, thrust, alpha,
     """
     hist = loss_histories(t, alt, v, gamma, m, thrust, alpha,
                           t_meco=t_meco, include_drag=include_drag,
-                          thrust_mode=thrust_mode, C_D=C_D, A=A)
+                          thrust_mode=thrust_mode, include_lift=include_lift,
+                          aero=aero)
 
     if dv_gain is None:
         dv_gain = launch_site_gain()

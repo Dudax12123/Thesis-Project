@@ -29,6 +29,7 @@ sys.path.insert(0, str(_HERE.parent))
 
 from Auxiliary import constants as c
 from Auxiliary import rocket_specs as r
+from Auxiliary import atmosphere as atm
 from Input_File import simulation_parameters as sim_params
 
 
@@ -176,6 +177,10 @@ def _reference_input_key():
         ("M_STRUCTURE_1", float(r.M_STRUCTURE_1)), ("M_PROP_1", float(r.M_PROP_1)),
         ("ISP_2", float(r.ISP_2)), ("F_THRUST_2", float(r.F_THRUST_2)),
         ("M_STRUCTURE_2", float(r.M_STRUCTURE_2)), ("M_PROP_2", float(r.M_PROP_2)),
+        # The drag polar (2026-11-30) and its lift switch: Stage 1 flies them, so
+        # they move the hand-off state. Every cache built before is refused.
+        ("AERO_MODEL", atm.aero_model_label()),
+        ("INCLUDE_LIFT", bool(sim_params.INCLUDE_LIFT)),
     )
     # The Stage-2 aerodynamics change it too; keyed only when switched on, so the
     # caches built before the switches existed stay valid.
@@ -269,12 +274,12 @@ _ARCHIVE_MUST_MATCH = (
     "INDIRECT_PMP_STAGE2_FRAME", "INDIRECT_PMP_STAGE1_PSEUDO_FORCES",
     "INDIRECT_PMP_TRANSVERSALITY",
     "TARGET_ORBITAL_ALTITUDE", "TARGET_ORBIT_INCLINATION", "LAUNCH_LATITUDE",
-    "ISP_1_MODE", "THRUST_1_MODE",
+    "ISP_1_MODE", "THRUST_1_MODE", "INCLUDE_LIFT",
 )
 _ARCHIVE_MUST_MATCH_DEFAULTED = (("STAGE2_DRAG", False), ("THRUST_2_MODE", "vacuum"))
 
 
-def _archive_mismatches(config, check_search=True):
+def _archive_mismatches(config, check_search=True, vehicle=None):
     """Settings on which an archived run's manifest disagrees with the
     configuration in force, as 'NAME: archive != current' strings.
 
@@ -306,6 +311,10 @@ def _archive_mismatches(config, check_search=True):
         have, want = config.get(name, default), getattr(sim_params, name, default)
         if have != want:
             out.append("%s: %r != %r" % (name, have, want))
+    # The aerodynamics are vehicle constants, in the manifest's vehicle block.
+    have, want = atm.aero_model_label(vehicle or {}), atm.aero_model_label()
+    if have != want:
+        out.append("aerodynamics: %s != %s" % (have, want))
     return out
 
 
@@ -352,7 +361,8 @@ def cache_from_archive(npz_path, verbose=True, allow_other_search=False):
         with open(manifest_path, encoding="utf-8") as fh:
             man = json.load(fh)
         config = man.get("config", {})
-        bad = _archive_mismatches(config, check_search=not allow_other_search)
+        bad = _archive_mismatches(config, check_search=not allow_other_search,
+                                  vehicle=man.get("vehicle"))
         if bad:
             raise ValueError(
                 f"{npz_path.name} was not flown under the configuration in force, "

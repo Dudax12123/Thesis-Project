@@ -214,10 +214,6 @@ def compute_acceleration_components(time_steps, channels, thrust_data=None, time
     gamma = np.asarray(channels["gamma"])
     alt = np.asarray(channels["alt"])
 
-    q = compute_dynamic_pressure(v, alt)
-    drag_force = atm.drag_force(q) if sim_params.INCLUDE_DRAG else np.zeros_like(q)
-    drag_accel = drag_force / np.maximum(m_arr, 1e-6)
-
     grav_accel = np.array([c.MU_EARTH / max(r_i**2, 1e-6) for r_i in r_arr])
     grav_along = grav_accel * np.sin(gamma)
 
@@ -232,6 +228,13 @@ def compute_acceleration_components(time_steps, channels, thrust_data=None, time
         alpha_interp = interpolate_to_time(alpha_time_data, alpha_data, time_steps)
     else:
         alpha_interp = np.zeros_like(v)
+
+    q = compute_dynamic_pressure(v, alt)
+    if sim_params.INCLUDE_DRAG:
+        _, drag_force = atm.aero_forces(q, alpha_interp, include_lift=sim_params.INCLUDE_LIFT)
+    else:
+        drag_force = np.zeros_like(q)
+    drag_accel = drag_force / np.maximum(m_arr, 1e-6)
 
     # Analytical total acceleration along the velocity direction
     total_accel = thrust_accel * np.cos(alpha_interp) - drag_accel - grav_along

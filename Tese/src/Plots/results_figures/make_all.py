@@ -69,6 +69,7 @@ def main():
     st.use_thesis_style()
     cases = _data.load_many(ALL_CASES + _data.SUPPLEMENTARY_CASES, root=args.root)
     _data.check_one_rotation_model(cases)
+    _data.check_one_aero_model(cases)
 
     print("=" * 70)
     print("CHAPTER 6 FIGURES -- %d of %d cases available"

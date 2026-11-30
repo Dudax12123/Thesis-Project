@@ -33,6 +33,7 @@ def plot_trajectory_losses_over_time(time_steps, data, thrust_data, time_thrust,
         t_meco=events.get('meco'),
         include_drag=sim_params.INCLUDE_DRAG,
         thrust_mode=sim_params.THRUST_1_MODE,
+        include_lift=sim_params.INCLUDE_LIFT,
     )
 
     fig, ax = plt.subplots(figsize=(11, 6))

@@ -1,21 +1,25 @@
+import numpy as np
 import matplotlib.pyplot as plt
 
 from Plots import plot_state_utils as psu
 from Input_File import simulation_parameters as sim_params
+from Auxiliary import atmosphere as atm
 
-# Hard-coded ascent aerodynamic coefficients — rocket_specs.C_D is zeroed
-# during the coast phase, so we cannot read it at plot time.
-_C_D_ASCENT = 0.3
-_C_L_ASCENT = 0.1
-_A_REF = 10.52  # cross-sectional area [m^2]
-
-
-def plot_aero_forces_over_time(time_steps, data, save_path=None, show=False):
+def plot_aero_forces_over_time(time_steps, data, alpha_data=None, alpha_time_data=None,
+                               save_path=None, show=False):
+    """Lift and drag of the drag polar (Auxiliary.atmosphere.aero_forces) at the
+    flown angle of attack. Without an alpha record, alpha = 0 (drag at C_D0)."""
     channels = psu.extract_state_channels(data)
     q = psu.compute_dynamic_pressure(channels['v'], channels['alt'])
+    if alpha_data is not None and alpha_time_data is not None:
+        alpha = psu.interpolate_to_time(alpha_time_data, alpha_data, time_steps)
+    else:
+        alpha = np.zeros_like(q)
 
-    F_D = q * _C_D_ASCENT * _A_REF if sim_params.INCLUDE_DRAG else q * 0.0
-    F_L = q * _C_L_ASCENT * _A_REF if (sim_params.INCLUDE_LIFT and sim_params.INCLUDE_DRAG) else q * 0.0
+    if sim_params.INCLUDE_DRAG:
+        F_L, F_D = atm.aero_forces(q, alpha, include_lift=sim_params.INCLUDE_LIFT)
+    else:
+        F_L, F_D = q * 0.0, q * 0.0
 
     # Truncate at SECO — aero forces are negligible in vacuum coast
     idx = psu.cutoff_index(time_steps, psu.event_times().get('seco'))

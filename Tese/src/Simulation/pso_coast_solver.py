@@ -695,13 +695,13 @@ def _compute_alpha_stage2(t, state, F_T, Isp, gs):
 
 
 # ===========================================================================
-# Stage-2 ODE (vacuum dynamics, F_L = F_D = 0)
+# Stage-2 ODE (vacuum dynamics unless STAGE2_DRAG)
 # ===========================================================================
 
 def _stage2_ode_guidance(t, y, thrust, Isp, gs):
     """
     Stage-2 ODE with guidance steering. Aerodynamically vacuum (F_L = F_D = 0)
-    unless STAGE2_DRAG adds drag (ra.stage2_drag), with the flown thrust of
+    unless STAGE2_DRAG adds the lift and drag of the polar (ra.stage2_aero), with the flown thrust of
     THRUST_2_MODE (ra.stage2_thrust_isp); still integrated in the ROTATING frame — so the Coriolis and centrifugal
     terms belong here even though drag and lift do not. They are not aerodynamic
     forces that vanish above the atmosphere; they are frame terms that vanish
@@ -726,8 +726,8 @@ def _stage2_ode_guidance(t, y, thrust, Isp, gs):
         alpha = 0.0
 
     a_grav = grav.gravitational_acceleration(r_val)
-    F_D = ra.stage2_drag(r_val, v)    # 0 unless STAGE2_DRAG
-    d = ra.diff_eom_base(s, r_val, v, gamma, m, 0.0, F_D, F_T, a_grav, alpha, Isp)
+    F_L, F_D = ra.stage2_aero(r_val, v, alpha)    # (0, 0) unless STAGE2_DRAG
+    d = ra.diff_eom_base(s, r_val, v, gamma, m, F_L, F_D, F_T, a_grav, alpha, Isp)
 
     if ra._pseudo_forces_active():
         # Latitude held at launch; rotation credited as the launch-site speed.

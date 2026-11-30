@@ -18,6 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from Auxiliary import rocket_specs as r
 from Input_File import simulation_parameters as sim_params
 import Simulation.segment_reference as segref
 
@@ -25,10 +26,10 @@ _NAMES = ("PSO_SEED", "PSO_LB", "PSO_UB", "INCLUDE_DRAG", "ENABLE_EARTH_ROTATION
           "INCLUDE_PSEUDO_FORCES", "EARTH_ROTATION_MODEL", "INDIRECT_PMP_STAGE2_FRAME",
           "INDIRECT_PMP_STAGE1_PSEUDO_FORCES", "INDIRECT_PMP_TRANSVERSALITY",
           "TARGET_ORBITAL_ALTITUDE", "TARGET_ORBIT_INCLINATION", "LAUNCH_LATITUDE",
-          "ISP_1_MODE", "THRUST_1_MODE")
+          "ISP_1_MODE", "THRUST_1_MODE", "INCLUDE_LIFT")
 
 
-def _write_archive(folder, n=50, manifest=True, **config_overrides):
+def _write_archive(folder, n=50, manifest=True, vehicle=None, **config_overrides):
     """A small archive shaped like the harness writes one: six-row data (state plus
     the appended latitude), a dense time grid and the control history."""
     t = np.linspace(0.0, 600.0, n)
@@ -44,7 +45,10 @@ def _write_archive(folder, n=50, manifest=True, **config_overrides):
                        "PSO_N_PARTICLES": p, "PSO_MAX_GENERATIONS": g})
         config.update(config_overrides)
         (folder / "pmp_baseline.manifest.json").write_text(
-            json.dumps({"config": config}), encoding="utf-8")
+            json.dumps({"config": config,
+                        "vehicle": vehicle if vehicle is not None
+                        else {"C_D0": r.C_D0, "C_N_ALPHA": r.C_N_ALPHA}}),
+            encoding="utf-8")
     return npz, t, data, alpha
 
 
@@ -99,6 +103,21 @@ def test_the_rotation_model_is_part_of_the_cache_key(monkeypatch):
     keyed differently, so the loader rebuilds rather than reusing it."""
     key_now = segref._reference_input_key()
     monkeypatch.setattr(sim_params, "EARTH_ROTATION_MODEL", None)
+    assert segref._reference_input_key() != key_now
+
+
+def test_an_archive_flown_before_the_drag_polar_is_refused(cache_in_tmp):
+    npz, *_ = _write_archive(cache_in_tmp, vehicle={"C_D": 0.3, "C_L": 0.1})
+    with pytest.raises(ValueError, match="aerodynamics"):
+        segref.cache_from_archive(npz, verbose=False)
+
+
+@pytest.mark.parametrize("module, name, value", [("specs", "C_D0", 0.3),
+                                                  ("specs", "C_N_ALPHA", 2.9),
+                                                  ("config", "INCLUDE_LIFT", False)])
+def test_the_aerodynamics_are_part_of_the_cache_key(monkeypatch, module, name, value):
+    key_now = segref._reference_input_key()
+    monkeypatch.setattr(r if module == "specs" else sim_params, name, value)
     assert segref._reference_input_key() != key_now
 
 

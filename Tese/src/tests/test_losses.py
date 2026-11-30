@@ -60,13 +60,37 @@ class TestLossHistories:
                                        thrust_mode="sea_level")
         assert hist["gravity"][-1] == pytest.approx(0.0)
 
-    def test_drag_loss_uses_rocket_specs_not_local_constants(self):
+    def test_drag_loss_at_zero_alpha_is_the_zero_lift_drag(self):
         case = _flat_case()
         hist = loss_mod.loss_histories(**case, t_meco=DURATION, include_drag=True,
                                        thrust_mode="sea_level")
         q = atm.dynamic_pressure(SPEED, 0.0)
-        expected = q * r.C_D * r.A / MASS * DURATION
+        expected = q * r.C_D0 * r.A / MASS * DURATION
         assert hist["drag"][-1] == pytest.approx(expected)
+
+    def test_drag_loss_carries_the_induced_drag_at_nonzero_alpha(self):
+        alpha = np.deg2rad(4.0)
+        case = _flat_case(alpha=alpha)
+        hist = loss_mod.loss_histories(**case, t_meco=DURATION, include_drag=True,
+                                       thrust_mode="sea_level")
+        q = atm.dynamic_pressure(SPEED, 0.0)
+        C_D = r.C_D0 + r.K_D * (r.C_L_ALPHA * alpha) ** 2
+        assert hist["drag"][-1] == pytest.approx(q * C_D * r.A / MASS * DURATION)
+
+    def test_drag_loss_without_lift_is_the_zero_lift_drag(self):
+        case = _flat_case(alpha=np.deg2rad(4.0))
+        hist = loss_mod.loss_histories(**case, t_meco=DURATION, include_drag=True,
+                                       thrust_mode="sea_level", include_lift=False)
+        q = atm.dynamic_pressure(SPEED, 0.0)
+        assert hist["drag"][-1] == pytest.approx(q * r.C_D0 * r.A / MASS * DURATION)
+
+    def test_an_archive_flown_with_a_constant_cd_keeps_its_drag(self):
+        case = _flat_case(alpha=np.deg2rad(4.0))
+        legacy = {"C_D0": 0.3, "C_L_ALPHA": 0.0, "K_D": 0.0, "A": r.A}
+        hist = loss_mod.loss_histories(**case, t_meco=DURATION, include_drag=True,
+                                       thrust_mode="sea_level", aero=legacy)
+        q = atm.dynamic_pressure(SPEED, 0.0)
+        assert hist["drag"][-1] == pytest.approx(q * 0.3 * r.A / MASS * DURATION)
 
     def test_drag_loss_is_zero_without_atmosphere(self):
         case = _flat_case()

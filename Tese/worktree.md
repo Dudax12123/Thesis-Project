@@ -412,8 +412,8 @@ atmospheric arc.
 | Variable | Allowed values | Default | Controls | Tangles with |
 |---|---|---|---|---|
 | `INCLUDE_DRAG` (L51) | `True`/`False` | `True` | Include aerodynamic drag (F_D = q·C_D·A) in the EOM. **Master no-atmosphere switch.** | `False` ⇒ no-atmosphere mode: lift also forced off, fairing **not carried** (launched without it, `M_FAIRING` dropped from launch mass), atmosphere exit forced to the **altitude** method. No guidance depends on atmosphere exit, so nothing else changes. |
-| `INCLUDE_LIFT` (L55) | `True`/`False` | `True` | Include aerodynamic lift (F_L = q·C_L·A) in the EOM. | Reads `C_L` from `rocket_specs.py` (else `C_L` is inert). Only effective while `INCLUDE_DRAG=True`. |
-| `STAGE2_DRAG` | `True`/`False` | `False` | Drag (`atm.drag_force(q)`, no lift) on every Stage-2 arc of the population architectures, coasts included: `pso_coast`, `direct`, segmented, `reference_track` (all via `_stage2_ode_guidance`) and the PMP's state equations, whose costates stay as published (drag partials omitted, like the pseudo-forces'); H = λ·f includes it. Without it those arcs are aerodynamically vacuum, so a long coast can dip into the atmosphere for free (gt_baseline refined at a 5000 s bound: coast 3472 s, low point 36 km). | Only effective while `INCLUDE_DRAG=True`. The legacy `apogee_check` path always carries drag. Refused under `INDIRECT_PMP_STAGE2_FRAME="inertial"` (velocity not ground-relative). Keys the PMP reference cache when on; archives without the key count as `False`. (2026-10-25) |
+| `INCLUDE_LIFT` (L55) | `True`/`False` | `True` | Include the lift of the drag polar (F_L = q·C_L_ALPHA·α·A) and its induced drag. | False leaves C_D = C_D0. Only effective while `INCLUDE_DRAG=True`. Keys the PMP reference cache, with the polar constants (2026-11-30). |
+| `STAGE2_DRAG` | `True`/`False` | `False` | Lift and drag of the polar (`ra.stage2_aero`, at the flown α; zero lift on coasts) on every Stage-2 arc of the population architectures, coasts included: `pso_coast`, `direct`, segmented, `reference_track` (all via `_stage2_ode_guidance`) and the PMP's state equations, whose costates stay as published (drag partials omitted, like the pseudo-forces'); H = λ·f includes it. Without it those arcs are aerodynamically vacuum, so a long coast can dip into the atmosphere for free (gt_baseline refined at a 5000 s bound: coast 3472 s, low point 36 km). | Only effective while `INCLUDE_DRAG=True`. The legacy `apogee_check` path always carries drag. Refused under `INDIRECT_PMP_STAGE2_FRAME="inertial"` (velocity not ground-relative). Keys the PMP reference cache when on; archives without the key count as `False`. (2026-10-25) |
 
 ### 2.7 Earth rotation / azimuth
 
@@ -683,8 +683,8 @@ is **no registry and no stage-count switch**. Derived ratios (`M_TOTAL_*`, `LAMB
 | `TIME_First_STAGE_SEPARATION` | 32 | `3` | Stage separation delay after MECO [s]. |
 | `TIME_SECOND_ENGINE_IGNITION` | 33 | `8` | Stage-2 ignition delay after MECO [s]. |
 | `A` | 36 | `10.52` | Cross-sectional area [m²]. |
-| `C_D` | 37 | `0.3` | Drag coefficient. |
-| `C_L` | 38 | `0.1` | Lift coefficient — used only if `INCLUDE_LIFT=True`. |
+| `C_D0` | 46 | `0.2` | Zero-lift drag coefficient, Mach-independent (2026-11-30; was a constant `C_D = 0.3`). |
+| `C_N_ALPHA` | 47 | `2.0` | Normal-force slope [1/rad]. Derived: `C_L_ALPHA = C_N_ALPHA − C_D0` = 1.8, `K_D = C_N_ALPHA/C_L_ALPHA²` = 0.617. The polar is `C_L = C_L_ALPHA·α`, `C_D = C_D0 + K_D·C_L²` (`atmosphere.aero_coefficients`; was a constant `C_L = 0.1` at any α). |
 | `ISP_1_SL` / `ISP_1_VAC` | 45–46 | `283` / `311` | Stage-1 sea-level / vacuum Isp [s] — selected by `ISP_1_MODE`. |
 | `F_THRUST_1_SL` / `F_THRUST_1_VAC` | 48–49 | `7607e3` / `8227e3` | Stage-1 sea-level / vacuum thrust [N] — selected by `THRUST_1_MODE`. |
 | `M_STRUCTURE_1` / `M_PROP_1` | 53–54 | `25.6e3` / `395.7e3` | Stage-1 structure / propellant mass [kg]. |

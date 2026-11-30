@@ -283,6 +283,7 @@ def main():
     st.use_thesis_style()
     cases = _data.load_many([n for n, _c in SIM_CASES], root=args.root)
     _data.check_one_rotation_model(cases)
+    _data.check_one_aero_model(cases)
     flights = load_flights(args.data)
     print_summary(summary_rows(cases, flights))
     ascent_against_flight_data(cases, flights)

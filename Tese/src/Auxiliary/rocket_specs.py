@@ -41,8 +41,14 @@ TIME_SECOND_ENGINE_IGNITION = 8       # time when second stage should be ignited
 
 # -------------- Aerodynamic Properties --------------
 A = 10.52               # cross sectional area [m^2]
-C_D = 0.3               # drag coefficient [no unit]
-C_L = 0.1               # lift coefficient [no unit]; used when INCLUDE_LIFT (default True)
+# Drag polar (thesis Eq. aero_polar): C_L = C_L_ALPHA*alpha, C_D = C_D0 + K_D*C_L^2,
+# alpha the angle between thrust and velocity. Mach-independent.
+C_D0 = 0.2              # zero-lift drag coefficient [-] (Edberg; Tewari Ex. 4.3)
+C_N_ALPHA = 2.0         # normal-force slope [1/rad], slender body (Edberg Table 9.7)
+# Body to wind axes at small alpha with C_A = C_D0 (Bollino Eqs. 3.85/3.87):
+# C_L = (C_N_ALPHA - C_D0)*alpha, C_D = C_D0 + C_N_ALPHA*alpha^2.
+C_L_ALPHA = C_N_ALPHA - C_D0           # lift slope [1/rad] = 1.8
+K_D = C_N_ALPHA / C_L_ALPHA**2         # induced-drag factor [-] = 0.617
 
 # =======================================================
 #  FIRST STAGE

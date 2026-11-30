@@ -415,6 +415,14 @@ stationarity conditions of its own burn/coast/burn durations (`H_coast_end = 0`,
 `H_burn1_end = H_last_burn_start`, `H_burn_end < 0`), which need no mass costate. The older Eq. 38
 form took H at Stage-2 ignition and cannot be satisfied.
 
+**The aerodynamics are a drag polar since 2026-11-30**: `C_L = C_L_ALPHA·α`, `C_D = C_D0 + K_D·C_L²`
+(`atmosphere.aero_coefficients`), constants in `rocket_specs`. Every kernel goes through
+`ra.aero_forces_at` (switches) or `ra.stage2_aero` (Stage 2, under `STAGE2_DRAG`); the PMP carries
+lift and induced drag in its state equations only. `atmosphere.aero_model_label` keys the reference
+cache, the archive guard, `_data.check_one_aero_model` and `tests/_refly.py`, so every archive
+flown before it is stale. `_data.Case.aero_constants` recomputes an old archive's drag loss with
+the constant C_D it flew.
+
 **When adding a new term to the equations of motion, put it in `diff_eom_base`, not in
 `rocket_dynamics`** — otherwise it silently misses every population-based architecture, which is
 exactly how the pseudo-force gap arose — and mirror it in the PMP's own drag-free kernel,
@@ -568,8 +576,8 @@ the solver's console printout is rounded and does not re-fly to the archived ins
   bracketing), `_stage1_kick_handled_by_gamma_jump` (prevents a double kick),
   `_SEGMENTED_ALPHA_HOOK` (`None` on every non-segmented run). Preserve that property when editing.
 - **Never change a constant in `rocket_specs` (or `constants`) at run time.** Several helpers take
-  them as default arguments bound at import (`atmosphere.drag_force(q, C_D=r.C_D, A=r.A)`,
-  `losses.loss_histories`, `losses.delta_v_budget`). A runtime assignment therefore reaches only
+  them as default arguments bound at import (the old `atmosphere.drag_force(q, C_D=r.C_D, A=r.A)`;
+  the drag polar's `atmosphere.aero_coefficients` and `losses` now read them at call time). A runtime assignment therefore reaches only
   the modules imported after it: half the code sees the old value and half the new. That is how
   the apogee check's `r.C_D = 0` left the flight untouched but zeroed every recorded drag loss.
   Pass the value explicitly, or gate the term with a flag the dynamics reads.

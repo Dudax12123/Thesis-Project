@@ -30,6 +30,7 @@ _SRC = Path(__file__).resolve().parent.parent.parent
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+from Auxiliary import atmosphere as atm
 from Auxiliary import constants as c
 from Auxiliary import losses as loss_mod
 from Plots import plot_state_utils as psu
@@ -386,7 +387,23 @@ class Case:
             t_meco=self.t_meco,
             include_drag=bool(self.row.get("include_drag", True)),
             thrust_mode=self.row.get("thrust_1_mode"),
+            include_lift=bool((self.manifest.get("config") or {}).get("INCLUDE_LIFT", True)),
+            aero=self.aero_constants(),
         )
+
+    def aero_constants(self):
+        """The drag-polar constants this case was flown with, from its manifest.
+
+        Archives flown before the polar (2026-11-30) record a constant ``C_D``
+        and a lift that added no drag: they map to C_D0 = C_D, no induced drag,
+        so their recomputed drag loss is the one they flew. An archive with no
+        manifest predates both and flew C_D = 0.3."""
+        vehicle = self.manifest.get("vehicle") or {}
+        A = float(vehicle.get("A", 10.52))
+        if "C_D0" in vehicle:
+            return {"C_D0": float(vehicle["C_D0"]), "C_L_ALPHA": float(vehicle["C_L_ALPHA"]),
+                    "K_D": float(vehicle["K_D"]), "A": A}
+        return {"C_D0": float(vehicle.get("C_D", 0.3)), "C_L_ALPHA": 0.0, "K_D": 0.0, "A": A}
 
     def budget(self):
         """The scalar delta-v budget, read from the row rather than recomputed."""
@@ -503,6 +520,27 @@ def check_one_rotation_model(cases):
             "rotation-on cases flown under different EARTH_ROTATION_MODEL values "
             "(None = before 2026-10-05): %s. Re-fly the stale ones, or draw from a "
             "root that holds one model only (--root)."
+            % "; ".join("%s: %s" % (m, ", ".join(sorted(n))) for m, n in models.items()))
+
+
+def check_one_aero_model(cases):
+    """Refuse a set of cases flown under different aerodynamic models.
+
+    The drag polar (2026-11-30) replaced a constant C_D = 0.3 and a constant lift
+    in every case flown with an atmosphere. As check_one_rotation_model: a partly
+    re-flown matrix would otherwise mix the two silently. Rows flown without an
+    atmosphere (include_drag False) are exempt.
+    """
+    models = {}
+    for name, case in cases.items():
+        if not case.row.get("include_drag", True):
+            continue
+        models.setdefault(atm.aero_model_label(case.manifest.get("vehicle") or {}),
+                          []).append(name)
+    if len(models) > 1:
+        raise ValueError(
+            "cases flown under different aerodynamic models: %s. Re-fly the stale "
+            "ones, or draw from a root that holds one model only (--root)."
             % "; ".join("%s: %s" % (m, ", ".join(sorted(n))) for m, n in models.items()))
 
 

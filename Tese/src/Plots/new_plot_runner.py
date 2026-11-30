@@ -108,7 +108,8 @@ def run_new_plot_suite(time, data, thrust_data, time_thrust, alpha_data, alpha_t
     plot_mach_number_over_time(time, data, save_path=files["mach"], show=show)
     plot_trajectory_xy_fixed(time, data, save_path=files["traj"], show=show)
     plot_latitude_over_time(time, data, save_path=files["lat"], show=show)
-    plot_aero_forces_over_time(time, data, save_path=files["aero"], show=show)
+    plot_aero_forces_over_time(time, data, alpha_data, alpha_time_data,
+                               save_path=files["aero"], show=show)
     plot_trajectory_losses_over_time(time, data, thrust_data, time_thrust,
                                      alpha_data, alpha_time_data,
                                      save_path=files["losses"], show=show)

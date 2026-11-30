@@ -87,11 +87,11 @@ COMPUTE_CROSS_HEADING_COUNTER_FORCE = True
 # ===================================================================
 # 3. AERODYNAMICS / PHYSICS TOGGLES
 # ===================================================================
-INCLUDE_DRAG = True                              # if True, include aerodynamic drag force in the EOM (F_D = q * C_D * A).
+INCLUDE_DRAG = True                              # if True, include aerodynamic drag force in the EOM (F_D = q*C_D*A, C_D = C_D0 + K_D*C_L^2).
                                                  # Setting this False is the master NO-ATMOSPHERE switch: lift is also
                                                  # forced off, the fairing is not carried (launched without it), and the
                                                  # atmosphere-exit marker uses the altitude method.
-INCLUDE_LIFT = True                              # if True, include aerodynamic lift force in the EOM (F_L = q * C_L * A).
+INCLUDE_LIFT = True                              # if True, include aerodynamic lift force in the EOM (F_L = q*C_L*A, C_L = C_L_ALPHA*alpha); off also drops the induced drag (C_D = C_D0).
                                                  # Only effective while INCLUDE_DRAG is True (no lift without atmosphere).
 STAGE2_DRAG = False                              # if True, the Stage-2 kernels of the population architectures
                                                  # (pso_coast_solver._stage2_ode_guidance, shared by pso_coast, direct,

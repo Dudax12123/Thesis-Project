@@ -639,6 +639,7 @@ def collect_row(name, sim_params, time_a, data, thrust, alpha, result, J,
         t_meco=ra.time_main_engine_cutoff,
         include_drag=sim_params.INCLUDE_DRAG,
         thrust_mode=sim_params.THRUST_1_MODE,
+        include_lift=sim_params.INCLUDE_LIFT,
     )
     if i_apo is not None:
         _add_apogee_impulse(budget, data, i_apo)

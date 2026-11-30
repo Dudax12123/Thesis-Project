@@ -1074,12 +1074,21 @@ def stage2_thrust_isp(thrust, Isp, alt):
     return F, Isp * F / thrust
 
 
-def stage2_drag(r_val, v):
-    """Stage-2 drag [N] at a ground-relative state, or 0 unless STAGE2_DRAG (and
-    INCLUDE_DRAG) is on. The same drag_force(q) rocket_dynamics flies; no lift."""
-    if not (sim_params.STAGE2_DRAG and sim_params.INCLUDE_DRAG):
-        return 0.0
-    return atm.drag_force(atm.dynamic_pressure(v, r_val - c.R_EARTH))
+def aero_forces_at(q, alpha):
+    """(F_L, F_D) [N] of the drag polar (atm.aero_forces) under the config's
+    switches: both 0 without INCLUDE_DRAG (no atmosphere), no lift and no induced
+    drag without INCLUDE_LIFT. The one gate every kernel goes through."""
+    if not sim_params.INCLUDE_DRAG:
+        return 0.0, 0.0
+    return atm.aero_forces(q, alpha, include_lift=sim_params.INCLUDE_LIFT)
+
+
+def stage2_aero(r_val, v, alpha):
+    """Stage-2 (F_L, F_D) [N] at a ground-relative state and angle of attack, or
+    (0, 0) unless STAGE2_DRAG is on. The same polar rocket_dynamics flies."""
+    if not sim_params.STAGE2_DRAG:
+        return 0.0, 0.0
+    return aero_forces_at(atm.dynamic_pressure(v, r_val - c.R_EARTH), alpha)
 
 
 def thrust_Isp(t, alt=None):
@@ -1765,17 +1774,9 @@ def rocket_dynamics(t, state):
     # --- Determine current accelerations and forces ---
     a_grav = grav.gravitational_acceleration(r_val)
     
-    # Drag force (INCLUDE_DRAG=False ⇒ no atmosphere ⇒ drag and lift both off)
-    if sim_params.INCLUDE_DRAG:
-        F_D = atm.drag_force(q)
-    else:
-        F_D = 0.0
-
-    # Lift force (only effective while there is an atmosphere, i.e. drag enabled)
-    if sim_params.INCLUDE_LIFT and sim_params.INCLUDE_DRAG:
-        F_L = atm.lift_force(q)
-    else:
-        F_L = 0.0
+    # Lift and drag of the drag polar at this alpha (INCLUDE_DRAG=False ⇒ no
+    # atmosphere ⇒ both off; INCLUDE_LIFT=False ⇒ no lift and no induced drag).
+    F_L, F_D = aero_forces_at(q, alpha)
 
     state_differentiated = diff_eom_base(s, r_val, v, gamma, m, F_L, F_D, F_T, 
                                          a_grav, alpha, Isp)

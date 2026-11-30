@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lift and drag as functions of the angle of attack: proposed changes (rev. 4)</title>
+<style>
+  @page { size: A4; margin: 22mm 24mm; }
+  body { font-family: "Latin Modern Roman", "CMU Serif", "Cambria", "Times New Roman", serif;
+         font-size: 11pt; line-height: 1.45; color: #111; max-width: 162mm; margin: 0 auto; }
+  h1 { font-size: 16pt; margin: 0 0 4pt; }
+  .sub { color: #555; font-size: 10pt; margin-bottom: 12pt; }
+  h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 0.5pt solid #999; padding-bottom: 2pt; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+  .where { font-family: Consolas, monospace; font-size: 9pt; color: #555; margin-bottom: 6pt; }
+  .thesis { border-left: 2.5pt solid #2a6f3f; padding: 2pt 0 2pt 10pt; margin: 6pt 0 10pt; text-align: justify; }
+  .thesis p { margin: 0 0 7pt; }
+  .eq { display: flex; align-items: center; margin: 8pt 0; break-inside: avoid; }
+  .eq math { flex: 1; font-size: 12pt; }
+  .eqn { width: 3.4em; text-align: right; }
+  .cite { color: #1d4e89; }
+  .fig { border: 0.5pt dashed #999; color: #666; font-size: 9.5pt; text-align: center; padding: 6pt; margin: 6pt 0 10pt; }
+  table { border-collapse: collapse; font-size: 10pt; margin: 6pt 0 10pt; width: 100%; break-inside: avoid; }
+  th, td { border-bottom: 0.5pt solid #bbb; padding: 3pt 6pt; text-align: left; vertical-align: top; }
+  th { border-bottom: 1pt solid #333; }
+  .note { font-size: 10pt; color: #333; }
+  .flag { background: #fff4d6; padding: 1pt 3pt; }
+  .rec { background: #eef6f0; }
+  ul { margin: 4pt 0 8pt; padding-left: 18pt; }
+  li { margin-bottom: 2pt; }
+  .del { color: #a33; text-decoration: line-through; }
+</style>
+</head>
+<body>
+
+<h1>Lift and drag as functions of the angle of attack</h1>
+<div class="sub">Proposed thesis changes, revision 4, 30 November 2026. Constant zero-lift drag coefficient. Nothing has been applied to the thesis or the code. Page numbers are PDF pages.</div>
+
+<h2>0. Why</h2>
+<ul class="note">
+  <li>The thesis says lift is not simulated (Chapter 5 vehicle section; Appendix A).</li>
+  <li>The code flies a constant <i>C</i><sub>L</sub> = 0.1, switched on in every Chapter 6 run. It acts through all of Stage 1, where <i>α</i> = 0.</li>
+  <li>At gt_baseline's kick it changes the staging state by +4.9 km, −23.8 m/s and +2.24°. The archived run matches the flight with lift.</li>
+  <li>A constant lift coefficient is also wrong physically, because lift needs <i>α</i> ≠ 0. The present drag coefficient, 0.3, has no source that gives it.</li>
+</ul>
+
+<h2>1. Constants</h2>
+<table>
+  <tr><th>Constant</th><th>Value</th><th>Basis</th></tr>
+  <tr class="rec"><td>Zero-lift drag coefficient, <i>C</i><sub>D0</sub></td><td>0.2, constant in Mach</td>
+      <td>Edberg p. 382: <i>C</i><sub>D</sub> may be held constant in Mach for ascent analysis. Edberg p. 394: minimum launcher <i>C</i><sub>D</sub> around 0.2 for much of the flight envelope. Edberg p. 439: ascent problem with <i>C</i><sub>D</sub> = 0.2. Tewari, Example 4.3, p. 239: rocket ascent with constant <i>C</i><sub>D0</sub> = 0.2</td></tr>
+  <tr class="rec"><td>Normal-force slope, <i>C</i><sub>Nα</sub></td><td>2 rad<sup>−1</sup></td>
+      <td>Edberg Table 9.7, p. 613: subsonic slender nose, on its base area; cylinders negligible. Supersonic is higher: 2.9 rad<sup>−1</sup> for the Saturn V nose at <i>M</i> = 1.7, p. 625</td></tr>
+  <tr><td>Lift slope, <i>C</i><sub>Lα</sub></td><td>1.8 rad<sup>−1</sup></td><td>Derived: <i>C</i><sub>Nα</sub> − <i>C</i><sub>D0</sub>, Eq. (2.e)</td></tr>
+  <tr><td>Polar coefficient, <i>k</i><sub>D</sub></td><td>0.62</td><td>Derived: <i>C</i><sub>Nα</sub>/<i>C</i><sub>Lα</sub><sup>2</sup>, Eq. (2.e)</td></tr>
+  <tr><td>Reference area, <i>A</i><sub>r</sub></td><td>10.52 m², unchanged</td><td>Body cross-section</td></tr>
+</table>
+<p class="note">Changing <i>C</i><sub>D0</sub> from 0.3 to 0.2 lowers the drag by a third at <i>α</i> = 0. At small <i>α</i> the model gives <i>C</i><sub>L</sub> ≈ 1.8<i>α</i> and <i>C</i><sub>D</sub> ≈ 0.2 + 2<i>α</i><sup>2</sup>.</p>
+
+<h3>Sources (all already in the bibliography)</h3>
+<table>
+  <tr><th>Key</th><th>What it supports</th><th>PDF p.</th></tr>
+  <tr><td>teofilatto2025trajectories</td><td>§1.8 Rocket Aerodynamics: lift linear in <i>α</i> because <i>α</i> is limited in atmospheric flight; drag polar <i>C</i><sub>D</sub> = <i>C</i><sub>D0</sub> + <i>k</i><sub>D</sub>(<i>C</i><sub>Lα</sub><i>α</i>)<sup>2</sup> (Eq. 1.23)</td><td>48</td></tr>
+  <tr><td>BollinoNavalOptim</td><td>Rotation from body to wind axes, Eqs. 3.85 and 3.87</td><td>135</td></tr>
+  <tr><td>Edberg</td><td>Aero data as <i>C</i><sub>A</sub>, <i>C</i><sub>N</sub> against <i>α</i> and Mach</td><td>55</td></tr>
+  <tr><td>Edberg</td><td>Point mass; aero linear at small <i>α</i>; <i>C</i><sub>D</sub> constant in Mach</td><td>382</td></tr>
+  <tr><td>Edberg</td><td><i>C</i><sub>D</sub> rises with <i>α</i> (V-2, Vanguard); minimum <i>C</i><sub>D</sub> around 0.2</td><td>394</td></tr>
+  <tr><td>Edberg</td><td>Ascent problem with constant <i>C</i><sub>D</sub> = 0.2</td><td>439</td></tr>
+  <tr><td>Edberg</td><td>Side thrust to trim the vehicle (loads procedure, step 6)</td><td>608</td></tr>
+  <tr><td>Edberg</td><td><i>C</i><sub>N</sub> = <i>C</i><sub>Nα</sub><i>α</i>; normal force is "lift" in aircraft terms</td><td>611</td></tr>
+  <tr><td>Edberg</td><td>Table 9.7: nose <i>C</i><sub>Nα</sub> = 2 rad<sup>−1</sup>; cylinders negligible</td><td>613</td></tr>
+  <tr><td>Edberg</td><td>Saturn V nose, <i>C</i><sub>Nα</sub> ≈ 0.05/deg</td><td>625</td></tr>
+  <tr><td>tewari2011advanced</td><td>Example 4.3: rocket ascent with constant <i>C</i><sub>D0</sub> = 0.2</td><td>239</td></tr>
+</table>
+<p class="note">Anderson and Jorgensen are no longer needed. Optional: the BollinoNavalOptim entry is typed <code>@article</code> with journal "Naval Postgraduate School"; <code>@phdthesis</code> would be correct.</p>
+
+<h2>2. Chapter 2, §2.x Aerodynamic Forces</h2>
+<div class="where">Thesis_Ascent_Background.tex, lines 148–176, replaced. Figure and labels eq:cd, eq:q_dyn_press kept.</div>
+
+<div class="thesis">
+<p>The atmosphere acts on the vehicle through a single resultant force. For an axisymmetric launcher it is resolved either in body axes, into an axial force <i>F</i><sub>A</sub> along the longitudinal axis and a normal force <i>F</i><sub>N</sub> perpendicular to it, or in wind axes, into the drag <i>F</i><sub>D</sub>, opposite to the velocity, and the lift <i>F</i><sub>L</sub>, normal to it (Figure 2.x) <span class="cite">[Edberg, Turner]</span>. Both depend strongly on the speed and on the local density, and they bear on the achievable velocity and on the structural loads alike <span class="cite">[Turner]</span>.</p>
+
+<div class="fig">Figure 2.x: Aerodynamic forces acting on a rocket. Source [Turner]. (unchanged)</div>
+
+<p>Each force is written through a non-dimensional coefficient referred to a reference area <i>A</i><sub>r</sub>, usually the maximum cross-section <span class="cite">[Edberg, Turner]</span>:</p>
+<div class="eq"><math display="block">
+  <mrow>
+    <msub><mi>C</mi><mi>A</mi></msub><mo>=</mo><mfrac><msub><mi>F</mi><mi>A</mi></msub><mrow><mi>q</mi><msub><mi>A</mi><mi>r</mi></msub></mrow></mfrac><mo>,</mo><mspace width="1.2em"/>
+    <msub><mi>C</mi><mi>N</mi></msub><mo>=</mo><mfrac><msub><mi>F</mi><mi>N</mi></msub><mrow><mi>q</mi><msub><mi>A</mi><mi>r</mi></msub></mrow></mfrac><mo>,</mo><mspace width="1.2em"/>
+    <msub><mi>C</mi><mi>L</mi></msub><mo>=</mo><mfrac><msub><mi>F</mi><mi>L</mi></msub><mrow><mi>q</mi><msub><mi>A</mi><mi>r</mi></msub></mrow></mfrac><mo>,</mo><mspace width="1.2em"/>
+    <msub><mi>C</mi><mi>D</mi></msub><mo>=</mo><mfrac><msub><mi>F</mi><mi>D</mi></msub><mrow><mi>q</mi><msub><mi>A</mi><mi>r</mi></msub></mrow></mfrac>
+  </mrow></math><span class="eqn">(2.a)</span></div>
+<p>with the dynamic pressure</p>
+<div class="eq"><math display="block"><mrow><mi>q</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msup><mi>v</mi><mn>2</mn></msup></mrow></math><span class="eqn">(2.b)</span></div>
+<p>which peaks (max-q) at intermediate altitude, where it drives both the drag losses and the structural loads, and falls as the density decays further up <span class="cite">[Ulrich]</span>.</p>
+
+<p>Launcher aerodynamic data are given in body axes, as <i>C</i><sub>A</sub> and <i>C</i><sub>N</sub> against <i>α</i> and the Mach number <span class="cite">[Edberg]</span>, and are turned into wind axes by a rotation through the angle of attack <span class="cite">[Bollino]</span>:</p>
+<div class="eq"><math display="block"><mrow>
+  <msub><mi>C</mi><mi>L</mi></msub><mo>=</mo><msub><mi>C</mi><mi>N</mi></msub><mi>cos</mi><mo>⁡</mo><mi>α</mi><mo>−</mo><msub><mi>C</mi><mi>A</mi></msub><mi>sin</mi><mo>⁡</mo><mi>α</mi><mo>,</mo><mspace width="2em"/>
+  <msub><mi>C</mi><mi>D</mi></msub><mo>=</mo><msub><mi>C</mi><mi>N</mi></msub><mi>sin</mi><mo>⁡</mo><mi>α</mi><mo>+</mo><msub><mi>C</mi><mi>A</mi></msub><mi>cos</mi><mo>⁡</mo><mi>α</mi>
+</mrow></math><span class="eqn">(2.c)</span></div>
+
+<p>Since the angle of attack stays small during atmospheric flight, the lift is taken linear in <i>α</i> and the drag follows a polar <span class="cite">[Teofilatto]</span>:</p>
+<div class="eq"><math display="block"><mrow>
+  <msub><mi>C</mi><mi>L</mi></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>L</mi><mi>α</mi></mrow></msub><mi>α</mi><mo>,</mo><mspace width="2em"/>
+  <msub><mi>C</mi><mi>D</mi></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>D</mi><mn>0</mn></mrow></msub><mo>+</mo><msub><mi>k</mi><mi>D</mi></msub><msubsup><mi>C</mi><mi>L</mi><mn>2</mn></msubsup>
+</mrow></math><span class="eqn">(2.d)</span></div>
+<p>Lift thus requires <i>α</i> ≠ 0, whereas drag acts at any angle of attack <span class="cite">[Ulrich]</span>: <i>C</i><sub>D0</sub> is its value at zero incidence, and incidence adds a term quadratic in <i>α</i>, as measured launcher drag curves show <span class="cite">[Edberg]</span>.</p>
+
+<p>For a slender body at small <i>α</i> the normal force grows as <i>C</i><sub>N</sub> = <i>C</i><sub>Nα</sub><i>α</i>, while the axial force, even in <i>α</i>, keeps its value at zero incidence, <i>C</i><sub>A</sub> ≃ <i>C</i><sub>D0</sub> <span class="cite">[Edberg]</span>. In subsonic flow, slender-body theory gives <i>C</i><sub>Nα</sub> = 2 rad<sup>−1</sup> for any smoothly varying nose, referred to its base area, and a cylindrical body of constant diameter adds a negligible normal force; supersonic values are higher <span class="cite">[Edberg]</span>. To first order in <i>α</i>, Eq. (2.c) then gives the coefficients of Eq. (2.d):</p>
+<div class="eq"><math display="block"><mrow>
+  <msub><mi>C</mi><mrow><mi>L</mi><mi>α</mi></mrow></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>N</mi><mi>α</mi></mrow></msub><mo>−</mo><msub><mi>C</mi><mrow><mi>D</mi><mn>0</mn></mrow></msub><mo>,</mo><mspace width="2em"/>
+  <msub><mi>k</mi><mi>D</mi></msub><mo>=</mo><mfrac><msub><mi>C</mi><mrow><mi>N</mi><mi>α</mi></mrow></msub><msubsup><mi>C</mi><mrow><mi>L</mi><mi>α</mi></mrow><mn>2</mn></msubsup></mfrac>
+</mrow></math><span class="eqn">(2.e)</span></div>
+</div>
+
+<h2>3. Chapter 5, vehicle section</h2>
+<div class="where">Thesis_Results.tex, sec:vehicle: table line 56; text lines 71–75 replaced. The Mach sentence (lines 82–83) is unchanged.</div>
+
+<h3>Vehicle table (tab:stage_params)</h3>
+<table>
+  <tr><th>Parameter</th><th>Value</th></tr>
+  <tr><td class="del">Drag coefficient</td><td class="del">0.3</td></tr>
+  <tr><td>Zero-lift drag coefficient <i>C</i><sub>D0</sub></td><td>0.2</td></tr>
+  <tr><td>Normal-force slope <i>C</i><sub>Nα</sub></td><td>2 rad<sup>−1</sup></td></tr>
+  <tr><td>Reference area</td><td>10.52 m² (unchanged)</td></tr>
+</table>
+
+<h3>Text</h3>
+<div class="thesis">
+<p>The aerodynamic coefficients follow Eq. (2.d). The zero-lift drag coefficient is held constant in Mach, as is usual in preliminary ascent analysis <span class="cite">[Edberg]</span>, at <i>C</i><sub>D0</sub> = 0.2: the value that measured launcher drag coefficients approach over much of the flight envelope, and that ascent studies adopt <span class="cite">[Edberg, Tewari]</span>. This removes the need for a Mach-dependent aerodynamic database while keeping the altitude and speed dependence that dominates the drag loss.</p>
+<p>The normal-force slope is the slender-body value <i>C</i><sub>Nα</sub> = 2 rad<sup>−1</sup> <span class="cite">[Edberg]</span>, so Eq. (2.e) gives <i>C</i><sub>Lα</sub> = 1.8 rad<sup>−1</sup> and <i>k</i><sub>D</sub> = 0.62. Supersonic slopes are higher, about 2.9 rad<sup>−1</sup> for the nose of the Saturn V at Mach 1.7 <span class="cite">[Edberg]</span>, so the lift is a lower estimate.</p>
+<p>Both coefficients refer to the body cross-section of Table 5.x. The fairing is taken at the body diameter, so the nose is a single smoothly varying shape on that area, and the cylindrical stages add no normal force <span class="cite">[Edberg]</span>.</p>
+<p>Stage 1 flies at <i>α</i> = 0, where the lift vanishes and the drag reduces to <i>C</i><sub>D0</sub>. Lift and the induced drag act only on the Stage-2 arcs flown with drag.</p>
+<p>The vehicle is a point mass, as is usual in ascent analysis <span class="cite">[Edberg]</span>. The pitching moment of the normal force, and the side thrust of the engine gimbal that trims it <span class="cite">[Edberg]</span>, are not modelled; <i>α</i> is realised without lag, as in Section 2.x.</p>
+</div>
+<p class="note">Replaces: <span class="del">"The drag coefficient of Eq. (2.x) is held constant. This removes the need for a Mach-dependent aerodynamic database while keeping the altitude and speed dependence that dominates the drag loss. The lift is approximated as zero and is not included in the simulation."</span></p>
+
+<h2>4. Appendix A, Lift</h2>
+<div class="where">Thesis_Appendix_Capabilities.tex, lines 129–130.</div>
+<div class="thesis">
+<p><b>Lift —</b> The lift and induced drag of Eq. (2.d) can be switched off, leaving the drag at <i>C</i><sub>D0</sub>. Removing drag gives the no-atmosphere mode of Section 5.x.</p>
+</div>
+<p class="note">Replaces: <span class="del">"A constant lift coefficient can be added to the drag. Every run of Chapter 6 flies without it (Chapter 5.x)."</span></p>
+
+<h2>5. Code, once the text is agreed</h2>
+<ul class="note">
+  <li><b>Constants:</b> <i>C</i><sub>D0</sub> = 0.2 and <i>C</i><sub>Nα</sub> = 2.0, with <i>C</i><sub>Lα</sub> and <i>k</i><sub>D</sub> derived by Eq. (2.e); the constant <i>C</i><sub>D</sub> = 0.3 and <i>C</i><sub>L</sub> = 0.1 go.</li>
+  <li><b>Forces:</b> one function computes lift and drag from <i>q</i> and <i>α</i> with Eq. (2.d). Stage 1, the legacy path, the Stage-2 equations and the PMP equations all call it.</li>
+  <li><b>PMP solver (decided):</b> lift and induced drag enter its state equations only; the costates stay as published, as for drag today.</li>
+  <li><b>Drag loss:</b> the recorded drag loss uses <i>α</i>.</li>
+  <li><b>Tests:</b> at <i>α</i> = 0, zero lift and <i>C</i><sub>D0</sub> drag; the sign of the lift; the polar coefficients.</li>
+  <li><b>Re-fly:</b> every Chapter 6 case changes, so the whole set is re-flown (about 26 h plus the references), then the figures and tables are rebuilt.</li>
+</ul>
+
+</body>
+</html>
