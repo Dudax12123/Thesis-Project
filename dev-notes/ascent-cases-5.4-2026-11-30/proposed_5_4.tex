@@ -92,7 +92,7 @@ The time of the exponential law restarts at the beginning of each burn, so that 
 \subsection{Ascent Case A: Gravity Turn and Coasted Insertion}
 \label{ssec:pso_coast}
 
-Ascent Case A flies the first stage as a gravity turn started by the pitch-over, as in~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}, and the second stage with one guidance law of choice, thrust--coast--thrust. The first stage is then the same passive turn for every law, so the case compares the second-stage laws on equal terms. At $\alpha = 0$ the lift of Eq.~\eqref{eq:aero_polar} vanishes and the drag is $C_{D0}$, so the lift and the induced drag act only on the second-stage arcs.
+Ascent Case A flies the first stage as a gravity turn started by the pitch-over and the second stage with one guidance law of choice, following a thrust--coast--thrust profile. The first stage is then the same passive turn for every law, so the case compares the second-stage laws on equal terms.
 
 Figure~\ref{fig:arch_vars_A} shows which variables of Table~\ref{tab:left_variables} the ascent case defines and which it leaves to the design vector of Eq.~\eqref{eq:pso_coast_vector}.
 
@@ -154,7 +154,7 @@ The design vector, with the variables of Table~\ref{tab:left_variables}, is
 \end{equation}
 the pitch-over angle, the second-stage burn duration as a percentage of the maximum, and the constants $\mathbf{c}_2$ of an open-loop law, those of Table~\ref{tab:law_constants}, empty for a closed-loop law. The objective is the penalized sum $J$ of Section~\ref{ssec:cost_function}, \textcolor{red}{with the flight-path-angle weight lowered to $w_\gamma = 3$.}
 
-The number of variables depends on the law, and so does the optimizer. With an open-loop law the vector has three to five variables and is searched by the swarm of Section~\ref{ssec:pso}. A closed-loop law appends no constants, and is searched by the grid of Section~\ref{ssec:grid_brent}. Its design vector is
+The number of variables depends on the law, and so does the optimizer. With an open-loop law the vector has three to five variables and is searched by the swarm of Section~\ref{ssec:pso}. A closed-loop law appends no constants, and is searched by the nested grid of Section~\ref{ssec:grid_brent}, with $500$ values of $\gamma_p$ over $[1.50,\,1.57]$~\unit{\radian} and $21$ burn lengths over \qtyrange{50}{100}{\percent}. Its design vector is
 \begin{equation}
   \mathbf{x} = \bigl[\,\gamma_p,\; \Delta t_{r}\%\,\bigr],
   \label{eq:direct_vector_grid}
@@ -165,15 +165,13 @@ or, for a law that ends its burn on its own time-to-go, which fixes the burn len
   \label{eq:direct_vector_tgo}
 \end{equation}
 
-For each value of $\gamma_p$ on a $500$-point grid over $[1.50,\,1.57]$~\unit{\radian}, the burn length minimizing $J$ is found by a $21$-point grid over \qtyrange{50}{100}{\percent} refined by Brent's method, and the outer grid and its refinement act on that minimum. With the burn length given by the law, only the outer search remains.
-
 %% CARD S-7 | 5.4.5 Ascent Case C: Open-Loop First Stage and Optimal Control
 \subsection{Ascent Case C: Open-Loop First Stage and Optimal Control}
 \label{ssec:indirect_pmp_impl}
 
-Ascent Cases A and B fix the form of the steering in both stages: a gravity turn, then a law of set form whose constants at most are optimized. Optimal control asks instead for the best second-stage steering the problem allows, whatever its form, and its result is the reference against which the laws are compared.
+Ascent Cases A and B fix the form of the steering in both stages: a gravity turn, then a law of set form whose constants at most are optimized. Optimal control asks instead for the best second-stage steering the problem allows, whatever its form.
 
-Ascent Case C follows the formulation of~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}: the optimal-control law of Section~\ref{ssec:indirect_ascent} steers the second stage, thrust--coast--thrust as in Ascent Case A. The first stage may be flown by any open-loop law, so the reference also shows how much the first-stage program, held to a gravity turn in Ascent Cases A and B, changes the best ascent. With the gravity turn, Ascent Case C is the reference for Ascent Case A.
+Ascent Case C follows the formulation of~\cite{Morgado2022_MultistagePrelimDesignTrajectoryOpt}: the optimal-control law of Section~\ref{ssec:indirect_ascent} steers the second stage, thrust--coast--thrust as in Ascent Case A. The first stage may be flown by any open-loop law, so the case also shows how much the first-stage program, held to a gravity turn in Ascent Cases A and B, changes the best ascent. With the gravity turn, Ascent Case C flies the first stage of Ascent Case A, and the two differ only in the second-stage steering.
 
 Figure~\ref{fig:arch_vars_C} shows which variables of Table~\ref{tab:left_variables} the ascent case defines and which it leaves to the design vector of Eq.~\eqref{eq:indirect_vector}.
 
@@ -184,7 +182,7 @@ Figure~\ref{fig:arch_vars_C} shows which variables of Table~\ref{tab:left_variab
   \label{fig:arch_vars_C}
 \end{figure}
 
-The optimal-control law takes over at second-stage ignition, so no second-stage constants are needed. There the reduced state $[s,r,v,\gamma,m]$ is augmented with the adjoints $[\lambda_r,\lambda_v,\lambda_\gamma]$~(Eqs.~\eqref{eq:costate_r}--\eqref{eq:costate_gamma} of Section~\ref{ssec:indirect_ascent}), and the upper stage is flown under the optimal-control law of Eq.~\eqref{eq:indirect_control}, the costates propagated continuously across the three arcs (Figure~\ref{fig:ocp_coast_architecture}). Their initial values are not known, so they join the design vector.
+The optimal-control law takes over at second-stage ignition. There the reduced state $[s,r,v,\gamma,m]$ is augmented with the adjoints $[\lambda_r,\lambda_v,\lambda_\gamma]$~(Eqs.~\eqref{eq:costate_r}--\eqref{eq:costate_gamma} of Section~\ref{ssec:indirect_ascent}), and the upper stage is flown under the optimal-control law of Eq.~\eqref{eq:indirect_control}, the costates propagated continuously across the three arcs (Figure~\ref{fig:ocp_coast_architecture}). Their initial values $\boldsymbol{\lambda}_0$ are not known, and they are the second-stage constants $\mathbf{c}_2$ of this law (Table~\ref{tab:left_variables}), which join the design vector.
 
 \begin{figure}[htbp]
   \centering
@@ -195,11 +193,11 @@ The optimal-control law takes over at second-stage ignition, so no second-stage 
 
 An open-loop first-stage law other than the gravity turn flies a non-zero angle of attack in the atmosphere, so the lift and the induced drag act from the kick. Each particle encodes the vector
 \begin{equation}
-  \mathbf{x} = \bigl[\,\lambda_{0r},\;\lambda_{0v},\;\lambda_{0\gamma},\;
+  \mathbf{x} = \bigl[\,\underbrace{\lambda_{0r},\;\lambda_{0v},\;\lambda_{0\gamma}}_{\mathbf{c}_2},\;
         \Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p,\; \mathbf{c}_1\,\bigr],
   \label{eq:indirect_vector}
 \end{equation}
-the three initial costates followed by the timing of Eq.~\eqref{eq:pso_coast_vector}, the pitch-over angle and the constants $\mathbf{c}_1$ of the first-stage law: seven variables with the gravity turn, and up to ten otherwise. The costates are searched on $[-1,1]$ (Section~\ref{ssec:indirect_ascent}), and the vector is normalized to unit length at ignition, so that the transversality residual cannot be reduced by shrinking it.
+the second-stage constants $\mathbf{c}_2$, here the three initial costates, followed by the timing of Eq.~\eqref{eq:pso_coast_vector}, the pitch-over angle and the constants $\mathbf{c}_1$ of the first-stage law: seven variables with the gravity turn, and up to ten otherwise. The costates are searched on $[-1,1]$ (Section~\ref{ssec:indirect_ascent}), and the vector is normalized to unit length at ignition, so that the transversality residual cannot be reduced by shrinking it.
 
 The costates make the optimality conditions part of the problem. Like the terminal constraints, they are not enforced by the swarm, so they enter the cost as a fifth term, the residual of the stationarity conditions of Eq.~\eqref{eq:duration_stationarity}, in the objective function of Section~\ref{ssec:cost_function}, Eq.~\eqref{eq:indirect_augmented}. The best vector found by the swarm is then refined by a local refinement algorithm, which solves the optimality conditions from that starting point (Section~\ref{ssec:pmp_polish}).
 
@@ -219,7 +217,7 @@ Each run changes one model choice and keeps every other variable of the base asc
 \end{figure}
 
 The design vector is that of the base ascent, Eq.~\eqref{eq:pso_coast_vector}, searched again under each model, so that each result is the best ascent of its model and not the base ascent flown away from its design. Without the atmosphere the first stage keeps the gravity turn, so the difference from the base ascent comes from the model and not from the steering.
-% CHECK (case still under discussion): which second-stage law(s); whether the optimal-control reference is also re-flown on each model.
+% CHECK (case still under discussion): which second-stage law(s); whether Ascent Case C is also re-flown on each model.
 
 %% CARD S-9 | 5.4.7 Summary of the Ascent Cases
 \subsection{Summary of the Ascent Cases}

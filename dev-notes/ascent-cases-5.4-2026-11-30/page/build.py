@@ -53,7 +53,7 @@ WHY = {
     "S-4": "The pool every case draws from. 'Hand-off' leaves the pool (the common ascent fixes it) and 'guidance law' and 'law constants' split by stage, so c₁ and c₂ can be told apart in Cases A–C. The paragraph saying the law is the user's choice is dropped: each case now says which law each stage may fly.",
     "S-5": "Current Case B becomes Case A. Its reason to exist: one fixed first stage, so the second-stage laws are compared on equal terms. The literature paragraph moved to the common ascent; the pontani multi-arc and percentage paragraphs come from current Case A, which is removed. The closing paragraph (closed-loop laws are made for direct insertion) is kept as the bridge to Case B.",
     "S-6": "Current Case D becomes Case B. Bridge from A: the closed-loop laws are made for a direct insertion, so B flies them as designed and, set against A, shows what the coast is worth. 'The hand-off is MECO' is dropped (now common).",
-    "S-7": "Current Case C, generalised: the first stage may fly any open-loop law, the second stage always the optimal-control law. Bridge: A and B fix the form of the steering in both stages; C asks for the best second-stage steering and lets the first-stage program vary. With the gravity turn it is the reference for Case A. The design vector gains c₁ (7 to 10 variables). New schematic figure for its flight.",
+    "S-7": "Current Case C, generalised: the first stage may fly any open-loop law, the second stage always the optimal-control law. Bridge: A and B fix the form of the steering in both stages; C asks for the best second-stage steering and lets the first-stage program vary. With the gravity turn it shares Case A's first stage, so the two differ only in the second-stage steering. No trajectory is called a reference (user, 2026-12-01). The design vector gains c₁ (7 to 10 variables). New schematic figure for its flight.",
     "S-8": "New. Re-flies a Case A ascent with rotation on (D1) and without atmosphere (D2), re-optimising each, one model choice at a time. Written as a first draft since the case is still being discussed; see Q-3 and Q-4.",
     "S-9": "The waterfall diagram goes, as you asked. A short table replaces it as the side-by-side view, and the arc-structure figure is redrawn for A, B and C. Your red closing note is kept as it is.",
     "S-10": "The third bullet's argument now lives in the common ascent. Bullet 2 keeps the waypoint limitation and ends with one sentence pointing there; bullet 3 is removed.",
@@ -66,7 +66,7 @@ FIGS = {   # (file, label, status, note)
             ("pso_coast_architecture.png", "fig:pso_coast_architecture", "unchanged", "Kept as it is; caption renamed.")],
     "S-6": [("arch_variables_B.png", "fig:arch_vars_B", "changed", "Redrawn from current Fig. D."),
             ("direct_architecture.png", "fig:direct_architecture", "unchanged", "Kept as it is; caption renamed.")],
-    "S-7": [("arch_variables_C.png", "fig:arch_vars_C", "changed", "c₁ joins the design vector; c₂ is not needed."),
+    "S-7": [("arch_variables_C.png", "fig:arch_vars_C", "changed", "c₁ joins the design vector; c₂ is the initial costates λ₀ (Table 5.3)."),
             ("ocp_coast_architecture.png", "fig:ocp_coast_architecture", "new", "The Case A schematic with its two legend entries renamed (open-loop law, optimal control).")],
     "S-8": [("arch_variables_D.png", "fig:arch_vars_D", "new", "Defined panel names the base case and the two model changes.")],
     "S-9": [("architecture_arc_structures.png", "fig:arc_structures", "changed", "Rows A, B, C; no altitude hand-off; Case C labelled open-loop law → optimal control.")],
@@ -80,11 +80,11 @@ REMOVED_FIGS = ["arch_waterfall.png (fig:arch_waterfall)", "segmented_waypoints.
 
 QUESTIONS = [
     ("Q-1", "Gravity turn inside Case C",
-     "I wrote Case C so that the gravity turn counts as one of its open-loop first-stage laws, which makes 'C with the gravity turn' the reference for Case A (the current pmp_baseline). Keep that, or should C exclude the gravity turn?"),
+     "I wrote Case C so that the gravity turn counts as one of its open-loop first-stage laws, so 'C with the gravity turn' shares Case A's first stage (the current pmp_baseline). Keep that, or should C exclude the gravity turn?"),
     ("Q-2", "Kick before an open-loop first-stage law",
      "In Case C, a first-stage law such as the constant pitch rate or the linear tangent starts after the pitch-over kick, so γp stays in x beside c₁. Is that the intent, or should the law replace the kick?"),
     ("Q-3", "Case D: which ascents are re-flown",
-     "Draft: one Case A ascent (gravity turn + one chosen law). Which second-stage law(s)? And should the Case C reference also be re-flown on both models, so each model has its own optimum to compare against?"),
+     "Draft: one Case A ascent (gravity turn + one chosen law). Which second-stage law(s)? And should Case C also be re-flown on both models, so each model has its own optimal-control ascent?"),
     ("Q-4", "Case D: re-optimise or replay",
      "Draft: the design vector is searched again under each model, so D1 and D2 are the best ascents of their models. The alternative is to fly the base ascent's own x on the other model, which measures the miss of a plan built on the wrong model. Which one?"),
     ("Q-5", "Case letters and labels",
@@ -112,7 +112,8 @@ def diff_html(a, b):
     return "".join(out)
 
 DONE = {k: "Implemented in the thesis, Overleaf c17d93a (2026-11-30)." for k in ("S-1", "S-2", "S-3", "S-4")}
-DONE["S-2"] += " The moved sentence was also taken out of current Case B (now line 299), and Figure common_phases was rendered into the thesis."
+DONE.update({k: "Implemented in the thesis, Overleaf d6ea1f2 (2026-12-01): replaces the old Case A (segmented), B, C and D subsections." for k in ("S-5", "S-6", "S-7")})
+DONE["S-2"] +=" The moved sentence was also taken out of current Case B (now line 299), and Figure common_phases was rendered into the thesis."
 
 cards = []
 for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10"]:

@@ -44,6 +44,11 @@ article.rec.q{border-left-color:var(--warn)}
 .id{font:500 12.5px var(--mono);color:var(--muted)} .ttl{font-weight:600}
 .src{font-size:12.5px;color:var(--muted)}
 .why{margin:0;max-width:75ch}
+.ed{display:grid;gap:8px;min-width:0} .edbox{display:grid;gap:8px;min-width:0}
+.edbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.edbar button{font:500 13px var(--body);border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:3px;padding:5px 11px;cursor:pointer}
+.edst{font-size:12.5px;color:var(--add);font-weight:500}
+textarea.edtext{font:12.5px/1.6 var(--mono);min-height:18em;background:var(--code)}
 .done{margin:0;padding:6px 10px;border-radius:3px;background:var(--add-bg);color:var(--add);font-size:13.5px;font-weight:500}
 .tex{background:var(--code);border-radius:4px;padding:12px 14px;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:560px;overflow:auto}
 details>summary{cursor:pointer;color:var(--accent);font-size:13.5px}
@@ -67,7 +72,7 @@ ul.k{margin:0;padding-left:20px;display:grid;gap:6px;max-width:78ch}
 
 <div class="wrap">
   <h1>Ascent Cases Redesign</h1>
-  <p class="sub">Proposed rewrite of Section 5.4 (Thesis_Implementation.tex at <span class="id" id="commit"></span>): three compared ascent cases on one common ascent, and a fourth that re-flies one of them on other models. Each block shows the proposed LaTeX as a tracked change against the text it replaces, <ins>added</ins> and <del>removed</del>. Nothing is written to the thesis. Choose a decision on each block and add a note; answers save as you type. “Send to Claude” asks me to revise that block on this page.</p>
+  <p class="sub">Proposed rewrite of Section 5.4 (Thesis_Implementation.tex at <span class="id" id="commit"></span>): three compared ascent cases on one common ascent, and a fourth that re-flies one of them on other models. Each block shows the proposed LaTeX as a tracked change against the text it replaces, <ins>added</ins> and <del>removed</del>. Nothing is written to the thesis. Choose a decision on each block and add a note; answers save as you type. “Suggest edits in the proposed text” opens the block's LaTeX for you to edit directly, with your changes shown against my proposal. “Send to Claude” asks me to revise that block on this page.</p>
   <p id="conn">Connecting to the answer store…</p>
 
   <h2>The four cases at a glance</h2>
@@ -130,6 +135,15 @@ document.getElementById("cards").innerHTML = DATA.cards.map(c => `
   <p class="why">${esc(c.why)}</p>
   <pre class="tex">${c.diff}</pre>
   <details><summary>Clean proposed LaTeX</summary><pre class="tex">${esc(c.new)}</pre></details>
+  <div class="ed">
+    <div class="edbar"><button type="button" data-edit>Suggest edits in the proposed text</button><span class="edst"></span></div>
+    <div class="edbox" hidden>
+      <textarea class="edtext" id="e-${c.id}" spellcheck="false" aria-label="Your version of ${c.id}"></textarea>
+      <div class="edbar"><button type="button" data-reset>Reset to my proposal</button><span class="lg">Edit the LaTeX directly; your version saves as you type.</span></div>
+      <p class="lg">Your changes against my proposal:</p>
+      <pre class="tex eddiff"></pre>
+    </div>
+  </div>
   ${c.figs.length ? `<div class="figs">${c.figs.map(fig).join("")}</div>` : ""}
   ${controls(c.id, DEC)}
 </article>`).join("");
@@ -153,14 +167,44 @@ document.getElementById("knock").innerHTML = DATA.knock.map(k => `<li>${esc(k)}<
 
 // answers: device copy on every keystroke, store write after a pause, retry on failure
 function stamp(id, txt, warn){ const el = document.getElementById("st-"+id); if(el){ el.textContent = txt; el.classList.toggle("warn", !!warn); } }
+const PROPOSAL = Object.fromEntries(DATA.cards.map(c => [c.id, c.new]));
+// word diff (LCS over words and whitespace runs) of the viewer's version against the proposal
+function wdiff(a, b){
+  const A = a.match(/\s+|[^\s]+/g) || [], B = b.match(/\s+|[^\s]+/g) || [];
+  let p = 0; while(p < A.length && p < B.length && A[p] === B[p]) p++;
+  let s = 0; while(s < A.length - p && s < B.length - p && A[A.length-1-s] === B[B.length-1-s]) s++;
+  const a2 = A.slice(p, A.length - s), b2 = B.slice(p, B.length - s), n = a2.length, m = b2.length;
+  const L = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+  for(let i = n - 1; i >= 0; i--) for(let j = m - 1; j >= 0; j--)
+    L[i][j] = a2[i] === b2[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const out = [esc(A.slice(0, p).join(""))]; let i = 0, j = 0;
+  const put = (tag, t) => out.push(t.trim() ? `<${tag}>${esc(t)}</${tag}>` : (tag === "ins" ? esc(t) : ""));
+  while(i < n || j < m){
+    if(i < n && j < m && a2[i] === b2[j]){ out.push(esc(a2[i])); i++; j++; }
+    else if(j < m && (i === n || L[i][j+1] >= L[i+1][j])){ put("ins", b2[j]); j++; }
+    else { put("del", a2[i]); i++; }
+  }
+  out.push(esc(A.slice(A.length - s).join("")));
+  return out.join("");
+}
+function paintEdit(id){
+  const art = document.querySelector(`article.rec[data-id="${id}"]`); if(!art || !(id in PROPOSAL)) return;
+  const ed = (answers[id] || {}).edited || "", box = art.querySelector(".edbox"), et = art.querySelector(".edtext");
+  if(ed) box.hidden = false;
+  if(document.activeElement !== et) et.value = ed || PROPOSAL[id];
+  art.querySelector(".eddiff").innerHTML = ed ? wdiff(PROPOSAL[id], ed) : "No changes yet.";
+  art.querySelector(".edst").textContent = ed ? "You have suggested edits in this text" : "";
+  art.querySelector("[data-edit]").textContent = box.hidden ? "Suggest edits in the proposed text" : "Hide the editor";
+}
 function paint(id){
   const a = answers[id] || {}; const art = document.querySelector(`article.rec[data-id="${id}"]`); if(!art) return;
   art.querySelectorAll("[data-dec]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dec === a.decision));
-  const ta = art.querySelector("textarea"); if(ta && document.activeElement !== ta) ta.value = a.note || "";
+  const ta = art.querySelector("textarea[id^='n-']"); if(ta && document.activeElement !== ta) ta.value = a.note || "";
+  paintEdit(id);
 }
 const timers = {}, busy = {};
 function record(id, patch){
-  answers[id] = Object.assign({decision:"", note:""}, answers[id], patch, {at:new Date().toISOString()});
+  answers[id] = Object.assign({decision:"", note:"", edited:""}, answers[id], patch, {at:new Date().toISOString()});
   pending[id] = answers[id]; lsSet(LS, pending); lsSet(LSA, answers);
   stamp(id, col ? "Saving…" : "Kept on this device", !col);
   clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 600);
@@ -170,7 +214,7 @@ async function push(id){
   if(busy[id]){ clearTimeout(timers[id]); timers[id] = setTimeout(() => push(id), 400); return; }
   busy[id] = true; const v = pending[id];
   try {
-    await col.doc(id).set({decision:v.decision||"", note:v.note||"", at:v.at});
+    await col.doc(id).set({decision:v.decision||"", note:v.note||"", edited:v.edited||"", at:v.at});
     if(pending[id] === v){ delete pending[id]; lsSet(LS, pending); }
     stamp(id, "Saved " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}));
   } catch(e){
@@ -184,8 +228,18 @@ document.querySelectorAll("article.rec").forEach(art => {
   art.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", () => {
     const cur = (answers[id]||{}).decision; record(id, {decision: cur === b.dataset.dec ? "" : b.dataset.dec}); paint(id);
   }));
-  const ta = art.querySelector("textarea");
+  const ta = art.querySelector("textarea[id^='n-']");
   if(ta) ta.addEventListener("input", () => record(id, {note: ta.value}));
+  const et = art.querySelector(".edtext");
+  if(et){
+    et.addEventListener("input", () => { record(id, {edited: et.value === PROPOSAL[id] ? "" : et.value}); paintEdit(id); });
+    art.querySelector("[data-edit]").addEventListener("click", () => {
+      const box = art.querySelector(".edbox"); box.hidden = !box.hidden; paintEdit(id); if(!box.hidden) et.focus();
+    });
+    art.querySelector("[data-reset]").addEventListener("click", () => {
+      record(id, {edited: ""}); et.value = PROPOSAL[id]; paintEdit(id);
+    });
+  }
   paint(id);
   if(pending[id]) stamp(id, "Kept on this device", true);
 });
