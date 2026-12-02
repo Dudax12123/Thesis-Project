@@ -205,9 +205,9 @@ The costates make the optimality conditions part of the problem. Like the termin
 \subsection{Ascent Case D: Model Study}
 \label{ssec:model_study}
 
-Ascent Cases A to C share the model of the common ascent, so their comparison holds for that model. Ascent Case D measures how far it depends on two of its choices. It takes an ascent of Ascent Case A, the gravity turn and a chosen second-stage law, and flies it twice more: once over a rotating Earth (D1), with the launch-site speed and the Coriolis and centrifugal terms of Section~\ref{ssec:pseudo_forces}, and once without the atmosphere (D2), with no drag or lift.
+Ascent Cases A to C share the model of the common ascent, so their comparison holds for that model. Ascent Case D measures how far it depends on two of its choices. It takes Ascent Case C with the gravity turn in the first stage and the optimal-control law in the second, and flies it on two other models: once over a rotating Earth (D1), with the launch-site speed and the Coriolis and centrifugal terms of Section~\ref{ssec:pseudo_forces}, and once without the atmosphere (D2), with no drag or lift.
 
-Each run changes one model choice and keeps every other variable of the base ascent, including its laws. Figure~\ref{fig:arch_vars_D} shows the variables.
+The optimal-control law suits this study because its steering is not held to a set form: it adapts to each model, so the difference between the ascents comes from the model and not from how well a law fits it. Each run changes one model choice and keeps every other variable of Ascent Case C, the laws of both stages included. Figure~\ref{fig:arch_vars_D} shows the variables.
 
 \begin{figure}[htbp]
   \centering
@@ -216,14 +216,19 @@ Each run changes one model choice and keeps every other variable of the base asc
   \label{fig:arch_vars_D}
 \end{figure}
 
-The design vector is that of the base ascent, Eq.~\eqref{eq:pso_coast_vector}, searched again under each model, so that each result is the best ascent of its model and not the base ascent flown away from its design. Without the atmosphere the first stage keeps the gravity turn, so the difference from the base ascent comes from the model and not from the steering.
-% CHECK (case still under discussion): which second-stage law(s); whether Ascent Case C is also re-flown on each model.
+With the gravity turn the first stage needs no constants, so the design vector is that of Eq.~\eqref{eq:indirect_vector} with $\mathbf{c}_1$ empty,
+\begin{equation}
+  \mathbf{x} = \bigl[\,\underbrace{\lambda_{0r},\;\lambda_{0v},\;\lambda_{0\gamma}}_{\mathbf{c}_2},\;
+        \Delta t_c,\; \Delta t_{r}\%,\; \text{coast-start}\%,\; \gamma_p\,\bigr],
+  \label{eq:model_study_vector}
+\end{equation}
+seven variables. It is searched again under each model, with the objective and the refinement of Ascent Case C, so that each result is the best ascent of its model and not the ascent of another model flown away from its design.
 
 %% CARD S-9 | 5.4.7 Summary of the Ascent Cases
 \subsection{Summary of the Ascent Cases}
 \label{ssec:arch_summary}
 
-Table~\ref{tab:case_summary} sets the four ascent cases side by side, and Figure~\ref{fig:arc_structures} draws the arcs of the first three. All hand off at the stage change. Ascent Cases A and C fly the second stage thrust--coast--thrust, and B as a single burn; A and B open with the gravity turn, C with any open-loop law. Ascent Case D flies the arcs of the ascent it re-flies.
+Table~\ref{tab:case_summary} sets the four ascent cases side by side, and Figure~\ref{fig:arc_structures} draws the arcs of the first three. All hand off at the stage change. Ascent Cases A and C fly the second stage thrust--coast--thrust, and B as a single burn; A and B open with the gravity turn, C with any open-loop law. Ascent Case D flies the arcs of Ascent Case C, with the gravity turn in the first stage.
 
 \begin{table}[htbp]
   \centering
@@ -236,7 +241,7 @@ Table~\ref{tab:case_summary} sets the four ascent cases side by side, and Figure
     A & Gravity turn & Chosen law      & Thrust--coast--thrust & Common          & 4 to 7 \\
     B & Gravity turn & Chosen law      & Single burn           & Common          & 1 to 5 \\
     C & Open-loop law & Optimal control & Thrust--coast--thrust & Common          & 7 to 10 \\
-    D & Gravity turn & Chosen law      & Thrust--coast--thrust & Rotation; no atmosphere & 4 to 7 \\
+    D & Gravity turn & Optimal control & Thrust--coast--thrust & Rotation; no atmosphere & 7 \\
     \bottomrule
   \end{tabular}
 \end{table}
