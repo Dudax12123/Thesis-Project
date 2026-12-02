@@ -86,6 +86,10 @@ ul.k{margin:0;padding-left:20px;display:grid;gap:6px;max-width:78ch}
     </tbody></table></div>
   <p class="lg">Common ascent: exponential atmosphere, non-rotating Earth, one law per stage, hand-off at the stage change, open-loop law in Stage 1. Current Case A (segmented, altitude hand-off) and the waterfall diagram are removed.</p>
 
+  <h2>Chapter 5 notes</h2>
+  <p class="sub">Your notes on the implemented chapter, one block per note, with my recommendation and the proposed text. Implemented blocks are marked.</p>
+  <div id="notes"></div>
+
   <h2>Proposed blocks</h2>
   <div id="cards"></div>
 
@@ -109,7 +113,7 @@ const DATA = __DATA__;
 const LS = "acr-pending", LSA = "acr-answers";
 const CUR = {"arch_variables_A.png":"cur_arch_variables_B.png","arch_variables_B.png":"cur_arch_variables_D.png",
   "arch_variables_C.png":"cur_arch_variables_C.png","common_phases.png":"cur_common_phases.png",
-  "architecture_arc_structures.png":"cur_architecture_arc_structures.png"};
+  "architecture_arc_structures.png":"cur_architecture_arc_structures.png","ascent_case_combinations.png":"cur_architecture_arc_structures.png"};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch(e){ return {}; } }
 function lsSet(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
@@ -128,7 +132,7 @@ function fig(f){
     <img src="fig/${esc(f.f)}" alt="${esc(f.label)} proposed" loading="lazy">
     ${cur ? `<details><summary>Current version in the thesis</summary><img src="fig/${cur}" alt="${esc(f.label)} current" loading="lazy"></details>` : ""}</figure>`;
 }
-document.getElementById("cards").innerHTML = DATA.cards.map(c => `
+const cardHtml = c => `
 <article class="rec" data-id="${c.id}">
   <div class="head"><span class="id">${c.id}</span><span class="ttl">${esc(c.title)}</span><span class="src">${esc(c.src)}</span></div>
   ${c.done ? `<p class="done">${esc(c.done)}</p>` : ""}
@@ -146,7 +150,9 @@ document.getElementById("cards").innerHTML = DATA.cards.map(c => `
   </div>
   ${c.figs.length ? `<div class="figs">${c.figs.map(fig).join("")}</div>` : ""}
   ${controls(c.id, DEC)}
-</article>`).join("");
+</article>`;
+document.getElementById("notes").innerHTML = DATA.cards.filter(c => c.id[0] === "N").map(cardHtml).join("");
+document.getElementById("cards").innerHTML = DATA.cards.filter(c => c.id[0] !== "N").map(cardHtml).join("");
 
 document.getElementById("removed").innerHTML = DATA.removed.map((r,i) => `
 <article class="rec" data-id="R-${i+1}">

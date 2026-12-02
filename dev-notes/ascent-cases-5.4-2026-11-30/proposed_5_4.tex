@@ -265,3 +265,43 @@ Table~\ref{tab:case_summary} sets the four ascent cases side by side, and Figure
 Second, starting the second law at ignition spares it a prediction across the staging, which neither the closed-loop laws nor the optimal-control law can make here (Section~\ref{ssec:cap_limits}).
 
 The first-stage law therefore flies the whole atmospheric arc, and is open-loop, for the reasons given in Section~\ref{ssec:cap_limits}. The gravity turn is a common way of flying this arc~\cite{Ulrich, Edberg, teofilatto2025trajectories}.
+%% CARD N-1 | §5.4.7 Summary of the Ascent Cases: every combination, and the shared ones
+\subsection{Summary of the Ascent Cases}
+\label{ssec:arch_summary}
+
+Figure~\ref{fig:case_combinations} shows every pair of guidance laws that the ascent cases fly, and Table~\ref{tab:case_summary} sets the cases side by side. Each tile of the figure is one ascent. The pairs left empty respect the limitations of Section~\ref{ssec:cap_limits} but belong to no case of this work.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/ascent_case_combinations.png}
+  \caption{Combinations of first- and second-stage law flown by each ascent case. Outlined pairs belong to more than one case, and the key states what then separates them.}
+  \label{fig:case_combinations}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The four ascent cases.}
+  \label{tab:case_summary}
+  \begin{tabular}{c l l l l c}
+    \toprule
+    \textbf{Case} & \textbf{First stage} & \textbf{Second stage} & \textbf{Coast} & \textbf{Model} & \textbf{Size of} $\mathbf{x}$ \\
+    \midrule
+    A  & Gravity turn  & Open- or closed-loop law & Yes & Common         & 4 to 7 \\
+    B  & Gravity turn  & Open- or closed-loop law & No  & Common         & 1 to 5 \\
+    C  & Open-loop law & Optimal control          & Yes & Common         & 7 to 10 \\
+    D1 & Gravity turn  & Optimal control          & Yes & Rotating Earth & 7 \\
+    D2 & Gravity turn  & Optimal control          & Yes & No atmosphere  & 7 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two groups of pairs are shared. The seven that open with the gravity turn and end with an open- or closed-loop law belong to both Ascent Cases A and B: the laws are the same and the coast is not, so each pair shows what the coast is worth for its law. The gravity turn followed by optimal control belongs to Ascent Cases C and D, which differ in the model, so it shows how far the result depends on the rotation and on the atmosphere.
+
+The other links follow the rows and columns. Along the first column, Ascent Case C keeps the gravity turn and the coast of Ascent Case A, so the two differ only in the second-stage law. Along the last row, the second-stage law is the same and only the first-stage law changes.
+
+Chapter~\ref{chapter:results_and_discussion} flies these ascents and compares them through the propellant left at insertion.
+
+%% CARD N-2 | §5.4.4 Ascent Case B: the red statement on the flight-path-angle weight
+The objective is the penalized sum $J$ of Section~\ref{ssec:cost_function}, with the flight-path-angle weight lowered to $w_\gamma = 3$.
+
+The lower value is set for the gravity turn. With $\alpha = 0$ the thrust does not act on the flight-path angle (Eq.~\eqref{eq:planar_eom_b}), so for a given vehicle the turn is set by the kick~\cite{culler1957universal_gravity_turn, Edberg}, and a steeper turn ends higher and slower~\cite{teofilatto2025trajectories}. The kick and the burn length are then two variables for three insertion conditions, which cannot in general be met together, and the weights decide which error remains. The lower $w_\gamma$ favors the altitude.

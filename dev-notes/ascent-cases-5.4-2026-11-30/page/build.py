@@ -27,6 +27,12 @@ _t = subprocess.run(["git", "-C", THESIS, "show", "b45a477:Thesis_Implementation
 _i = [k for k, l in enumerate(_t) if l.startswith("Second, a closed-loop law started")][0]
 S11 = chr(10).join(_t[_i:_i + 3])
 
+# N-1 replaces the summary subsection now in the thesis
+_h = subprocess.run(["git", "-C", THESIS, "show", "4860cd0:Thesis_Implementation.tex"],
+                    capture_output=True, text=True, encoding="utf8").stdout.rstrip().splitlines()
+_k = [k for k, l in enumerate(_h) if l.startswith(chr(92) + "subsection{Summary of the Ascent Cases}")][0]
+N1 = chr(10).join(_h[_k:])
+
 # the current text each card replaces (line ranges at the commit above)
 BASE = {
     "S-1": L(175, 179),
@@ -40,6 +46,8 @@ BASE = {
     "S-9": L(396, 417),
     "S-10": L(125, 128),
     "S-11": S11,
+    "N-1": N1,
+    "N-2": "The objective is the penalized sum $J$ of Section~" + chr(92) + "ref{ssec:cost_function}, " + chr(92) + "textcolor{red}{with the flight-path-angle weight lowered to $w_" + chr(92) + "gamma = 3$.}",
 }
 SRC = {
     "S-1": "replaces lines 175–179",
@@ -53,8 +61,12 @@ SRC = {
     "S-9": "replaces lines 396–417",
     "S-10": "replaces lines 125–128 of §5.2.4 Limitations",
     "S-11": "replaces two paragraphs of §5.4.1 (implemented from S-2)",
+    "N-1": "replaces lines 391 to the end (Overleaf 4860cd0)",
+    "N-2": "replaces the last sentence of line 319",
 }
 WHY = {
+    "N-1": "Revised from your comment (2026-12-02): the diagram is replaced by a map of every combination. Columns are the first-stage laws, rows the second-stage laws, and each tile is one ascent of a case: 7 of A, 7 of B, 5 of C, 2 of D, 21 in all. Outlined cells belong to two or more cases: seven pairs shared by A and B (coast or no coast) and one by C, D1 and D2 (model). No complete ascent is repeated: where the laws are the same, the coast or the model differs. ONE READING TO CONFIRM: “Any law” in A and B is taken as any open- or closed-loop law, without optimal control, because §5.4.5 says A and C differ only in the second-stage law; the table says so. If optimal control is meant to be part of A, that ascent is the same as Case C with the gravity turn. Four of the five ascents of C need first-stage laws the code does not have yet (K-1). RED TEXT: edited to one sentence, no longer red. As written it is not true of the new cases (C and D fly only optimal control, and §5.4.1 already sets the orbit).",
+    "N-2": "Revised from your comment (2026-12-02). The claim is that the gravity turn cannot in general meet all the conditions with a single burn (not that it can); each step is now sourced. (1) The thrust does not act on γ at α = 0: Eq. planar_eom_b. (2) The turn is set by the kick: Culler & Fried 1957, abstract (the solutions depend on the thrust-to-weight ratio and the kick parameter; no drag), and Edberg & Costa p. 370 (the kick angle is found by shooting on the final flight-path angle). (3) A steeper turn ends higher and slower: Teofilatto p. 104 (the state at the end of the turn depends on a single parameter). (4) Two variables for three conditions is counting. No source found states the whole conclusion, so it is worded “in general”. That the lower weight favors the altitude comes from our own runs at 500 km; check it at 280 km when Case B is re-flown. The reason is limited to the gravity turn because the other laws steer γ.",
     "S-1": "Drops the story of a broad case narrowed step by step. States up front that A–C are the compared ascents and D is the model study, so each case has its role from the first paragraph.",
     "S-2": "The common ascent now carries the two model choices (atmosphere, no rotation) and the hand-off at the stage change, with both reasons you gave: exit and staging are close in time, and closed-loop/optimal-control laws started before staging would have to predict across it. Revised 2026-11-30: the closeness of exit and staging is now sourced (Edberg & Costa 2022, p. 295; Falcon 9 webcast telemetry of EchoStar 23, Inmarsat-5 F4 and Intelsat 35e: 65 km at 155/158/159 s, MECO at 166/168/166 s), replacing the simulator's own number. The literature argument for an open-loop first stage moves here from current Case B, so it is stated once for all cases.",
     "S-3": "Three rows added: Earth rotation, atmosphere, guidance hand-off. The two model rows say they change only in Case D. The lift-off sentence is kept.",
@@ -79,6 +91,7 @@ FIGS = {   # (file, label, status, note)
             ("ocp_coast_architecture.png", "fig:ocp_coast_architecture", "new", "The Case A schematic with its two legend entries renamed (open-loop law, optimal control).")],
     "S-8": [("arch_variables_D.png", "fig:arch_vars_D", "new", "Defined panel names the base case and the two model changes.")],
     "S-9": [("architecture_arc_structures.png", "fig:arc_structures", "changed", "Rows A, B, C; no altitude hand-off; Case C labelled open-loop law → optimal control.")],
+    "N-1": [("ascent_case_combinations.png", "fig:case_combinations", "new", "Replaces fig:arc_structures. Script: dev-notes/figures/fig_ascent_case_combinations.py.")],
 }
 REMOVED = [
     ("Current Case A, Segmented Multi-Law Guidance (lines 250–286)",
@@ -126,8 +139,10 @@ DONE["S-8"] = "Implemented in the thesis, Overleaf b45a477 (2026-12-02): new sub
 DONE.update({k: "Implemented in the thesis, Overleaf dbf3a44 (2026-12-02)." for k in ("S-9", "S-10")})
 DONE["S-2"] +=" The moved sentence was also taken out of current Case B (now line 299), and Figure common_phases was rendered into the thesis."
 
+DONE["N-2"] = "Implemented in the thesis, Overleaf a77f406 (2026-12-02), with a paragraph break before the reason."
+
 cards = []
-for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11"]:
+for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11", "N-1", "N-2"]:
     title, new = blocks[cid]
     base = BASE[cid]
     cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new, done=DONE.get(cid, ""),
