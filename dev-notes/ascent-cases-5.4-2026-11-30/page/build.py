@@ -21,6 +21,12 @@ blocks = {}
 for m in re.finditer(r"^%% CARD (\S+) \| ([^\n]*)\n(.*?)(?=^%% CARD |\Z)", prop, re.S | re.M):
     blocks[m.group(1)] = (m.group(2).strip(), m.group(3).strip("\n"))
 
+# S-11 replaces text already in the thesis (S-2, implemented)
+_t = subprocess.run(["git", "-C", THESIS, "show", "b45a477:Thesis_Implementation.tex"],
+                    capture_output=True, text=True, encoding="utf8").stdout.splitlines()
+_i = [k for k, l in enumerate(_t) if l.startswith("Second, a closed-loop law started")][0]
+S11 = chr(10).join(_t[_i:_i + 3])
+
 # the current text each card replaces (line ranges at the commit above)
 BASE = {
     "S-1": L(175, 179),
@@ -33,6 +39,7 @@ BASE = {
     "S-8": "",
     "S-9": L(396, 417),
     "S-10": L(125, 128),
+    "S-11": S11,
 }
 SRC = {
     "S-1": "replaces lines 175–179",
@@ -45,6 +52,7 @@ SRC = {
     "S-8": "new subsection",
     "S-9": "replaces lines 396–417",
     "S-10": "replaces lines 125–128 of §5.2.4 Limitations",
+    "S-11": "replaces two paragraphs of §5.4.1 (implemented from S-2)",
 }
 WHY = {
     "S-1": "Drops the story of a broad case narrowed step by step. States up front that A–C are the compared ascents and D is the model study, so each case has its role from the first paragraph.",
@@ -56,7 +64,8 @@ WHY = {
     "S-7": "Current Case C, generalised: the first stage may fly any open-loop law, the second stage always the optimal-control law. Bridge: A and B fix the form of the steering in both stages; C asks for the best second-stage steering and lets the first-stage program vary. With the gravity turn it shares Case A's first stage, so the two differ only in the second-stage steering. No trajectory is called a reference (user, 2026-12-01). The design vector gains c₁ (7 to 10 variables). New schematic figure for its flight.",
     "S-8": "New. Re-flies Case C with the gravity turn (gravity turn + optimal control, your comment of 2026-12-02) with rotation on (D1) and without atmosphere (D2), re-optimising each, one model choice at a time. See Q-4.",
     "S-9": "The waterfall diagram goes, as you asked. A short table replaces it as the side-by-side view, and the arc-structure figure is redrawn for A, B and C. Your red closing note is kept as it is.",
-    "S-10": "The third bullet's argument now lives in the common ascent. Bullet 2 keeps the waypoint limitation and ends with one sentence pointing there; bullet 3 is removed.",
+    "S-10": "Your comment (2026-12-02): the full explanation is given here, in four bullets: optimal control, no waypoint, why the first law cannot be closed-loop (the orbit plan abandoned, the prediction across staging), and why it is open-loop. The wording 'reference trajectory' is gone.",
+    "S-11": "Companion of S-10: with the detail now in the Limitations, §5.4.1 keeps only the conclusions and points there. The first reason for the hand-off (staging close to the atmosphere exit) is not touched. Apply together with S-10.",
 }
 
 FIGS = {   # (file, label, status, note)
@@ -114,10 +123,11 @@ def diff_html(a, b):
 DONE = {k: "Implemented in the thesis, Overleaf c17d93a (2026-11-30)." for k in ("S-1", "S-2", "S-3", "S-4")}
 DONE.update({k: "Implemented in the thesis, Overleaf d6ea1f2 (2026-12-01): replaces the old Case A (segmented), B, C and D subsections." for k in ("S-5", "S-6", "S-7")})
 DONE["S-8"] = "Implemented in the thesis, Overleaf b45a477 (2026-12-02): new subsection before the summary."
+DONE.update({k: "Implemented in the thesis, Overleaf dbf3a44 (2026-12-02)." for k in ("S-9", "S-10")})
 DONE["S-2"] +=" The moved sentence was also taken out of current Case B (now line 299), and Figure common_phases was rendered into the thesis."
 
 cards = []
-for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10"]:
+for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11"]:
     title, new = blocks[cid]
     base = BASE[cid]
     cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new, done=DONE.get(cid, ""),
