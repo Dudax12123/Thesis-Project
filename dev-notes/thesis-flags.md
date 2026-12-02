@@ -663,3 +663,30 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
 - Appendix A "Simulator Description" is empty, and Ch 5 intro points to it.
 - Trees: Lift shown as on/off input (thesis says lift not simulated); eight laws vs nine in the appendix table; triangular kick exists only under apogee circularization, which is not an ascent case.
 - `common_phases.png`: says "architecture", and draws the hand-off and two laws as common to every ascent. t_k (ascent_variables_b) vs T_k (guidance tree).
+
+## Section 5.4 ascent cases: code against thesis, 2026-12-02 (thesis b5413c6; user: deal with the code later)
+
+- **T70. No hand-off at the stage change.** §5.4.1 hands off at staging. `segmented_guidance_solver` switches at
+  activation altitudes (set or searched), so the hand-off can fall inside either stage.
+- **T71. Waypoint in the code, none in the thesis.** Non-final segments aim at an indirect-PMP waypoint from
+  `pmp_reference.npz` (also the source of the deadlines); §5.2.4 says no waypoint can be set.
+- **T72. The §5.4.7 disclaimer ("No Case" pairs can be flown by the user).** True only through the segmented mode, with
+  T70 and T71. Exact once the code hands off at staging. 28 pairs: four first-stage laws (CPR, linear, bilinear,
+  exponential) by seven second-stage laws.
+- **T73. Case C with a first-stage law other than the gravity turn is not implemented.** `indirect_pso_solver` flies
+  `ra.run_stage1` (gravity turn). Needs c1 in the PMP vector and the law in Stage 1. An `indirect_pmp` segment only
+  replays a stored alpha. Four of the five Case C ascents depend on it (Q-2 open: is gamma_p kept beside c1?).
+- **T74. Tangent laws in segments are closed-loop, angle-only**: `_LAW_PARAMS` adds constants for cpr and exp_shooting
+  only. The thesis describes them as open-loop with searched constants.
+- **T75. Cases A to C fly a non-rotating Earth; the matrix baseline has rotation on.** D1 turns it on, D2 removes the
+  atmosphere; both re-search the 7 variables. The matrix must be re-flown (also due to the drag polar, 2026-11-30).
+- **T76. Target orbit: thesis 280 km, code and archives 500 km** (see the 2026-11-25 walkthrough).
+- **T77. w_gamma = 3 in Case B.** Reason in §5.4.4 (N-2). "Favors the altitude" was measured at 500 km with the gravity
+  turn (`simulation_parameters.py`, PSO_DIRECT_W_FPA comment); check at 280 km. The weight is lowered for every law of
+  Case B, while the reason given concerns the gravity turn only.
+- **T78. Closed-loop laws in Case A** steer the first burn at the final orbit; the A-B comparison for them measures the
+  law as flown, not a coast it planned (§5.4.3 says so; Chapter 6 should repeat it).
+- **T79. Chapter 6, abstract and Chapter 7 still use the old cases**: `tab:pso_settings` (old letters, hand-off altitude
+  note), segmented section, gt_apogee rows; abstract l. 21; Ch 7 l. 27, 111, 158; "reference" wording in Ch 6 and App. A.
+- **T80. Unused figure files**: `architecture_arc_structures.png`, `arch_waterfall.png`. Table tab:case_summary width
+  not checked (no LaTeX here).

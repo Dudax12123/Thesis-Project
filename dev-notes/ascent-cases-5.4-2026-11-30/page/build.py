@@ -87,7 +87,7 @@ FIGS = {   # (file, label, status, note)
             ("pso_coast_architecture.png", "fig:pso_coast_architecture", "unchanged", "Kept as it is; caption renamed.")],
     "S-6": [("arch_variables_B.png", "fig:arch_vars_B", "changed", "Redrawn from current Fig. D."),
             ("direct_architecture.png", "fig:direct_architecture", "unchanged", "Kept as it is; caption renamed.")],
-    "S-7": [("arch_variables_C.png", "fig:arch_vars_C", "changed", "c₁ joins the design vector; c₂ is the initial costates λ₀ (Table 5.3)."),
+    "S-7": [("arch_variables_C.png", "fig:arch_vars_C", "changed", "2026-12-02: first-stage law reads Open-Loop, Any. c₁ joins the design vector; c₂ is the initial costates λ₀ (Table 5.3)."),
             ("ocp_coast_architecture.png", "fig:ocp_coast_architecture", "new", "The Case A schematic with its two legend entries renamed (open-loop law, optimal control).")],
     "S-8": [("arch_variables_D.png", "fig:arch_vars_D", "new", "Defined panel names the base case and the two model changes.")],
     "S-9": [("architecture_arc_structures.png", "fig:arc_structures", "changed", "Rows A, B, C; no altitude hand-off; Case C labelled open-loop law → optimal control.")],
