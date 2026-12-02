@@ -10,16 +10,16 @@ from figstyle import use_thesis_style, save, INK
 
 use_thesis_style()
 FS = 10.2
-COL = {"A": "#4f77b3", "B": "#3f8a5f", "C": "#7b5ea7", "D1": "#c98a1b", "D2": "#b5523b"}
+COL = {"A": "#4f77b3", "B": "#3f8a5f", "C": "#7b5ea7", "D": "#c98a1b"}
 ST1 = ["Gravity\nTurn", "Constant\nPitch Rate", "Linear\nTangent", "Bilinear\nTangent", "Exponential\nPitch"]
 ST2 = ["Gravity Turn", "Constant Pitch Rate", "Linear Tangent", "Bilinear Tangent", "Exponential Pitch",
        "Apollo Guidance", "Powered Explicit", "Optimal Control"]
 GROUPS = [("Open-Loop", 0, 4), ("Closed-Loop", 5, 6)]
 CELL = {(r, 0): ["A", "B"] for r in range(7)}
-CELL[(7, 0)] = ["C", "D1", "D2"]
+CELL[(7, 0)] = ["C", "D"]
 CELL.update({(7, c): ["C"] for c in range(1, 5)})
 
-W, H = 6.30, 4.62
+W, H = 6.30, 4.28
 fig = plt.figure(figsize=(W, H))
 ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("off")
 
@@ -62,6 +62,7 @@ for r in range(8):
         ax.add_patch(FancyBboxPatch((x, yy), w, h, boxstyle="round,pad=0,rounding_size=0.06",
                                     fc="#f4f4f4" if not ks else "white", ec="#e0e0e0", lw=.7, zorder=2))
         if not ks:
+            t(x + w / 2, yy + h / 2 - .005, "No Case", color="#767676")
             continue
         if len(ks) > 1:
             ax.add_patch(FancyBboxPatch((x, yy), w, h, boxstyle="round,pad=0,rounding_size=0.06",
@@ -71,17 +72,13 @@ for r in range(8):
         for i, k in enumerate(ks):
             tile(x + p + i * (tw + g), yy + p, tw, h - 2 * p, k)
 
-# legend: what separates the cases that share a pair
-LEG = [[("A", "Coast"), ("B", "No Coast"), ("C", "Coast")],
-       [("D1", "Coast, Rotating Earth"), ("D2", "Coast, No Atmosphere")]]
-yl = ys[-1] - .34
-for row, pos in zip(LEG, ([.08, 1.30, 2.80], [.08, 2.80])):
-    for (k, s), x in zip(row, pos):
-        tile(x, yl - .115, .34, .23, k)
-        t(x + .44, yl, s, ha="left")
-    yl -= .32
-ax.add_patch(FancyBboxPatch((4.10, ys[-1] - .34 - .115), .34, .23, boxstyle="round,pad=0,rounding_size=0.05",
+# key
+yl = ys[-1] - .30
+t(.08, yl, "Ascent Cases", ha="left", fontweight="bold")
+for i, k in enumerate("ABCD"):
+    tile(1.25 + .45 * i, yl - .115, .36, .23, k)
+ax.add_patch(FancyBboxPatch((3.45, yl - .115), .36, .23, boxstyle="round,pad=0,rounding_size=0.05",
                             fc="white", ec=INK, lw=1.5))
-t(4.54, ys[-1] - .34, "Shared by Cases", ha="left")
+t(3.93, yl, "Part of Two Ascent Cases", ha="left")
 p = save(fig, "ascent_case_combinations.png")
 print("labels at %.1f pt" % (FS * 6.30 / (plt.imread(p).shape[1] / 300.0)))

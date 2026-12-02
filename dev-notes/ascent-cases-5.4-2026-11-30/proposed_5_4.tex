@@ -269,12 +269,12 @@ The first-stage law therefore flies the whole atmospheric arc, and is open-loop,
 \subsection{Summary of the Ascent Cases}
 \label{ssec:arch_summary}
 
-Figure~\ref{fig:case_combinations} shows every pair of guidance laws that the ascent cases fly, and Table~\ref{tab:case_summary} sets the cases side by side. Each tile of the figure is one ascent. The pairs left empty respect the limitations of Section~\ref{ssec:cap_limits} but belong to no case of this work.
+Figure~\ref{fig:case_combinations} shows every pair of guidance laws that the ascent cases fly, and Table~\ref{tab:case_summary} sets the cases side by side. The pairs marked ``No Case'' belong to no ascent case and are not flown in this work, but they respect the limitations of Section~\ref{ssec:cap_limits}, so the user can fly them in the simulator with the settings of Appendix~\ref{chapter:appendix_guidance_options}.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{Figures/ascent_case_combinations.png}
-  \caption{Combinations of first- and second-stage law flown by each ascent case. Outlined pairs belong to more than one case, and the key states what then separates them.}
+  \caption{Combinations of first- and second-stage law flown by each ascent case. A, B, C and D are the ascent cases, and the outlined pairs are part of two of them.}
   \label{fig:case_combinations}
 \end{figure}
 
@@ -286,11 +286,10 @@ Figure~\ref{fig:case_combinations} shows every pair of guidance laws that the as
     \toprule
     \textbf{Case} & \textbf{First stage} & \textbf{Second stage} & \textbf{Coast} & \textbf{Model} & \textbf{Size of} $\mathbf{x}$ \\
     \midrule
-    A  & Gravity turn  & Open- or closed-loop law & Yes & Common         & 4 to 7 \\
-    B  & Gravity turn  & Open- or closed-loop law & No  & Common         & 1 to 5 \\
-    C  & Open-loop law & Optimal control          & Yes & Common         & 7 to 10 \\
-    D1 & Gravity turn  & Optimal control          & Yes & Rotating Earth & 7 \\
-    D2 & Gravity turn  & Optimal control          & Yes & No atmosphere  & 7 \\
+    A & Gravity turn  & Open- or closed-loop law & Yes & Common & 4 to 7 \\
+    B & Gravity turn  & Open- or closed-loop law & No  & Common & 1 to 5 \\
+    C & Open-loop law & Optimal control          & Yes & Common & 7 to 10 \\
+    D & Gravity turn  & Optimal control          & Yes & Varied & 7 \\
     \bottomrule
   \end{tabular}
 \end{table}
