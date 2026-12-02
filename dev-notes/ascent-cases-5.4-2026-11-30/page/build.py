@@ -95,15 +95,15 @@ QUESTIONS = [
     ("Q-3", "Case D: which ascents are re-flown",
      "Answered by your S-8 comment (2026-12-02): Case C with the gravity turn and optimal control. Nothing left to decide here unless you also want a law of Case A re-flown on each model."),
     ("Q-4", "Case D: re-optimise or replay",
-     "Draft: the design vector is searched again under each model, so D1 and D2 are the best ascents of their models. The alternative is to fly the base ascent's own x on the other model, which measures the miss of a plan built on the wrong model. Which one?"),
+     "Answered by S-8 as approved: the design vector is searched again under each model, so D1 and D2 are the best ascents of their models."),
     ("Q-5", "Case letters and labels",
      "I kept the letters A–D with new meanings and kept the LaTeX labels of the subsections they grew from (ssec:pso_coast for A, ssec:direct for B, ssec:indirect_pmp_impl for C), so references from Chapters 3, 6, 7 and Appendix A still resolve. Fine, or rename the labels too?"),
 ]
 KNOCK = [
     "Code: Case C with an open-loop first-stage law other than the gravity turn is not implemented. The indirect solver's first stage is the gravity-turn kick only (indirect_pso_solver → ra.run_stage1). It needs c₁ in the PMP decision vector and the law in Stage 1.",
     "Code: the results-matrix baseline flies a rotating Earth. Cases A–C need it off (ENABLE_EARTH_ROTATION = False), which means re-flying the matrix. That is due anyway after the drag polar (2026-11-30).",
-    "Chapter 6: its segmented section (§6.x, Thesis_Results.tex ≈ l.605) and gt_apogee rows belong to cases that no longer exist; the chapter needs restructuring around A–D.",
-    "Appendix A: \\ref{ssec:segmented} at lines 68, 75 and 189 (segmented schedule, reference cache, reference tracking) loses its target.",
+    "Chapter 6: its segmented section (Thesis_Results.tex line 604) and gt_apogee rows belong to cases that no longer exist; the chapter needs restructuring around A–D. The abstract (line 21) and Chapter 7 (lines 27, 111, 158) also still describe a segmented case. Chapter 6 and Appendix A still call a trajectory the reference.",
+    "Done (Overleaf 4860cd0, 2026-12-02): the four references to the removed segmented section (Appendix A lines 68, 75, 188; Chapter 6 line 609) point elsewhere or are explained in place.",
     "Chapter 5 elsewhere: §5.2.3 'at most two laws, both … aimed at orbit insertion' still holds. Fig. 5.3 caption and §5.3 need no change.",
 ]
 
@@ -144,7 +144,7 @@ for f in ["arch_variables_A.png", "arch_variables_B.png", "arch_variables_C.png"
 
 data = dict(cards=cards, q=[dict(id=a, t=b, q=c) for a, b, c in QUESTIONS], knock=KNOCK,
             removed=[dict(t=t, why=w, diff="<del>%s</del>" % html.escape(x)) for t, w, x in REMOVED],
-            removedFigs=REMOVED_FIGS, commit=BASE_COMMIT + " (S-1 to S-4 applied in " + commit + ")")
+            removedFigs=REMOVED_FIGS, commit=BASE_COMMIT)
 page = open(os.path.join(HERE, "template.html"), encoding="utf8").read()
 page = page.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
 open(os.path.join(HERE, "ascent_cases_review.html"), "w", encoding="utf8").write(page)
