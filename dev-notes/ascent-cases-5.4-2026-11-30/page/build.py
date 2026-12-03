@@ -33,6 +33,19 @@ _h = subprocess.run(["git", "-C", THESIS, "show", "4860cd0:Thesis_Implementation
 _k = [k for k, l in enumerate(_h) if l.startswith(chr(92) + "subsection{Summary of the Ascent Cases}")][0]
 N1 = chr(10).join(_h[_k:])
 
+# N-3 to N-6 come from the user's suggestions in the Chapter 5 doc (2026-12-03), made on 2377887
+_d = subprocess.run(["git", "-C", THESIS, "show", "2377887:Thesis_Implementation.tex"],
+                    capture_output=True, text=True, encoding="utf8").stdout
+def span(a, b):
+    i = _d.index(a)
+    return _d[i:_d.index(b, i) + len(b)]
+DOCN = {
+    "N-3": span("This chapter joins these parts", "used in this work."),
+    "N-4": span("The simulator is a program written", "is the angle of attack."),
+    "N-5": span("A single flight needs every one", r"\end{figure}"),
+    "N-6": span("The two loops meet only", "the simulator itself."),
+}
+
 # the current text each card replaces (line ranges at the commit above)
 BASE = {
     "S-1": L(175, 179),
@@ -47,9 +60,14 @@ BASE = {
     "S-10": L(125, 128),
     "S-11": S11,
     "N-1": N1,
+    **DOCN,
     "N-2": "The objective is the penalized sum $J$ of Section~" + chr(92) + "ref{ssec:cost_function}, " + chr(92) + "textcolor{red}{with the flight-path-angle weight lowered to $w_" + chr(92) + "gamma = 3$.}",
 }
 SRC = {
+    "N-3": "chapter introduction (Overleaf 2377887)",
+    "N-4": "§5.1, first paragraph (Overleaf 2377887)",
+    "N-5": "§5.1, loop paragraph and Figure 5.1 (Overleaf 2377887)",
+    "N-6": "§5.1, last paragraph (Overleaf 2377887)",
     "S-1": "replaces lines 175–179",
     "S-2": "replaces lines 181–195; its fourth paragraph is moved from current Case B (line 291)",
     "S-3": "replaces lines 197–217",
@@ -65,6 +83,10 @@ SRC = {
     "N-2": "replaces the last sentence of line 319",
 }
 WHY = {
+    "N-3": "YOUR EDIT: “I dont like this paragraph, try to rephrase it”. RECOMMENDATION: the proposal says the same in the same order (simulator, variables and limitations, design vector, cases), without the “It first … It then … Finally” list, and says what an ascent case is in one sentence.",
+    "N-4": "YOUR EDITS: show the state equation and reference the Chapter 2 figure with the plane and the forces; reference the equations; the last sentence should not say what each chapter gives. RECOMMENDATION: agree with all three. The figure is the angle and force conventions (fig:angle_conventions). The equations are the five rates of §2.5.2, and the two rotation terms of §2.5.3, which are added only when the Earth rotates. CHECK: Chapter 2 calls the state 𝐱, but in this chapter 𝐱 is the design vector, so the state is shown here without a name. If you want it named, I recommend a different letter than 𝐱. The new equation becomes (5.1) and the others shift by one.",
+    "N-5": "YOUR EDIT: the caption should be short, with the description in the text. RECOMMENDATION: agree. The caption keeps its first sentence. Most of the rest was already in the text; only the guidance–dynamics–integration step was missing, so it is added to the inner-loop sentence, and the paragraph is split in two to keep it short. Following your remark on naming chapters (N-4), “of Chapter 4” is also dropped here. The figure itself does not change.",
+    "N-6": "YOUR EDIT: the last sentence is struck through, “(Remove)”. RECOMMENDATION: agree. It is also not true for Ascent Case D, which flies other models, and §5.4.1 already states what is common to Cases A to C.",
     "N-1": "Revised from your comments (2026-12-02). Figure: the key only names the ascent cases, D is one tile, and every cell is labelled. Text: the pairs without a case are said to be flyable by the user in the simulator. Table: D is one row, with its model as “Varied” (§5.4.6 gives the two models). A and B exclude optimal control, as you confirmed. CHECK ON THE DISCLAIMER: the code accepts all 28 pairs, but only through the segmented mode, where the hand-off is an altitude (set or searched) and not the stage change, and the first law aims at a waypoint of a stored optimal trajectory. That is not the common ascent of §5.4.1 and conflicts with the Limitations (no waypoint). The sentence is exactly true only after the code hands off at staging. Four of the five ascents of C also need first-stage laws the optimal-control code does not have yet (K-1). RED TEXT: edited to one sentence, no longer red.",
     "N-2": "Revised from your comment (2026-12-02). The claim is that the gravity turn cannot in general meet all the conditions with a single burn (not that it can); each step is now sourced. (1) The thrust does not act on γ at α = 0: Eq. planar_eom_b. (2) The turn is set by the kick: Culler & Fried 1957, abstract (the solutions depend on the thrust-to-weight ratio and the kick parameter; no drag), and Edberg & Costa p. 370 (the kick angle is found by shooting on the final flight-path angle). (3) A steeper turn ends higher and slower: Teofilatto p. 104 (the state at the end of the turn depends on a single parameter). (4) Two variables for three conditions is counting. No source found states the whole conclusion, so it is worded “in general”. That the lower weight favors the altitude comes from our own runs at 500 km; check it at 280 km when Case B is re-flown. The reason is limited to the gravity turn because the other laws steer γ.",
     "S-1": "Drops the story of a broad case narrowed step by step. States up front that A–C are the compared ascents and D is the model study, so each case has its role from the first paragraph.",
@@ -141,10 +163,11 @@ DONE["S-2"] +=" The moved sentence was also taken out of current Case B (now lin
 
 DONE["N-2"] = "Implemented in the thesis, Overleaf a77f406 (2026-12-02), with a paragraph break before the reason."
 
+DONE.update({k: "Implemented in the thesis, Overleaf 45fe91e (2026-12-03)." for k in ("N-3", "N-4", "N-5", "N-6")})
 DONE["N-1"] = "Implemented in the thesis, Overleaf b5413c6 (2026-12-02)."
 
 cards = []
-for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11", "N-1", "N-2"]:
+for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11", "N-3", "N-4", "N-5", "N-6", "N-1", "N-2"]:
     title, new = blocks[cid]
     base = BASE[cid]
     cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new, done=DONE.get(cid, ""),

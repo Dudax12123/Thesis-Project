@@ -304,3 +304,29 @@ Chapter~\ref{chapter:results_and_discussion} flies these ascents and compares th
 The objective is the penalized sum $J$ of Section~\ref{ssec:cost_function}, with the flight-path-angle weight lowered to $w_\gamma = 3$.
 
 The lower value is set for the gravity turn. With $\alpha = 0$ the thrust does not act on the flight-path angle (Eq.~\eqref{eq:planar_eom_b}), so for a given vehicle the turn is set by the kick~\cite{culler1957universal_gravity_turn, Edberg}, and a steeper turn ends higher and slower~\cite{teofilatto2025trajectories}. The kick and the burn length are then two variables for three insertion conditions, which cannot in general be met together, and the weights decide which error remains. The lower $w_\gamma$ favors the altitude.
+
+%% CARD N-3 | Chapter introduction: second paragraph rephrased
+This chapter explains how these parts are put together, and why each choice was made. It starts with the simulator: what it does, the variables it needs, and the limitations that come with it. It then shows how the variables left open are reduced to a design vector small enough to be optimized. Each way of making this reduction is an ascent case, and the chapter ends with the explanation of the four cases used in this work.
+
+%% CARD N-4 | §5.1: state, equations of motion, and the sentence on the guidance law
+The simulator is a program written in Python that flies the ascent of a two-stage vehicle from the pad to the target orbit. The vehicle is a point mass that moves in a vertical plane, shown with the forces acting on it in Figure~\ref{fig:angle_conventions}. Its state holds the downrange distance, the radius, the speed, the flight-path angle and the mass (Eq.~\eqref{eq:state_base}),
+\begin{equation}
+  \bigl[\,s,\; r,\; v,\; \gamma,\; m\,\bigr]^{T} \ ,
+  \label{eq:sim_state}
+\end{equation}
+and is integrated with Eqs.~\eqref{eq:planar_eom_a}--\eqref{eq:planar_eom_e}, to which the terms of Eqs.~\eqref{eq:sim_dv_pseudo} and~\eqref{eq:sim_dgamma_pseudo} are added when the Earth rotates. Guidance laws steer the vehicle through its angle of attack throughout the flight.
+
+%% CARD N-5 | §5.1: short caption of the optimization loop, its content moved to the text
+A single flight needs every one of its variables to be given. To choose some of them, the simulator flies the ascent many times in two nested loops, shown in Figure~\ref{fig:optimization_loop}. In the outer loop, an optimizer proposes a value for each \emph{design variable}, a variable that it is left to choose.
+
+In the inner loop, one ascent is flown with those values: the guidance law gives the steering, and the dynamics return the rates of the state, which are integrated into the next state. A cost $J$ computed from the final state is then returned to the optimizer, which proposes the next values.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{Figures/simulator_overview_blocks.png}
+\caption{The optimization loop.}
+\label{fig:optimization_loop}
+\end{figure}
+
+%% CARD N-6 | §5.1: last sentence removed
+The two loops meet only at the design variables and the cost. The optimizer sees nothing else of the flight, and the flight sees nothing of how its variables were chosen. This separation keeps the simulator modular: the optimizer or the guidance law can be changed without touching the other.
