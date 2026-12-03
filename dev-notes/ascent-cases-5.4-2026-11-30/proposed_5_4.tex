@@ -330,3 +330,29 @@ In the inner loop, one ascent is flown with those values: the guidance law gives
 
 %% CARD N-6 | §5.1: last sentence removed
 The two loops meet only at the design variables and the cost. The optimizer sees nothing else of the flight, and the flight sees nothing of how its variables were chosen. This separation keeps the simulator modular: the optimizer or the guidance law can be changed without touching the other.
+
+%% CARD N-7 | §5.2.3 Guidance Variables: Table 5.1 moved here
+A closed-loop law takes its coefficients from the state at each update, an open-loop law needs its constants $\mathbf{c}$, and the optimal-control law needs its initial costates $\boldsymbol{\lambda}_0$ (Table~\ref{tab:law_constants}). The constants and the costates may be set or optimized.
+
+\begin{table}[h!]
+  \centering
+  \caption{Constants or initial costates needed by each guidance law.}
+  \label{tab:law_constants}
+  \begin{tabular}{l l}
+    \toprule
+    \textbf{Law} & \textbf{Variables} \\
+    \midrule
+    Gravity turn              & none \\
+    Constant pitch rate       & $\dot\theta$ \\
+    Linear tangent            & $\theta_i,\ \theta_f$ \\
+    Bilinear tangent          & $\theta_i,\ \theta_f,\ \eta$ \\
+    Exponential pitch         & $a,\ b$ \\
+    Apollo guidance           & none \\
+    Powered explicit guidance & none \\
+    Optimal-control law       & $\lambda_{0r},\ \lambda_{0v},\ \lambda_{0\gamma}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%% CARD N-8 | §5.3: the table is taken out and referenced
+The guidance law is one of these decisions. A law needs a starting point and a target, which are guidance variables that the ascent case defines or leaves free like any other. It may also need the constants or initial costates of Table~\ref{tab:law_constants} (Section~\ref{ssec:cap_guidance}), which are added to $\mathbf{x}$ when they are optimized. A closed-loop law adds none, since it determines its command from the state of the vehicle and the time-to-go that it estimates.

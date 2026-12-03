@@ -46,6 +46,12 @@ DOCN = {
     "N-6": span("The two loops meet only", "the simulator itself."),
 }
 
+# N-7 and N-8: the doc suggestion of 2026-12-03 17:24, on 45fe91e
+_d = subprocess.run(["git", "-C", THESIS, "show", "45fe91e:Thesis_Implementation.tex"],
+                    capture_output=True, text=True, encoding="utf8").stdout
+DOCN["N-7"] = span("A closed-loop law takes its coefficients", "set or optimized.")
+DOCN["N-8"] = span("The guidance law is one of these decisions.", r"\end{table}")
+
 # the current text each card replaces (line ranges at the commit above)
 BASE = {
     "S-1": L(175, 179),
@@ -64,6 +70,8 @@ BASE = {
     "N-2": "The objective is the penalized sum $J$ of Section~" + chr(92) + "ref{ssec:cost_function}, " + chr(92) + "textcolor{red}{with the flight-path-angle weight lowered to $w_" + chr(92) + "gamma = 3$.}",
 }
 SRC = {
+    "N-7": "§5.2.3, third paragraph (Overleaf 45fe91e); the table comes from §5.3",
+    "N-8": "§5.3, paragraph and Table 5.1 (Overleaf 45fe91e)",
     "N-3": "chapter introduction (Overleaf 2377887)",
     "N-4": "§5.1, first paragraph (Overleaf 2377887)",
     "N-5": "§5.1, loop paragraph and Figure 5.1 (Overleaf 2377887)",
@@ -83,6 +91,8 @@ SRC = {
     "N-2": "replaces the last sentence of line 319",
 }
 WHY = {
+    "N-7": "YOUR EDIT: “(Chapter 3)” is struck, and “Maybe table 5.1 should be put in the guidance variables subsection so this sentence can refer it”. RECOMMENDATION: agree. This sentence introduces the constants and the costates, so the table that lists them belongs after it. The sentence now references the table instead of Chapter 3. The caption changes, because the table can no longer speak of the design vector 𝐱, which is only defined in §5.3; the rows do not change. The table stays Table 5.1, so the references from §5.4 and Chapter 6 still hold. Approve together with N-8.",
+    "N-8": "YOUR EDIT: “then in section 5.3 when they need table 5.1 it can be also referenced back to here”. RECOMMENDATION: agree. The table leaves §5.3 and the paragraph references it, with its section. The sentence on what an open-loop law and the optimal-control law need is replaced, since §5.2.3 already says it; what §5.3 adds is that these variables enter 𝐱 when they are optimized. The sentence on closed-loop laws stays. Approve together with N-7.",
     "N-3": "YOUR EDIT: “I dont like this paragraph, try to rephrase it”. RECOMMENDATION: the proposal says the same in the same order (simulator, variables and limitations, design vector, cases), without the “It first … It then … Finally” list, and says what an ascent case is in one sentence.",
     "N-4": "YOUR EDITS: show the state equation and reference the Chapter 2 figure with the plane and the forces; reference the equations; the last sentence should not say what each chapter gives. RECOMMENDATION: agree with all three. The figure is the angle and force conventions (fig:angle_conventions). The equations are the five rates of §2.5.2, and the two rotation terms of §2.5.3, which are added only when the Earth rotates. CHECK: Chapter 2 calls the state 𝐱, but in this chapter 𝐱 is the design vector, so the state is shown here without a name. If you want it named, I recommend a different letter than 𝐱. The new equation becomes (5.1) and the others shift by one.",
     "N-5": "YOUR EDIT: the caption should be short, with the description in the text. RECOMMENDATION: agree. The caption keeps its first sentence. Most of the rest was already in the text; only the guidance–dynamics–integration step was missing, so it is added to the inner-loop sentence, and the paragraph is split in two to keep it short. Following your remark on naming chapters (N-4), “of Chapter 4” is also dropped here. The figure itself does not change.",
@@ -164,10 +174,11 @@ DONE["S-2"] +=" The moved sentence was also taken out of current Case B (now lin
 DONE["N-2"] = "Implemented in the thesis, Overleaf a77f406 (2026-12-02), with a paragraph break before the reason."
 
 DONE.update({k: "Implemented in the thesis, Overleaf 45fe91e (2026-12-03)." for k in ("N-3", "N-4", "N-5", "N-6")})
+DONE.update({k: "Implemented in the thesis, Overleaf aafcd2b (2026-12-03)." for k in ("N-7", "N-8")})
 DONE["N-1"] = "Implemented in the thesis, Overleaf b5413c6 (2026-12-02)."
 
 cards = []
-for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11", "N-3", "N-4", "N-5", "N-6", "N-1", "N-2"]:
+for cid in ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8", "S-9", "S-10", "S-11", "N-7", "N-8", "N-3", "N-4", "N-5", "N-6", "N-1", "N-2"]:
     title, new = blocks[cid]
     base = BASE[cid]
     cards.append(dict(id=cid, title=title, src=SRC[cid], why=WHY[cid], new=new, done=DONE.get(cid, ""),
