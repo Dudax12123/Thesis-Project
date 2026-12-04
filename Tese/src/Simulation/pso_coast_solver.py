@@ -48,6 +48,7 @@ from Auxiliary import rocket_specs as r
 from Input_File import simulation_parameters as sim_params
 import Simulation.rocket_ascent as ra
 import Simulation.penalty_schedule as penalty_schedule
+import Simulation.hybrid_search as hybrid
 from Simulation.penalty_schedule import penalty as _penalty
 import Guidance.apollo_guidance as apollo_guidance_module
 import Guidance.linear_tangent_steering as lts_guidance
@@ -1096,6 +1097,42 @@ def compute_coast_objective(result):
     return float(sum(_coast_objective_terms(result).values()) + C)
 
 
+def coast_metrics(result):
+    """The swarm point's flight for hybrid_search: burn fraction, orbit miss in m, m/s
+    and deg, propellant left [kg]; None for a crashed or unphysical flight."""
+    if result is None or result['crashed'] or result['state_final'] is None:
+        return None
+    state = result['state_final']
+    if (state[1] - c.R_EARTH) < 0 or state[2] < 0:
+        return None
+    r_target = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
+    return {'J_nd': float((result['t_f'] - result['t_cf']) / _T_MAX_2),
+            'dh': float(state[1] - r_target),
+            'dv': float(state[2] - _v_circular_rotating(r_target)),
+            'dg': float(np.rad2deg(state[3])),
+            'prop': float(state[4] - _DRY_MASS_2)}
+
+
+def _fly_coast_x(x):
+    """run_pso_coast_trajectory for a decision vector."""
+    dtc, dtr, cs, gp, extras = _unpack_coast_x(x)
+    return run_pso_coast_trajectory(
+        dtc, dtr, cs, gp,
+        cpr_theta_dot=extras.get("cpr_theta_dot"),
+        exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
+        tan_theta0=extras.get("tan_theta0"),
+        tan_thetaf=extras.get("tan_thetaf"),
+        tan_mu=extras.get("tan_mu"))
+
+
+def coast_flight_metrics(x):
+    """coast_metrics of a decision vector; None when the flight raises."""
+    try:
+        return coast_metrics(_fly_coast_x(x))
+    except Exception:
+        return None
+
+
 def breakdown_coast_objective(result):
     """Decompose J' into individual (weighted, non-dimensional) terms."""
     if result['crashed'] or result['state_final'] is None:
@@ -1164,18 +1201,15 @@ class CoastPSOProblem:
         # A raised exception (e.g. a Stage-1 brentq event-bracketing failure for
         # an unlucky particle) must penalise only THAT particle, not abort the
         # whole swarm — so any failure maps to CRASH_PENALTY.
+        result = None
         try:
-            dtc, dtr, cs, gp, extras = _unpack_coast_x(x)
-            result = run_pso_coast_trajectory(
-                dtc, dtr, cs, gp,
-                cpr_theta_dot=extras.get("cpr_theta_dot"),
-                exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
-                tan_theta0=extras.get("tan_theta0"),
-                tan_thetaf=extras.get("tan_thetaf"),
-                tan_mu=extras.get("tan_mu"))
-            return [compute_coast_objective(result)]
+            result = _fly_coast_x(x)
+            f = compute_coast_objective(result)
         except Exception:
-            return [CRASH_PENALTY]
+            result, f = None, CRASH_PENALTY
+        # Outside the try: a stall hand-off must not become a crash penalty.
+        hybrid.record(x, f, coast_metrics, result)
+        return [f]
 
     def get_bounds(self):
         return tuple(_coast_bounds())
@@ -1243,6 +1277,7 @@ def run_pso_coast_optimization(verbose=True):
     """
     global LAST_PSO_COAST_HISTORY, LAST_COAST_REFINE
     LAST_COAST_REFINE = None
+    hybrid.LAST = None
     from Simulation.stage1_law import require_gravity_turn
     require_gravity_turn("pso_coast")
 
@@ -1283,28 +1318,42 @@ def run_pso_coast_optimization(verbose=True):
         if verbose:
             algo.set_verbosity(25)
 
-        pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
-        if penalty_schedule.scheduled():
-            def make_algo(gen, max_vel, stage):
-                return pg.algorithm(pg.pso(
-                    gen=gen, omega=sim_params.PSO_COAST_OMEGA, eta1=sim_params.PSO_COAST_C1,
-                    eta2=sim_params.PSO_COAST_C2, max_vel=max_vel,
-                    variant=sim_params.PSO_COAST_VARIANT,
-                    neighb_type=sim_params.PSO_COAST_NEIGHB_TYPE,
-                    neighb_param=sim_params.PSO_COAST_NEIGHB_PARAM,
-                    seed=sim_params.PSO_COAST_SEED + stage))
-            pop, LAST_PSO_COAST_HISTORY = penalty_schedule.evolve(
-                pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
-            log = None
+        if penalty_schedule.scheduled() and hybrid.handoff_on():
+            raise ValueError("SWARM_STALL_HANDOFF cannot be combined with "
+                             "PENALTY_SCHEDULE_STAGES > 1: the champion's J' changes scale "
+                             "between stages")
+        mon = hybrid.start(n_particles)
+        stopped = False
+        try:
+            pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
+            if penalty_schedule.scheduled():
+                def make_algo(gen, max_vel, stage):
+                    return pg.algorithm(pg.pso(
+                        gen=gen, omega=sim_params.PSO_COAST_OMEGA, eta1=sim_params.PSO_COAST_C1,
+                        eta2=sim_params.PSO_COAST_C2, max_vel=max_vel,
+                        variant=sim_params.PSO_COAST_VARIANT,
+                        neighb_type=sim_params.PSO_COAST_NEIGHB_TYPE,
+                        neighb_param=sim_params.PSO_COAST_NEIGHB_PARAM,
+                        seed=sim_params.PSO_COAST_SEED + stage))
+                pop, LAST_PSO_COAST_HISTORY = penalty_schedule.evolve(
+                    pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
+                log = None
+            else:
+                pop, stopped = hybrid.evolve(algo, pop, mon)
+                uda = algo.extract(pg.pso)
+                log = uda.get_log() if (uda is not None and not stopped) else []
+        finally:
+            hybrid.stop()
+
+        if stopped:
+            best_x, best_f = list(mon.best_x), float(mon.best_f)
         else:
-            pop = algo.evolve(pop)
-            uda = algo.extract(pg.pso)
-            log = uda.get_log() if uda is not None else []
+            best_x = list(pop.champion_x)
+            best_f = float(pop.champion_f[0])
 
-        best_x = list(pop.champion_x)
-        best_f = float(pop.champion_f[0])
-
-        if log is None:
+        if stopped:
+            LAST_PSO_COAST_HISTORY = mon.history()
+        elif log is None:
             pass
         elif log:
             gens  = [row[0] for row in log]
@@ -1322,7 +1371,15 @@ def run_pso_coast_optimization(verbose=True):
             print(f"  Best J' = {best_f:.4f}")
             _print_coast_solution(best_x, best_f)
 
-        if (getattr(sim_params, "COAST_REFINE", False)
+        x_swarm = list(best_x)
+        best_x = hybrid.finish(x_swarm, coast_flight_metrics(x_swarm), lb, ub, mon,
+                               coast_flight_metrics, verbose=verbose)
+        if best_x != x_swarm:
+            best_f = float(CoastPSOProblem().fitness(best_x)[0])
+        if hybrid.polish_method() != "none":
+            if verbose and getattr(sim_params, "COAST_REFINE", False):
+                print("[coast refine] skipped: SWARM_LOCAL_POLISH replaces the Nelder-Mead")
+        elif (getattr(sim_params, "COAST_REFINE", False)
                 and sim_params.GUIDANCE_MODE in _OPEN_LOOP_MODES):
             best_x, best_f = _refine_local(best_x, best_f, lb, ub, verbose)
 

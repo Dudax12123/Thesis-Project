@@ -251,7 +251,7 @@ def _run_pmp_reference(verbose):
         print(f"[segment_reference] reference PSO fidelity: "
               f"{n_particles} particles x {n_gen} generations")
     best_x, _J = ips.run_pso_optimization(
-        verbose=verbose, n_particles=n_particles, n_gen=n_gen)
+        verbose=verbose, n_particles=n_particles, n_gen=n_gen, hybrid_search=False)
     out = ips.run_indirect_full(best_x, verbose=verbose)
     time_full, data_full, alpha_full = out[0], out[1], out[3]
     return (np.asarray(time_full, dtype=float),

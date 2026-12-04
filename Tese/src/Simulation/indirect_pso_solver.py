@@ -58,6 +58,7 @@ from Guidance.indirect_pmp_guidance import (
 import Simulation.rocket_ascent as ra
 import Simulation.stage1_law as stage1_law
 import Simulation.penalty_schedule as penalty_schedule
+import Simulation.hybrid_search as hybrid
 from Simulation.penalty_schedule import penalty as _penalty
 from Auxiliary import earth_rotation as earth_rot
 
@@ -125,6 +126,35 @@ def _normalize_costates(lam_r, lam_v, lam_g):
     if norm > 1e-12:
         return lam_r / norm, lam_v / norm, lam_g / norm
     return lam_r, lam_v, lam_g
+
+
+def costates_to_angles(x):
+    """A box-form vector (SI costates) as [a, b, delta_tc, ...]: the costate direction in
+    canonical units, (lambda_r*R_E, lambda_v*VU, lambda_gamma) = (sin b, cos b cos a,
+    cos b sin a), the parameterisation dev-notes/pmp_swarm_polish.py refines in. The
+    flight depends on the direction only, so nothing is lost."""
+    x = [float(v) for v in x]
+    lam = np.array([x[0] * c.R_EARTH, x[1] * np.sqrt(c.MU_EARTH / c.R_EARTH), x[2]])
+    lam /= np.linalg.norm(lam)
+    return [float(np.arctan2(lam[2], lam[1])), float(np.arcsin(np.clip(lam[0], -1, 1)))] + x[3:]
+
+
+def angles_to_costates(y):
+    """Inverse of costates_to_angles: a unit costate direction in SI, box form."""
+    a, b = float(y[0]), float(y[1])
+    lam = np.array([np.sin(b) / c.R_EARTH,
+                    np.cos(b) * np.cos(a) / np.sqrt(c.MU_EARTH / c.R_EARTH),
+                    np.cos(b) * np.sin(a)])
+    lam /= np.linalg.norm(lam)
+    return [float(v) for v in lam] + [float(v) for v in y[2:]]
+
+
+def polish_bounds():
+    """Bounds of the polish's variables [a, b, delta_tc, ..., c1]: a spans two turns so
+    the start never sits on a wrap."""
+    c1_lb, c1_ub = stage1_law.bounds()
+    return ([-2 * np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]) + c1_lb,
+            [2 * np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]) + c1_ub)
 
 
 def _strip_to_pmp_state(state, lat_fallback_rad):
@@ -819,6 +849,34 @@ def _objective_nd(result):
     return J_nd, dh_nd, dv_nd, dg_nd, tv_nd
 
 
+def pmp_metrics(result):
+    """The swarm point's flight for hybrid_search (see pso_coast_solver.coast_metrics),
+    scored in the frame the arc was flown in, as J' is."""
+    if result is None or result['crashed'] or result['state_final'] is None:
+        return None
+    s_end = result['state_final']
+    if (s_end[1] - c.R_EARTH) < 0 or s_end[2] < 0:
+        return None
+    J_nd, dh_nd, dv_nd, _dg_nd, _tv = _objective_nd(result)
+    state = result.get('state_final_propagated', s_end)
+    r_target = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
+    return {'J_nd': float(J_nd),
+            'dh': float(dh_nd * sim_params.TARGET_ORBITAL_ALTITUDE),
+            'dv': float(dv_nd * terminal_speed_target(r_target)),
+            'dg': float(np.rad2deg(state[3])),
+            'prop': float(s_end[4] - (r.M_STRUCTURE_2 + r.M_PAYLOAD))}
+
+
+def pmp_flight_metrics(x_box):
+    """pmp_metrics of a box-form decision vector; None when the flight raises."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return pmp_metrics(run_indirect_trajectory(*x_box))
+    except Exception:
+        return None
+
+
 def _objective_terms(result):
     """Weighted, non-dimensional contributions to J' — single source of truth.
 
@@ -907,20 +965,25 @@ class IndirectTPBVPProblem:
     """
 
     def fitness(self, x):
-        x = _to_costate_box(x)
         # Two failures cost the particle, not the swarm: costates that overflow on a
         # flight deep in the atmosphere (2026-12-03), and, under a steered Stage 1, an
         # event whose bracketing fails (brentq's ValueError). Any other exception is
         # a fault and stops the run.
+        x_swarm, x = x, _to_costate_box(x)
+        result = None
         try:
-            J = compute_augmented_objective(run_indirect_trajectory(*x))
+            result = run_indirect_trajectory(*x)
+            J = compute_augmented_objective(result)
         except OverflowError:
-            return [CRASH_PENALTY]
+            result, J = None, CRASH_PENALTY
         except ValueError as exc:
             if stage1_law.law() == "gravity_turn" or "different signs" not in str(exc):
                 raise
-            return [CRASH_PENALTY]
-        return [J if np.isfinite(J) else CRASH_PENALTY]
+            result, J = None, CRASH_PENALTY
+        J = J if np.isfinite(J) else CRASH_PENALTY
+        # Outside the try: a stall hand-off must not become a crash penalty.
+        hybrid.record(x_swarm, J, pmp_metrics, result)
+        return [J]
 
     def get_bounds(self):
         c1_lb, c1_ub = stage1_law.bounds()
@@ -1057,7 +1120,32 @@ def _evolve_with_restarts(pg, prob, pop, n_gen, lb, ub, verbose):
                  'restarts': np.array(restarts)}
 
 
-def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
+def run_pso_optimization(verbose=True, n_particles=None, n_gen=None, hybrid_search=True):
+    """The PMP swarm, then (hybrid_search) its exit flag and the SLSQP polish when
+    SWARM_LOCAL_POLISH asks for one (Simulation/hybrid_search.py). The segmented
+    reference build passes hybrid_search=False: the hand-off and the polish are not in
+    the reference cache key, so it flies the plain swarm whatever they are set to.
+    Returns (optimal_params, J_optimal); see _run_pso_swarm."""
+    hybrid.LAST = None
+    if hybrid_search:
+        hybrid.start(sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles))
+    try:
+        best_x, best_f = _run_pso_swarm(verbose, n_particles, n_gen)
+    finally:
+        mon = hybrid.stop()
+    if not hybrid_search:
+        return best_x, best_f
+    lb, ub = polish_bounds()
+    x = hybrid.finish(best_x, pmp_flight_metrics(best_x), lb, ub, mon, pmp_flight_metrics,
+                      to_local=costates_to_angles, to_x=angles_to_costates, verbose=verbose)
+    if x != best_x:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            best_f = float(compute_augmented_objective(run_indirect_trajectory(*x)))
+    return x, best_f
+
+
+def _run_pso_swarm(verbose=True, n_particles=None, n_gen=None):
     """
     Run the PSO optimisation as described in the paper (Sect. 4.2.2).
 
@@ -1115,6 +1203,13 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
         if verbose:
             algo.set_verbosity(25)   # print every 25 generations
 
+        mon = hybrid.ACTIVE
+        if mon is not None and mon.handoff and (
+                getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") != "penalty"
+                or penalty_schedule.scheduled()
+                or int(getattr(sim_params, "INDIRECT_PMP_RESTARTS", 0)) > 0):
+            raise ValueError("SWARM_STALL_HANDOFF needs the plain swarm: no penalty schedule, "
+                             "no restarts, INDIRECT_PMP_CONSTRAINT_HANDLING = 'penalty'")
         pop = _initial_population(pg, prob, n_particles, lb, ub)
         global LAST_PSO_HISTORY
         if getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") == "self_adaptive":
@@ -1171,10 +1266,19 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
                 print(f"  Best J' = {best_f:.4f}")
                 _print_solution(best_x, best_f)
             return best_x, best_f
-        pop = algo.evolve(pop)
+        pop, stopped = hybrid.evolve(algo, pop, mon)
 
         # Always returned in the 7-variable box form, so every caller, archive and
         # replay is unchanged under INDIRECT_PMP_COSTATE_PARAM = "angles".
+        if stopped:
+            best_x, best_f = _to_costate_box(mon.best_x), float(mon.best_f)
+            LAST_PSO_HISTORY = mon.history()
+            if verbose:
+                print(f"\n[PyGMO PSO] handed off at generation {mon.stopped_at} "
+                      f"after {time.time()-t_start:.1f}s")
+                print(f"  Best J' = {best_f:.4f}")
+                _print_solution(best_x, best_f)
+            return best_x, best_f
         best_x = _to_costate_box(pop.champion_x)
         best_f = float(pop.champion_f[0])
 

@@ -61,7 +61,9 @@ from Simulation.pso_coast_solver import (
     _ATOL,
     _MAX_STEP,
     CRASH_PENALTY,
+    _DRY_MASS_2,
 )
+import Simulation.hybrid_search as hybrid
 
 # Per-generation PSO convergence history (same format as LAST_PSO_COAST_HISTORY).
 LAST_PSO_DIRECT_HISTORY = None
@@ -338,6 +340,29 @@ def compute_direct_objective(result):
     return float(sum(_direct_objective_terms(result).values()) + C)
 
 
+def direct_metrics(result):
+    """The swarm point's flight for hybrid_search (see pso_coast_solver.coast_metrics)."""
+    if result is None or result['crashed'] or result['state_final'] is None:
+        return None
+    state = result['state_final']
+    if (state[1] - c.R_EARTH) < 0 or state[2] < 0:
+        return None
+    r_target = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
+    return {'J_nd': float(result['t_burn'] / _T_MAX_2),
+            'dh': float(state[1] - r_target),
+            'dv': float(state[2] - _v_circular_rotating(r_target)),
+            'dg': float(np.rad2deg(state[3])),
+            'prop': float(state[4] - _DRY_MASS_2)}
+
+
+def direct_flight_metrics(x):
+    """direct_metrics of a decision vector; None when the flight raises."""
+    try:
+        return direct_metrics(run_pso_direct_trajectory(*x))
+    except Exception:
+        return None
+
+
 def breakdown_direct_objective(result):
     """Decompose J into individual (weighted, non-dimensional) terms."""
     if result['crashed'] or result['state_final'] is None:
@@ -357,7 +382,9 @@ class DirectPSOProblem:
 
     def fitness(self, x):
         result = run_pso_direct_trajectory(*x)
-        return [compute_direct_objective(result)]
+        f = compute_direct_objective(result)
+        hybrid.record(x, f, direct_metrics, result)
+        return [f]
 
     def get_bounds(self):
         return _decision_bounds()
@@ -419,6 +446,7 @@ def run_pso_direct_optimization(verbose=True):
     J_optimal      : float  Best objective value
     """
     global LAST_PSO_DIRECT_HISTORY
+    hybrid.LAST = None
 
     n_particles = sim_params.PSO_DIRECT_N_PARTICLES
     n_gen       = sim_params.PSO_DIRECT_MAX_GENERATIONS
@@ -471,15 +499,24 @@ def run_pso_direct_optimization(verbose=True):
         if verbose:
             algo.set_verbosity(25)
 
-        pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_DIRECT_SEED)
-        pop = algo.evolve(pop)
+        mon = hybrid.start(n_particles)
+        try:
+            pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_DIRECT_SEED)
+            pop, stopped = hybrid.evolve(algo, pop, mon)
+        finally:
+            hybrid.stop()
 
-        best_x = list(pop.champion_x)
-        best_f = float(pop.champion_f[0])
+        if stopped:
+            best_x, best_f = list(mon.best_x), float(mon.best_f)
+        else:
+            best_x = list(pop.champion_x)
+            best_f = float(pop.champion_f[0])
 
         uda = algo.extract(pg.pso)
-        log = uda.get_log() if uda is not None else []
-        if log:
+        log = uda.get_log() if (uda is not None and not stopped) else []
+        if stopped:
+            LAST_PSO_DIRECT_HISTORY = mon.history()
+        elif log:
             gens  = [row[0] for row in log]
             gbest = [row[2] for row in log]
             if gens[-1] != n_gen:
@@ -495,7 +532,15 @@ def run_pso_direct_optimization(verbose=True):
             print(f"  Best J = {best_f:.6f}")
             _print_direct_solution(best_x, best_f)
 
-        if open_loop_constants() and getattr(sim_params, "DIRECT_REFINE", False):
+        x_swarm = list(best_x)
+        best_x = hybrid.finish(x_swarm, direct_flight_metrics(x_swarm), lb, ub, mon,
+                               direct_flight_metrics, verbose=verbose)
+        if best_x != x_swarm:
+            best_f = float(DirectPSOProblem().fitness(best_x)[0])
+        if hybrid.polish_method() != "none":
+            if verbose and getattr(sim_params, "DIRECT_REFINE", False):
+                print("[direct refine] skipped: SWARM_LOCAL_POLISH replaces the Nelder-Mead")
+        elif open_loop_constants() and getattr(sim_params, "DIRECT_REFINE", False):
             best_x, best_f = _refine_local(best_x, best_f, lb, ub, verbose)
 
         return best_x, best_f
@@ -629,6 +674,7 @@ def run_direct_optimization(verbose=True):
     from Simulation.stage1_law import require_gravity_turn
     require_gravity_turn("direct")
     LAST_DIRECT_REFINE = None
+    hybrid.LAST = None
     if open_loop_constants() and method != "pso":
         raise ValueError("DIRECT_OPEN_LOOP_CONSTANTS needs DIRECT_OPTIMIZER = 'pso': "
                          "a grid cannot carry the law's constants")

@@ -32,6 +32,7 @@ Table of contents
         11a. indirect-PMP PSO       (GUIDANCE_MODE   = "indirect_pmp")
         11b. coast PSO              (COAST_METHOD    = "pso_coast")
         11c. direct PSO             (COAST_METHOD    = "direct")
+        11d. swarm exit, stall hand-off and SLSQP polish (all three swarms)
   12. FAST-RUN MODE
   13. SIMULATION OUTPUT & TIMING
   14. DEBUGGING FLAGS
@@ -1037,6 +1038,45 @@ MULTI_GUIDANCE_ALT_LB = 10_000.0    # lower bound for optimised activation altit
 MULTI_GUIDANCE_ALT_UB = TARGET_ORBITAL_ALTITUDE   # upper bound [m]: cap at the objective orbit
                                     # altitude; still clamped at runtime to 0.98x the reference
                                     # apogee (a hand-off must sit below apogee) => effective ~490 km.
+
+
+# -------------------------------------------------------------------
+# 11d. Swarm exit, stall hand-off and SLSQP polish  (2026-12-04)
+# -------------------------------------------------------------------
+# Read by pso_coast, direct (PSO only) and indirect_pmp; Simulation/hybrid_search.py.
+# Every swarm is monitored from its fitness call, one row per generation (champion J',
+# propellant, orbit miss, crash fraction), without changing a single evaluation, and
+# archived as hybrid_hist_*. After the swarm an exit flag is written to the archive and
+# the CSV (search_pso_exit): FEASIBLE/INFEASIBLE, STALLED/STILL_IMPROVING, ON_BOUND[i].
+# With both switches below off, the search and its result are the plain swarm's.
+#
+# Feasible: the champion's orbit miss is inside all three tolerances.
+FEAS_DH_M   = 1.0          # |altitude miss| [m]
+FEAS_DV_MS  = 0.01         # |speed miss| [m/s]
+FEAS_DG_DEG = 1e-3         # |flight-path angle| [deg]
+#
+# SWARM_STALL_HANDOFF -- end the swarm at a stall: its champion feasible for the last
+# SWARM_STALL_WINDOW generations and its propellant up by less than SWARM_STALL_KG over
+# them. MAX_GENERATIONS becomes a cap. Needs the plain swarm (no penalty schedule, no
+# PMP restarts, PMP penalty constraint handling); raises otherwise. Off until the
+# feasibility screen's histories set the window: a short one stops a swarm on a ridge.
+SWARM_STALL_HANDOFF = False
+SWARM_STALL_WINDOW  = 200        # [generations]
+SWARM_STALL_KG      = 1.0        # [kg]
+#
+# SWARM_LOCAL_POLISH -- "none" | "slsqp". "slsqp": from the swarm's champion, minimise the
+# burn-time fraction subject to the three orbit conditions as equality constraints
+# (variables scaled to [0, 1]; the PMP's costate direction as two angles). The polished
+# point is kept only if SLSQP returns status 0, the orbit is feasible and the burn is not
+# longer than the swarm point's (CONVERGED / CONVERGED_ON_BOUND); otherwise the swarm
+# point is kept and the reason recorded (search_local_exit). It replaces COAST_REFINE's
+# and DIRECT_REFINE's Nelder-Mead, which are then skipped. Not the PMP's
+# dev-notes/pmp_swarm_polish.py: no transversality condition is imposed, so the polished
+# PMP point is the optimum of the parameterised problem, not a certified extremal.
+SWARM_LOCAL_POLISH = "none"
+SLSQP_MAX_ITER = 300
+SLSQP_FTOL     = 1e-12
+SLSQP_EPS      = 1e-6        # finite-difference step on the [0, 1]-scaled variables
 
 
 # ===================================================================

@@ -564,6 +564,18 @@ space is shared.
 
 `COAST_REFINE` (default `False`, 2026-12-03): Nelder-Mead on the swarm's objective from its best point, inside the bounds, at most `COAST_REFINE_MAX_EVALS`; the swarm point is kept unless beaten. Open-loop laws only; **silent no-op** for a closed-loop law.
 
+### 2.11-ter Swarm exit, stall hand-off and SLSQP polish (all three swarms, 2026-12-04)
+
+`Simulation/hybrid_search.py`, read by `pso_coast`, `direct` (PSO only; grid + Brent untouched) and `indirect_pmp`. Config §11d.
+
+- **Monitor, always on.** Every swarm is recorded from its fitness call, one row per generation (generation 0 = the initial population): champion J′, its propellant, its orbit miss, and the crash fraction of that generation. It reads the evaluations and changes none, so a swarm is bit-identical to before (`tests/test_hybrid_search.py` pins it). Evolving pygmo's `pso` in chunks is **not** bit-identical to one call, even with `memory=True` (measured 2026-12-04), which is why the record is taken inside the fitness call. Archived as `hybrid_hist_{gen,gbest,prop,dh,dv,dg,feasible,crash_frac}`.
+- **Exit flag, always on.** `search_pso_exit` in the archive and the CSV: `FEASIBLE`/`INFEASIBLE` (champion within `FEAS_DH_M` = 1 m, `FEAS_DV_MS` = 0.01 m/s, `FEAS_DG_DEG` = 0.001°), `STALLED`/`STILL_IMPROVING` (the stall test below, at the last generation), `HANDED_OFF_AT_GEN_n`, `ON_BOUND[i]` (variable i within 0.1 % of its bound). The PMP's indices are those of the polish's variables `[a, b, Δt_c, …, c1]`.
+- **`SWARM_STALL_HANDOFF`** (default `False`): the swarm ends when its champion has been feasible for the last `SWARM_STALL_WINDOW` (200) generations and its propellant rose by less than `SWARM_STALL_KG` (1 kg) over them; `*_MAX_GENERATIONS` becomes a cap. The fitness call raises `StopSwarm` and the champion is taken from the monitor. **Raises** with a penalty schedule, PMP restarts or PMP `self_adaptive` constraint handling. Off until the feasibility screen's histories set the window.
+- **`SWARM_LOCAL_POLISH`** ∈ {`"none"`, `"slsqp"`} (default `"none"`): SLSQP from the champion, minimising the burn-time fraction subject to dh [km] = dv [km/s] = dγ [deg] = 0, variables scaled to [0, 1], finite differences (`SLSQP_EPS` = 1e-6), `SLSQP_MAX_ITER` = 300, `SLSQP_FTOL` = 1e-12. The PMP polishes its costate direction as two angles (`indirect_pso_solver.costates_to_angles`). Kept only if status 0, feasible and not a longer burn than the swarm point: `search_local_exit` = `CONVERGED`, `CONVERGED_ON_BOUND[i]` or `FAILED (mode n: …|infeasible|worse than the swarm)`. **It replaces `COAST_REFINE`'s and `DIRECT_REFINE`'s Nelder-Mead** (skipped, with a console note). For the PMP it imposes no transversality condition: the kept point is an optimum of the parameterised problem, not a certified extremal (`dev-notes/pmp_swarm_polish.py` is unchanged).
+- With either switch on, the archive's `n_evaluations` is the flights actually flown (swarm + polish).
+- The segmented PMP-reference build calls the swarm with `hybrid_search=False`: neither switch is in the reference cache key, so it always flies the plain swarm.
+- A closed-loop law under `GUIDANCE_REFRESH_MODE="cycle"` is piecewise smooth in its variables; expect SLSQP `mode 8` (line search) there.
+
 ### 2.11-bis Optimizer — multi-guidance PSO (`PSO_MG_*`, only when `MULTI_GUIDANCE_ENABLED`)
 
 The segmented solver has its **own** PSO block (`simulation_parameters.py` §11d), decoupled from

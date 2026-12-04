@@ -785,19 +785,21 @@ def _dispatch(sim_params, case=None):
             return (time_a, data, thrust, alpha, result, J, None, extra)
         params, J = run_pso_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result = run_indirect_full(params, verbose=True)
+        import Simulation.hybrid_search as hybrid
         return (time_a, data, thrust, alpha, result, J, ips.LAST_PSO_HISTORY,
                 {'decision_vector': [float(v) for v in params],
-                 'stage1_law': str(sim_params.STAGE1_LAW)})
+                 'stage1_law': str(sim_params.STAGE1_LAW), **hybrid.archive_extra()})
 
     if arch == "pso_coast":
         from Simulation.pso_coast_solver import (run_pso_coast_optimization,
                                                  run_pso_coast_full)
         import Simulation.pso_coast_solver as pcs
+        import Simulation.hybrid_search as hybrid
         params, J = run_pso_coast_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result, _, _ = run_pso_coast_full(params, verbose=True)
         return (time_a, data, thrust, alpha, result, J, pcs.LAST_PSO_COAST_HISTORY,
                 {'decision_vector': [float(v) for v in params],
-                 **_refine_extra(pcs.LAST_COAST_REFINE)})
+                 **_refine_extra(pcs.LAST_COAST_REFINE), **hybrid.archive_extra()})
 
     if arch == "reference_track":
         # No search: the reference cache supplies the plan and peg_new ends both
@@ -813,10 +815,11 @@ def _dispatch(sim_params, case=None):
         from Simulation.direct_pso_solver import (run_direct_optimization,
                                                   run_pso_direct_full)
         import Simulation.direct_pso_solver as dps
+        import Simulation.hybrid_search as hybrid
         params, J = run_direct_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result, _, _ = run_pso_direct_full(params, verbose=True)
         extra = {'decision_vector': [float(v) for v in params],
-                 **_refine_extra(dps.LAST_DIRECT_REFINE)}
+                 **_refine_extra(dps.LAST_DIRECT_REFINE), **hybrid.archive_extra()}
         # grid_brent: the whole landscape it searched, which no re-run can recover
         # without paying for it again.
         for k, v in (dps.LAST_DIRECT_GRID or {}).items():
