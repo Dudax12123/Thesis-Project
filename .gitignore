@@ -9,3 +9,6 @@ Tese/src/Output_Plots/
 # was run from inside Tese/src. It got committed once; ignored so it cannot
 # again.
 Tese/src/Tese/
+
+# Python bytecode, wherever it lands (dev-notes scripts included).
+__pycache__/
