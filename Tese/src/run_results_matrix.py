@@ -608,10 +608,13 @@ BASELINE_CH5 = {
     "PSO_DIRECT_N_PARTICLES": 250, "PSO_DIRECT_MAX_GENERATIONS": 1000,
     "PSO_N_PARTICLES": 750, "PSO_MAX_GENERATIONS": 1500,
     # One coast bound for A, C and D, so that A and C differ in the steering alone.
+    # 3000 s (user, 2026-12-04): the swarm and the SLSQP polish both read it. Measured on
+    # A_gravity_turn, the propellant grows with the coast and has no interior optimum
+    # (19 803 kg at 2000 s, 19 886 kg at 3000 s, lowest coast point 207 -> 193 km).
     "PSO_COAST_LB": [0.0, 0.0, 0.0, 1.50],
-    "PSO_COAST_UB": [2000.0, 100.0, 100.0, 1.57],
+    "PSO_COAST_UB": [3000.0, 100.0, 100.0, 1.57],
     "PSO_LB": [-1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 1.50],
-    "PSO_UB": [1.0, 1.0, 1.0, 2000.0, 100.0, 100.0, 1.57],
+    "PSO_UB": [1.0, 1.0, 1.0, 3000.0, 100.0, 100.0, 1.57],
     "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
     "COAST_REFINE": True,                    # open-loop laws only (Section 4.3.4)
     "DIRECT_REFINE": True, "DIRECT_REFINE_MAX_EVALS": 4000,

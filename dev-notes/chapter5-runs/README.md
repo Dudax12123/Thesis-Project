@@ -6,7 +6,7 @@ Nothing here has been flown at production budget.
 
 `run_results_matrix.py --suite chapter5` (`build_chapter5`, `BASELINE_CH5`). All: 280 km circular, no rotation
 (except D1), drag polar and nozzle deficit in both stages, vertical rise to 7.5 s, instantaneous kick, fairing at
-65 km, coast bound 2000 s.
+65 km, coast bound 3000 s (2000 s until 2026-12-04; the baseline table below was flown at 2000 s).
 
 | Case | Flights | Variables | Search | Seeds | Refinement |
 |---|---|---|---|---|---|
@@ -66,7 +66,7 @@ Starting it again skips every archived job. A and B archives: `Output/chapter5/<
 
 1. C and D: choose one extremal per case and copy it to `Output/chapter5/<case>`. Check that the coast, gamma_p and c1
    are not on their bounds, and the lowest point after MECO.
-2. A: check the coast bound (2000 s) and the constants' bounds.
+2. A: check the coast bound (3000 s) and the constants' bounds.
 3. `make_all` and `tables` still read the old Chapter 6 case names: they need a Chapter 5 set of figures and tables.
 
 ## Checked
