@@ -444,10 +444,14 @@ def _hamiltonian_at(state, lams, thrust, pseudo_forces):
 
 
 # ---------------------------------------------------------------------------
-# Ground-collision event (terminal)
+# Crash event (terminal): the ground, or a stall below the coast solver's STALL_SPEED
+# (see pso_coast_solver._event_crash for why).
 # ---------------------------------------------------------------------------
+_STALL_SPEED = 10.0   # [m/s], = pso_coast_solver.STALL_SPEED (tests pin the two together)
+
+
 def _event_crash(t, y, *args):
-    return y[1] - c.R_EARTH
+    return min(y[1] - c.R_EARTH, 1e3 * (y[2] - _STALL_SPEED))
 
 _event_crash.terminal  = True
 _event_crash.direction = -1

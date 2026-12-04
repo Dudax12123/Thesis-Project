@@ -742,9 +742,19 @@ def _stage2_ode_guidance(t, y, thrust, Isp, gs):
     return d
 
 
-# Ground-collision event (terminal; identical to indirect_pso_solver)
+# Crash event (terminal; identical to indirect_pso_solver): the ground, or a stall.
+# A stall is the speed falling below STALL_SPEED. At v = 0 the flight-path angle is
+# undefined (its rate divides by v), so a law that brakes the vehicle to a halt --
+# apollo commanding alpha ~ 180 deg after a steep kick, 2026-12-04 -- leaves the
+# speed chattering about zero and the integrator crawling at ~1e-10 s steps for
+# ever, with the ground never reached. The min of two signed margins is continuous
+# and changes sign only when one of them does, so a flight that does neither is
+# integrated exactly as before.
+STALL_SPEED = 10.0   # [m/s]
+
+
 def _event_crash(t, y, *args):
-    return y[1] - c.R_EARTH
+    return min(y[1] - c.R_EARTH, 1e3 * (y[2] - STALL_SPEED))
 
 _event_crash.terminal  = True
 _event_crash.direction = -1

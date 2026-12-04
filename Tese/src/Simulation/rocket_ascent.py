@@ -2256,6 +2256,15 @@ def _fly_stage1(initial_state, time_horizon=500.0, use_kick_helper=True):
     segments.append(sol_coast)
     if len(sol_coast.t_events[0]) > 0:
         return merged(t_meco, None, True, float(sol_coast.t_events[0][0]))
+    # interrupt_ground_collision fires only 1 km below the surface (the margin keeps
+    # lift-off, at h = 0, clear of it), and Stage 2's crash event fires only on a
+    # downward crossing of the surface. A Stage 1 that ends between the two used to
+    # hand Stage 2 a state underground, which neither caught: under the exponential
+    # atmosphere the vehicle braked to v = 0 there and the integrator crawled for
+    # ever (2026-12-04, A_apollo at gamma_p = 1.517 rad: separation at h = -629 m).
+    below = np.nonzero(sol_coast.y[1] < c.R_EARTH)[0]
+    if below.size:
+        return merged(t_meco, None, True, float(sol_coast.t[below[0]]))
 
     return merged(t_meco, float(sol_coast.t[-1]), False, None)
 
