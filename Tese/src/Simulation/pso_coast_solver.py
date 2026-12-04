@@ -109,6 +109,8 @@ _MAX_STEP = 10.0
 
 # Per-generation PSO convergence history (same format as LAST_PSO_HISTORY).
 LAST_PSO_COAST_HISTORY = None
+# COAST_REFINE only: swarm vs refined J and point of the last run (None otherwise).
+LAST_COAST_REFINE = None
 
 CRASH_PENALTY = 1e20
 
@@ -1183,6 +1185,49 @@ class CoastPSOProblem:
 
 
 # ===========================================================================
+# Local refinement of the swarm's point (COAST_REFINE)
+# ===========================================================================
+
+_OPEN_LOOP_MODES = ("gravity_turn", "linear_tangent", "bilinear_tangent", "cpr",
+                    "exp_shooting")
+
+
+def _refine_local(x0, f0, lb, ub, verbose=True):
+    """Nelder-Mead on the swarm's objective from its best point, inside the box. The
+    variables are scaled to [0, 1] (they span seconds, percent and radians) and the
+    swarm point is kept unless the refined one beats it."""
+    from scipy.optimize import minimize
+    global LAST_COAST_REFINE
+    lo, span = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float) - np.asarray(lb, dtype=float)
+    prob, n_eval = CoastPSOProblem(), [0]
+
+    def f(z):
+        n_eval[0] += 1
+        return prob.fitness(np.clip(lo + span * z, lo, lo + span))[0]
+
+    t0, z0 = time.time(), (np.asarray(x0, dtype=float) - lo) / span
+    n = len(z0)
+    # A small simplex: the swarm point sits in a narrow valley, and the default one
+    # (5 % of each coordinate) starts far outside it.
+    simplex = np.vstack([z0] + [z0 + (1e-3 if z0[i] < 0.5 else -1e-3) * np.eye(n)[i]
+                                for i in range(n)])
+    res = minimize(f, z0, method="Nelder-Mead", bounds=[(0.0, 1.0)] * n,
+                   options={"maxfev": int(sim_params.COAST_REFINE_MAX_EVALS),
+                            "initial_simplex": simplex, "adaptive": True,
+                            "xatol": 1e-10, "fatol": 1e-10})
+    x = np.clip(lo + span * res.x, lo, lo + span)
+    kept = bool(res.fun < f0)
+    LAST_COAST_REFINE = {'J_swarm': float(f0), 'J_refined': float(res.fun),
+                         'x_swarm': [float(v) for v in x0], 'n_evaluations': n_eval[0],
+                         'kept': kept}
+    if verbose:
+        print(f"\n[coast refine] Nelder-Mead, {n_eval[0]} ascents, {time.time() - t0:.1f}s: "
+              f"J' {f0:.6f} -> {res.fun:.6f} "
+              f"({'refined point kept' if kept else 'swarm point kept'})")
+    return ([float(v) for v in x], float(res.fun)) if kept else (list(x0), float(f0))
+
+
+# ===========================================================================
 # PSO runner
 # ===========================================================================
 
@@ -1196,7 +1241,10 @@ def run_pso_coast_optimization(verbose=True):
     optimal_params : list  [delta_tc, delta_tr_pct, coast_start_pct, gamma_p]
     J_optimal      : float  Best augmented objective value
     """
-    global LAST_PSO_COAST_HISTORY
+    global LAST_PSO_COAST_HISTORY, LAST_COAST_REFINE
+    LAST_COAST_REFINE = None
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("pso_coast")
 
     n_particles = sim_params.PSO_COAST_N_PARTICLES
     n_gen       = sim_params.PSO_COAST_MAX_GENERATIONS
@@ -1273,6 +1321,10 @@ def run_pso_coast_optimization(verbose=True):
             print(f"\n[PSO coast] Finished in {time.time() - t_start:.1f}s")
             print(f"  Best J' = {best_f:.4f}")
             _print_coast_solution(best_x, best_f)
+
+        if (getattr(sim_params, "COAST_REFINE", False)
+                and sim_params.GUIDANCE_MODE in _OPEN_LOOP_MODES):
+            best_x, best_f = _refine_local(best_x, best_f, lb, ub, verbose)
 
         return best_x, best_f
 

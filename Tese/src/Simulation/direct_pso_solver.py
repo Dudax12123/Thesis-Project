@@ -626,6 +626,8 @@ def run_direct_optimization(verbose=True):
     """The direct architecture's optimiser, as DIRECT_OPTIMIZER selects it."""
     global LAST_DIRECT_GRID, LAST_DIRECT_N_EVALUATIONS, LAST_DIRECT_REFINE
     method = getattr(sim_params, "DIRECT_OPTIMIZER", "pso")
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("direct")
     LAST_DIRECT_REFINE = None
     if open_loop_constants() and method != "pso":
         raise ValueError("DIRECT_OPEN_LOOP_CONSTANTS needs DIRECT_OPTIMIZER = 'pso': "

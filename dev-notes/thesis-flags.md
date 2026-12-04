@@ -690,3 +690,16 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
   note), segmented section, gt_apogee rows; abstract l. 21; Ch 7 l. 27, 111, 158; "reference" wording in Ch 6 and App. A.
 - **T80. Unused figure files**: `architecture_arc_structures.png`, `arch_waterfall.png`. Table tab:case_summary width
   not checked (no LaTeX here).
+- **T81. First-stage constants need their own bounds (Case C).** The second-stage bounds exclude the gravity turn
+  (theta_i <= 70 deg, eta <= 0.9; the vehicle is at 87 to 89.5 deg after the kick). Flown: CPR 0.02 to 1 deg/s; theta_i
+  45 to 89, theta_f -20 to 70 deg; eta 0.1 to 0.995; a 0.8 to 1.8 rad, b -0.05 to 0.005 1/s. Needs rows in Ch. 5's table.
+- **T82. gamma_p is nearly redundant beside c1** (Q-2 still open): along an exponential first stage, 0.5 mrad of gamma_p
+  moves the propellant by 0.1 kg. Kept as a variable, as the text has it.
+- **T83. Refinement of c1 is not described.** Ch. 4 has the gamma_p continuation only; the code adds a compass search
+  over gamma_p and c1.
+- **T84. Coast bound set to 2000 s** for A, C and D (`BASELINE_CH5`); the last Chapter 6 set used up to 5000 s.
+- **T85. Case B search method.** The gravity turn and Apollo use the grid (two variables); check the text. The
+  peg_new grid minimises the same four-term J; Ch. 4 describes a propellant-only cost for a law-terminated cutoff.
+- T73 is closed in code (2026-12-03, uncommitted): `STAGE1_LAW`, `Simulation/stage1_law.py`. T76: the suite flies 280 km.
+- **T86. The coast bound decides some refined extremals.** C_gravity_turn and D2 (token starts) run to the 2000 s bound,
+  as the 500 km references did; the text must say the bound is active. D1 ends at a 1456 s coast where solves crash.

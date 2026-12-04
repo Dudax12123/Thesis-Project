@@ -579,6 +579,97 @@ def build_matrix():
 
 
 # =========================================================================
+#  The Chapter 5 set: Ascent Cases A to D (thesis Section 5.4)
+# =========================================================================
+
+OPEN_LOOP_LAWS = ["cpr", "linear_tangent", "bilinear_tangent", "exp_shooting"]
+CLOSED_LOOP_LAWS = ["apollo", "peg_new"]
+
+# Section 4.3.1: the references' five seeds.
+CH5_SEEDS = [1, 2, 3, 4, 42]
+
+# The common ascent of Section 5.4.1 and the settings of its searches. Every setting
+# the thesis names is pinned here rather than left to the config.
+BASELINE_CH5 = {
+    **BASELINE,
+    "ENABLE_EARTH_ROTATION": False, "INCLUDE_PSEUDO_FORCES": False,
+    "COMPUTE_CROSS_HEADING_COUNTER_FORCE": False,
+    "TARGET_ORBITAL_ALTITUDE": 280e3,
+    "FAIRING_JETTISON_MODE": "altitude", "ALT_NO_ATMOSPHERE": 65e3,
+    "TIME_TO_START_KICK": 7.5,
+    # The drag polar and the nozzle deficit act in both stages: the exponential
+    # atmosphere has no cut-off.
+    "STAGE2_DRAG": True, "THRUST_2_MODE": "pressure",
+    "STAGE1_LAW": "gravity_turn",
+    "INDIRECT_PMP_TRANSVERSALITY": "duration_stationarity",
+    "INDIRECT_PMP_STAGE2_FRAME": "rotating_pseudo_forces",
+    # A and B at 250x1000, C and D at 750x1500.
+    "PSO_COAST_N_PARTICLES": 250, "PSO_COAST_MAX_GENERATIONS": 1000,
+    "PSO_DIRECT_N_PARTICLES": 250, "PSO_DIRECT_MAX_GENERATIONS": 1000,
+    "PSO_N_PARTICLES": 750, "PSO_MAX_GENERATIONS": 1500,
+    # One coast bound for A, C and D, so that A and C differ in the steering alone.
+    "PSO_COAST_LB": [0.0, 0.0, 0.0, 1.50],
+    "PSO_COAST_UB": [2000.0, 100.0, 100.0, 1.57],
+    "PSO_LB": [-1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 1.50],
+    "PSO_UB": [1.0, 1.0, 1.0, 2000.0, 100.0, 100.0, 1.57],
+    "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
+    "COAST_REFINE": True,                    # open-loop laws only (Section 4.3.4)
+    "DIRECT_REFINE": True, "DIRECT_REFINE_MAX_EVALS": 4000,
+}
+
+
+def build_chapter5():
+    """The 21 flights of Section 5.4: seven second-stage laws in A, seven in B, five
+    first-stage laws in C, two models in D."""
+    cases = []
+
+    def add(name, factor, **overrides):
+        cases.append(dict(name=name, section="5.4", factor=factor, overrides=overrides))
+
+    laws = ["gravity_turn"] + OPEN_LOOP_LAWS + CLOSED_LOOP_LAWS
+    for law in laws:
+        add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast")
+    for law in laws:
+        if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
+            search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
+        else:                                # one or two variables: nested grid + Brent
+            search = {"DIRECT_OPTIMIZER": "grid_brent", "DIRECT_REFINE": False,
+                      "DIRECT_OPEN_LOOP_CONSTANTS": False,
+                      "DIRECT_LAW_TERMINATED_CUTOFF": law == "peg_new"}
+        add("B_" + law, "case_B", GUIDANCE_MODE=law, COAST_METHOD="direct", **search)
+    for law in ["gravity_turn"] + OPEN_LOOP_LAWS:
+        add("C_" + law, "case_C", GUIDANCE_MODE="indirect_pmp", STAGE1_LAW=law)
+    # D re-searches C_gravity_turn under another model. INCLUDE_DRAG=False is the
+    # no-atmosphere switch: drag, lift, back-pressure and fairing all go.
+    add("D1_rotation", "case_D", GUIDANCE_MODE="indirect_pmp", ENABLE_EARTH_ROTATION=True,
+        INCLUDE_PSEUDO_FORCES=True, COMPUTE_CROSS_HEADING_COUNTER_FORCE=True)
+    add("D2_no_atmosphere", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False)
+    return cases
+
+
+SUITES = {"results_matrix": "the 22 cases of build_matrix",
+          "chapter5": "the 21 flights of Section 5.4, at their own budgets"}
+SUITE = "results_matrix"
+
+
+def set_suite(name):
+    """Select the run set; the default output root follows it."""
+    global SUITE, OUTPUT_DIR
+    if name not in SUITES:
+        raise SystemExit("unknown suite %r — known: %s" % (name, ", ".join(SUITES)))
+    SUITE = name
+    OUTPUT_DIR = _HERE / "Output" / name
+
+
+def suite_baseline():
+    return BASELINE_CH5 if SUITE == "chapter5" else BASELINE
+
+
+def suite_cases():
+    return build_chapter5() if SUITE == "chapter5" else build_matrix()
+
+
+# =========================================================================
 #  Worker — one case, in this process
 # =========================================================================
 
@@ -601,6 +692,14 @@ def _apply(sim_params, overrides):
 def _architecture(sim_params):
     """The dispatch level actually in force, in main.py's precedence order."""
     return run_record.architecture(sim_params)
+
+
+def _refine_extra(refine):
+    """The swarm point a local refinement started from, for the archive (empty when
+    the run was not refined)."""
+    if not refine:
+        return {}
+    return {'refine_' + k: v for k, v in refine.items()}
 
 
 def _dispatch(sim_params, case=None):
@@ -687,7 +786,8 @@ def _dispatch(sim_params, case=None):
         params, J = run_pso_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result = run_indirect_full(params, verbose=True)
         return (time_a, data, thrust, alpha, result, J, ips.LAST_PSO_HISTORY,
-                {'decision_vector': [float(v) for v in params]})
+                {'decision_vector': [float(v) for v in params],
+                 'stage1_law': str(sim_params.STAGE1_LAW)})
 
     if arch == "pso_coast":
         from Simulation.pso_coast_solver import (run_pso_coast_optimization,
@@ -696,7 +796,8 @@ def _dispatch(sim_params, case=None):
         params, J = run_pso_coast_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result, _, _ = run_pso_coast_full(params, verbose=True)
         return (time_a, data, thrust, alpha, result, J, pcs.LAST_PSO_COAST_HISTORY,
-                {'decision_vector': [float(v) for v in params]})
+                {'decision_vector': [float(v) for v in params],
+                 **_refine_extra(pcs.LAST_COAST_REFINE)})
 
     if arch == "reference_track":
         # No search: the reference cache supplies the plan and peg_new ends both
@@ -714,7 +815,8 @@ def _dispatch(sim_params, case=None):
         import Simulation.direct_pso_solver as dps
         params, J = run_direct_optimization(verbose=True)
         time_a, data, thrust, alpha, _, result, _, _ = run_pso_direct_full(params, verbose=True)
-        extra = {'decision_vector': [float(v) for v in params]}
+        extra = {'decision_vector': [float(v) for v in params],
+                 **_refine_extra(dps.LAST_DIRECT_REFINE)}
         # grid_brent: the whole landscape it searched, which no re-run can recover
         # without paying for it again.
         for k, v in (dps.LAST_DIRECT_GRID or {}).items():
@@ -810,7 +912,7 @@ def _select_case(name, swarm_extremal=False):
     seed, refined offline afterwards). Refused for a case that has none, where
     the flag would silently change nothing.
     """
-    cases = {c['name']: c for c in build_matrix()}
+    cases = {c['name']: c for c in suite_cases()}
     if name not in cases:
         raise SystemExit("unknown case %r — known: %s" % (name, ", ".join(sorted(cases))))
     case = cases[name]
@@ -827,7 +929,7 @@ def run_case(name, smoke=False, budget=None, sets=None, swarm_extremal=False):
     case = _select_case(name, swarm_extremal)
 
     from Input_File import simulation_parameters as sim_params
-    _apply(sim_params, BASELINE)
+    _apply(sim_params, suite_baseline())
     _apply(sim_params, case['overrides'])
     if smoke:
         tracked_cache = sim_params.PMP_REFERENCE_CACHE
@@ -911,7 +1013,7 @@ def _rows_for_csv(rows_run, root):
     """
     fresh = {row.get('case'): row for row in rows_run if row.get('case')}
     merged = []
-    for case in build_matrix():
+    for case in suite_cases():
         name = case['name']
         if name in fresh:
             merged.append(fresh[name])
@@ -927,6 +1029,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--case", help="run a single case in this process")
+    parser.add_argument("--suite", choices=list(SUITES), default="results_matrix",
+                        help="; ".join("%s: %s" % kv for kv in SUITES.items())
+                             + ". Output goes to Output/<suite> unless --out is given")
     parser.add_argument("--only",
                         help="comma-separated substring filter over case names "
                              "(e.g. gt_,peg_ for sections 6.2 and 6.3)")
@@ -958,6 +1063,7 @@ def main():
         raise SystemExit("--smoke and --budget both set the PSO budget; pick one.")
     budget = _parse_budget(args.budget) if args.budget else None
     sets = _parse_sets(args.set)
+    set_suite(args.suite)
     if args.out:
         _set_output_dir(args.out)
 
@@ -966,7 +1072,7 @@ def main():
                  swarm_extremal=args.swarm_extremal)
         return
 
-    cases = build_matrix()
+    cases = suite_cases()
     if args.only:
         wanted = [s for s in args.only.split(",") if s]
         cases = [c for c in cases if any(s in c['name'] for s in wanted)]
@@ -989,7 +1095,8 @@ def main():
     for i, case in enumerate(cases, 1):
         name = case['name']
         print("\n[%d/%d] %s  (§%s)" % (i, len(cases), name, case['section']))
-        cmd = [sys.executable, str(Path(__file__).resolve()), "--case", name]
+        cmd = [sys.executable, str(Path(__file__).resolve()), "--suite", SUITE,
+               "--case", name]
         if args.smoke:
             cmd.append("--smoke")
         if args.budget:

@@ -56,6 +56,7 @@ from Guidance.indirect_pmp_guidance import (
     compute_hamiltonian,
 )
 import Simulation.rocket_ascent as ra
+import Simulation.stage1_law as stage1_law
 import Simulation.penalty_schedule as penalty_schedule
 from Simulation.penalty_schedule import penalty as _penalty
 from Auxiliary import earth_rotation as earth_rot
@@ -428,7 +429,7 @@ _event_crash.direction = -1
 
 def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
                              delta_tc, delta_tr_pct, coast_start_pct,
-                             gamma_p, verbose=False):
+                             gamma_p, *c1, verbose=False):
     """
     Two-phase trajectory simulation for a single PSO particle evaluation.
 
@@ -456,6 +457,8 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
     delta_tr_pct    : float   Stage-2 burn as % of T_MAX_2 [%] (bounds: [0, 100])
     coast_start_pct : float   Coast start as % of burn time [%] (bounds: [0, 100])
     gamma_p         : float   Pitch maneuver (kick) angle [rad] (bounds: [1.50, 1.57])
+    c1              : float   Constants of STAGE1_LAW (none for the gravity turn;
+                              Simulation/stage1_law.py)
     verbose         : bool    If True, print intermediate results
 
     Returns
@@ -498,7 +501,6 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
     # "rotating_pseudo_forces" form, and only with the run switch on -- tied to
     # the switch the driving solver set, never read off the config alone.
     pf2 = _stage2_pseudo_forces() and bool(ra._PSEUDO_FORCES_THIS_RUN)
-    kick_angle = gamma_p - np.pi / 2.0   # maps [1.50, 1.57] -> [-0.071, -0.001] rad
 
     # Normalize the initial costate vector to unit norm. The trajectory depends
     # only on the costate DIRECTION (the control law and linear costate ODEs are
@@ -510,7 +512,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
         lambda0_r, lambda0_v, lambda0_g
     )
 
-    t2_start, state2_init, t_meco, t_stage1, y_stage1, crashed = ra.run_stage1(kick_angle)
+    t2_start, state2_init, t_meco, t_stage1, y_stage1, crashed = stage1_law.run_stage1(gamma_p, c1)
 
     if crashed:
         return {
@@ -897,27 +899,35 @@ class IndirectTPBVPProblem:
     """
     User-defined problem (UDP) for PyGMO's PSO algorithm.
 
-    Decision vector  x (7 variables):
+    Decision vector  x (7 variables, plus the constants c1 of STAGE1_LAW):
         [lambda0_r, lambda0_v, lambda0_g, delta_tc, delta_tr_pct,
-         coast_start_pct, gamma_p]
+         coast_start_pct, gamma_p, *c1]
 
     Objective: minimise J' (augmented objective, Eq. 39).
     """
 
     def fitness(self, x):
-        (lambda0_r, lambda0_v, lambda0_g,
-         delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = _to_costate_box(x)
-        result = run_indirect_trajectory(
-            lambda0_r, lambda0_v, lambda0_g,
-            delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
-        )
-        return [compute_augmented_objective(result)]
+        x = _to_costate_box(x)
+        # Two failures cost the particle, not the swarm: costates that overflow on a
+        # flight deep in the atmosphere (2026-12-03), and, under a steered Stage 1, an
+        # event whose bracketing fails (brentq's ValueError). Any other exception is
+        # a fault and stops the run.
+        try:
+            J = compute_augmented_objective(run_indirect_trajectory(*x))
+        except OverflowError:
+            return [CRASH_PENALTY]
+        except ValueError as exc:
+            if stage1_law.law() == "gravity_turn" or "different signs" not in str(exc):
+                raise
+            return [CRASH_PENALTY]
+        return [J if np.isfinite(J) else CRASH_PENALTY]
 
     def get_bounds(self):
+        c1_lb, c1_ub = stage1_law.bounds()
         if _costate_angles():
-            return ([-np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]),
-                    [np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]))
-        return (sim_params.PSO_LB, sim_params.PSO_UB)
+            return ([-np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]) + c1_lb,
+                    [np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]) + c1_ub)
+        return (list(sim_params.PSO_LB) + c1_lb, list(sim_params.PSO_UB) + c1_ub)
 
     def get_nobj(self):
         return 1
@@ -1065,7 +1075,7 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None):
     Returns
     -------
     optimal_params : list  [lambda0_r, lambda0_v, lambda0_g, delta_tc,
-                             delta_tr_pct, coast_start_pct, gamma_p]
+                             delta_tr_pct, coast_start_pct, gamma_p, *c1]
     J_optimal      : float  Best augmented objective value achieved
     """
     n_particles = sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles)
@@ -1216,7 +1226,7 @@ def run_indirect_full(optimal_params, verbose=True):
 
     Parameters
     ----------
-    optimal_params : list/tuple  7-element vector from ``run_pso_optimization``
+    optimal_params : list/tuple  vector (7, plus c1) from ``run_pso_optimization``
     verbose        : bool
 
     Returns
@@ -1229,7 +1239,8 @@ def run_indirect_full(optimal_params, verbose=True):
     result      : dict     Same as ``run_indirect_trajectory`` return value
     """
     (lambda0_r, lambda0_v, lambda0_g,
-     delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = optimal_params
+     delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = optimal_params[:7]
+    c1 = [float(v) for v in optimal_params[7:]]   # STAGE1_LAW constants
 
     # Match run_indirect_trajectory: the trajectory uses the unit-norm costates.
     lambda0_r, lambda0_v, lambda0_g = _normalize_costates(
@@ -1238,10 +1249,9 @@ def run_indirect_full(optimal_params, verbose=True):
 
     ra.set_pseudo_forces_for_run(_stage1_pseudo_forces())   # see run_indirect_trajectory
     pf2 = _stage2_pseudo_forces() and bool(ra._PSEUDO_FORCES_THIS_RUN)
-    kick_angle = gamma_p - np.pi / 2.0
 
     # --- Stage 1 ---
-    t2_start, state2_init, t_meco, t_stage1, y_stage1, crashed = ra.run_stage1(kick_angle)
+    t2_start, state2_init, t_meco, t_stage1, y_stage1, crashed = stage1_law.run_stage1(gamma_p, c1)
 
     if crashed:
         raise RuntimeError("Stage 1 crashed during full-trajectory plotting run.")
@@ -1415,7 +1425,7 @@ def run_indirect_full(optimal_params, verbose=True):
     # Also return the result dict (for transversality / objective info)
     result = run_indirect_trajectory(
         lambda0_r, lambda0_v, lambda0_g,
-        delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
+        delta_tc, delta_tr_pct, coast_start_pct, gamma_p, *c1,
         verbose=verbose,
     )
 
@@ -1453,7 +1463,7 @@ def run_indirect_full(optimal_params, verbose=True):
 def _print_solution(x, J_prime):
     """Pretty-print the optimal PSO solution."""
     (lambda0_r, lambda0_v, lambda0_g,
-     delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = x
+     delta_tc, delta_tr_pct, coast_start_pct, gamma_p) = x[:7]
     # The trajectory uses the unit-norm costates; report those (the raw PSO
     # values only matter through their direction).
     n_lr, n_lv, n_lg = _normalize_costates(lambda0_r, lambda0_v, lambda0_g)
@@ -1465,6 +1475,8 @@ def _print_solution(x, J_prime):
     print(f"  Burn %        = {delta_tr_pct:.2f} %  of T_max = {_T_MAX_2:.1f} s")
     print(f"  Coast start % = {coast_start_pct:.2f} %")
     print(f"  Pitch angle   = {np.rad2deg(gamma_p):.4f} deg  ({gamma_p:.6f} rad)")
+    if len(x) > 7:
+        print(f"  Stage-1 law   = {stage1_law.law()}, c1 = {[float(v) for v in x[7:]]} (rad, s)")
     print(f"  J_prime       = {J_prime:.4f}")
 
     # Verify final trajectory

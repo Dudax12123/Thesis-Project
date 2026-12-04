@@ -243,6 +243,8 @@ def _save_cache(path, key, time_full, data_full, alpha_full, source=None,
 def _run_pmp_reference(verbose):
     """Run the indirect-PMP PSO + dense re-run. Requires PyGMO.
     Returns (time_full, data_full, alpha_full, decision_vector)."""
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("the PMP reference cache")
     import Simulation.indirect_pso_solver as ips
     n_particles, n_gen = _reference_pso_settings()
     if verbose:

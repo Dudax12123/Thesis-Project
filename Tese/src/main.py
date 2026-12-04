@@ -786,8 +786,11 @@ def execute():
         print("\n" + "="*60)
         print("INDIRECT PMP — PSO TRAJECTORY OPTIMISATION")
         print("="*60)
-        print("  Optimising 7 variables: λ₀_r, λ₀_v, λ₀_γ, Δt_c,")
-        print("  Δt_r%, coast_start%, γ_p  (see Table 6 of paper)")
+        from Simulation import stage1_law
+        _n_c1 = stage1_law.n_constants()
+        print(f"  Optimising {7 + _n_c1} variables: λ₀_r, λ₀_v, λ₀_γ, Δt_c,")
+        print("  Δt_r%, coast_start%, γ_p  (see Table 6 of paper)"
+              + (f" + c1 of {stage1_law.law()}" if _n_c1 else ""))
         print("="*60)
 
         # Suppress event prints during PSO (thousands of trajectory evals)

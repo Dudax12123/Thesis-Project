@@ -56,7 +56,11 @@ sys.path.insert(0, str(SRC))
 from Input_File import simulation_parameters as sp  # noqa: E402
 import run_results_matrix as rrm  # noqa: E402
 
-rrm._apply(sp, rrm.BASELINE)
+# The suite's baseline has to be in force before the solver is imported, so --suite is read here.
+_pre = argparse.ArgumentParser(add_help=False)
+_pre.add_argument("--suite", choices=list(rrm.SUITES), default="results_matrix")
+rrm.set_suite(_pre.parse_known_args()[0].suite)
+rrm._apply(sp, rrm.suite_baseline())
 rrm._apply(sp, {"GUIDANCE_MODE": "indirect_pmp",
                 "INDIRECT_PMP_TRANSVERSALITY": "duration_stationarity",
                 "EVENTS_PRINT": False, "INTERRUPTS_PRINT": False})
@@ -65,12 +69,14 @@ from Auxiliary import constants as c  # noqa: E402
 from Auxiliary import rocket_specs as rs  # noqa: E402
 from Auxiliary import earth_rotation as earth_rot  # noqa: E402
 import Simulation.indirect_pso_solver as ips  # noqa: E402
+import Simulation.stage1_law as stage1_law  # noqa: E402
 
 OUT = SRC / "Output" / "pmp_refine"
 REFINE_JSON = OUT / "pmp_refine_20260913_170035.json"
 T_MAX = ips._T_MAX_2
 M_PROP_2 = float(rs.M_PROP_2)
 R_T = c.R_EARTH + sp.TARGET_ORBITAL_ALTITUDE
+C1 = []      # constants of STAGE1_LAW of the point being flown (none for the gravity turn)
 V_T = None   # the solver's terminal speed target, set in main() once the frame is chosen
 DC_LB, DC_UB = float(sp.PSO_LB[3]), float(sp.PSO_UB[3])
 GP_LB, GP_UB = float(sp.PSO_LB[6]), float(sp.PSO_UB[6])
@@ -86,16 +92,17 @@ POLISH_OUT = SRC / "Output" / "pmp_polish"
 # configuration (a rotating start crashes on a non-rotating Earth), and the archive written
 # from it would record a configuration it was never searched under.
 ENVIRONMENT_KEYS = ("INCLUDE_DRAG", "ENABLE_EARTH_ROTATION", "INCLUDE_PSEUDO_FORCES",
-                    "THRUST_1_MODE", "ISP_1_MODE")
+                    "THRUST_1_MODE", "ISP_1_MODE", "TARGET_ORBITAL_ALTITUDE")
 # Younger switches: an archive that predates them flew the default.
-ENVIRONMENT_KEYS_DEFAULTED = (("STAGE2_DRAG", False), ("THRUST_2_MODE", "vacuum"))
+ENVIRONMENT_KEYS_DEFAULTED = (("STAGE2_DRAG", False), ("THRUST_2_MODE", "vacuum"),
+                              ("STAGE1_LAW", "gravity_turn"))
 
 
 def x_from(u, gp):
     a, b, d1, dc, d3 = u
     T = d1 + d3
     return [np.sin(b), np.cos(b) * np.cos(a), np.cos(b) * np.sin(a),
-            dc, 100.0 * T / T_MAX, 100.0 * d1 / T, gp]
+            dc, 100.0 * T / T_MAX, 100.0 * d1 / T, gp, *C1]
 
 
 def u_from_x(x):
@@ -120,7 +127,14 @@ def fly(u, gp, strict=True):
         return None
     with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        res = ips.run_indirect_trajectory(*x_from(u, gp))
+        try:
+            res = ips.run_indirect_trajectory(*x_from(u, gp))
+        except OverflowError:
+            return None
+        except ValueError as exc:
+            if not C1 or "different signs" not in str(exc):
+                raise
+            return None              # a steered Stage 1 whose event bracketing failed
     return None if res["crashed"] else res
 
 
@@ -181,6 +195,15 @@ RES_SCALE = np.array([1000.0, 10.0, 0.1, 1.0, 1.0])
 TOL_PHYS = np.array([1.0, 0.01, 1e-4, 0.05, 0.05])
 
 
+# Stop a solve once every residual is within this fraction of TOL_PHYS (0: run LM to its own
+# end, as the 500 km references were refined; those solves ran to their cap though converged).
+STOP_AT = 0.2 if rrm.SUITE == "chapter5" else 0.0
+
+
+class _Converged(Exception):
+    """Raised with the scaled step z that met STOP_AT."""
+
+
 def _raw_residual(u, gp):
     res = fly(u, gp)
     if res is None:
@@ -191,6 +214,22 @@ def _raw_residual(u, gp):
 
 
 def newton(u0, gp, max_nfev=400, h=1e-2):
+    """``_newton``, restarted from its endpoint with smaller difference steps when it stalls
+    short of TOL_PHYS (chapter5 suite only)."""
+    out = _newton(u0, gp, max_nfev, h)
+    if not STOP_AT:
+        return out
+    for hk in (1e-3, 1e-4, 1e-2):
+        if out[4] or out[2] is None or np.max(np.abs(out[1])) > 1e4:
+            break
+        nxt = _newton(out[0], gp, max_nfev, hk)
+        if nxt[2] is None or np.max(np.abs(nxt[1])) >= np.max(np.abs(out[1])):
+            continue
+        out = nxt[:3] + (out[3] + nxt[3],) + nxt[4:]
+    return out
+
+
+def _newton(u0, gp, max_nfev=400, h=1e-2):
     """Levenberg-Marquardt on the square system at fixed gamma_p.
 
     Returns (u, r, res, n_evaluations, converged, coast_free), r in units of TOL_PHYS. If
@@ -209,7 +248,12 @@ def newton(u0, gp, max_nfev=400, h=1e-2):
             uu = base.copy()
             uu[idx] = base[idx] + z * S[idx]
             raw, _ = _raw_residual(uu, gp)
-            return np.full(len(rows), 1e3) if raw is None else raw[rows] / RES_SCALE[rows]
+            if raw is None:
+                return np.full(len(rows), 1e3)
+            in_bounds = DC_LB <= uu[3] <= DC_UB
+            if STOP_AT and in_bounds and np.all(np.abs(raw[rows]) <= STOP_AT * TOL_PHYS[rows]):
+                raise _Converged(np.array(z, dtype=float))
+            return raw[rows] / RES_SCALE[rows]
 
         def jac(z, f=f, n=len(idx)):
             J = np.zeros((n, n))
@@ -219,11 +263,15 @@ def newton(u0, gp, max_nfev=400, h=1e-2):
                 J[:, j] = (f(z + e) - f(z - e)) / (2 * h)
             return J
 
-        sol = least_squares(f, np.zeros(len(idx)), jac=jac, method="lm",
-                            xtol=1e-12, ftol=1e-12, max_nfev=max_nfev)
-        nfev += int(sol.nfev)
+        try:
+            sol = least_squares(f, np.zeros(len(idx)), jac=jac, method="lm",
+                                xtol=1e-12, ftol=1e-12, max_nfev=max_nfev)
+            z = sol.x
+            nfev += int(sol.nfev)
+        except _Converged as done:
+            z = done.args[0]
         u = base.copy()
-        u[idx] = base[idx] + sol.x * S[idx]
+        u[idx] = base[idx] + z * S[idx]
         if coast_free and not (DC_LB <= u[3] <= DC_UB):
             u[3] = min(max(u[3], DC_LB), DC_UB)
             coast_free = False
@@ -304,7 +352,64 @@ def _coast_condition_ok(u, res, coast_free):
     return res["H_coast_end"] <= 0.0 if u[3] >= DC_UB else res["H_coast_end"] >= 0.0
 
 
-def polish(label, u0, gp0, span, step, max_nfev=400, max_nfev_cont=200):
+def search_c1(best, step_gp, step_frac, halvings, max_nfev, tol_kg=0.5,
+              max_solves=300):
+    """Hooke-Jeeves over p = [gamma_p, c1] from the best converged extremal: each trial re-solves
+    the square system from the current one, so every point compared is an extremal. Steps start
+    at ``step_gp`` and ``step_frac`` of each constant's range and are halved ``halvings`` times.
+    A move must gain ``tol_kg``, so a flat direction (gamma_p beside c1) is not followed to its
+    bound, and the search stops at ``max_solves``. Updates ``best`` and the module's C1. Returns
+    the trials."""
+    global C1
+    c_lb, c_ub = (np.array(v) for v in stage1_law.bounds())
+    lo, hi = np.r_[GP_LB, c_lb], np.r_[GP_UB, c_ub]
+    h = np.r_[step_gp, step_frac * (c_ub - c_lb)]
+    p, trials = np.r_[best["gp"], C1], []
+
+    def attempt(q):
+        global C1
+        if np.any(q < lo) or np.any(q > hi):
+            return False
+        keep, C1 = C1, [float(v) for v in q[1:]]
+        un, rn, resn, _nf, ok, cf = newton(best["u"], q[0], max_nfev=max_nfev)
+        ok = bool(ok and _coast_condition_ok(un, resn, cf))
+        trials.append(([float(v) for v in q], ok, prop_left(un), bool(cf), float(un[3]),
+                       float(un[4]), float(np.max(np.abs(rn)))))
+        if ok and prop_left(un) > best["prop"] + tol_kg:
+            best.update(prop=prop_left(un), gp=float(q[0]), u=un.copy(), res=resn, cf=cf, c1=C1)
+            return True
+        C1 = keep
+        return False
+
+    k = 0
+    while k <= halvings and len(trials) < max_solves:
+        p0 = p.copy()
+        for i in range(len(p)):
+            for sgn in (1.0, -1.0):
+                q = p.copy()
+                q[i] += sgn * h[i]
+                if attempt(q):
+                    p = q
+                    break
+        if np.array_equal(p, p0):
+            h, k = h / 2.0, k + 1
+        elif attempt(2 * p - p0):          # pattern move along the cycle's net step
+            p = 2 * p - p0
+        print(f"    c1 search: {len(trials)} solves, step level {k}, gamma_p {p[0]:.6f}, "
+              f"c1 {[round(float(v), 6) for v in p[1:]]} | prop left {best['prop']:.2f} kg | "
+              f"coast {best['u'][3]:.1f} s | D3 {best['u'][4]:.3f} s", flush=True)
+    if k <= halvings:
+        print(f"  WARNING: c1 search stopped at {len(trials)} solves, before its last step level")
+    for name, v, a, b, hk in zip(stage1_law.LAWS[stage1_law.law()], p[1:], c_lb, c_ub, h[1:]):
+        if v - a < 2 * hk or b - v < 2 * hk:
+            print(f"  WARNING: {name} = {v:.6g} ends on its bound [{a:.6g}, {b:.6g}]")
+    return trials
+
+
+def polish(label, u0, gp0, span, step, max_nfev=400, max_nfev_cont=200, c1=(), c1_step=0.01,
+           c1_halvings=6):
+    global C1
+    C1 = [float(v) for v in c1]
     t0 = time.time()
     print(f"\n=== Polish from {label}")
     u, r, res, it, ok, cf = newton(u0, gp0, max_nfev=max_nfev)
@@ -328,14 +433,18 @@ def polish(label, u0, gp0, span, step, max_nfev=400, max_nfev_cont=200):
                 "outer": None, "outer_converged": False, "outer_coast_free": bool(cf),
                 "gamma_p_at_interval_edge": False, "trials": []}
     trials = []
-    best = {"prop": prop_left(u), "gp": gp0, "u": u.copy(), "res": res, "cf": cf}
+    best = {"prop": prop_left(u), "gp": gp0, "u": u.copy(), "res": res, "cf": cf, "c1": list(C1)}
     stopped_by = {}
 
     for direction in (-1.0, +1.0):
         uu, gp = u.copy(), gp0
+        gp_ok = gp0
         stopped_by[direction] = "span"
-        for _ in range(int(round(span / step))):
-            gp = gp + direction * step
+        # chapter5: a failed step is retried at half its length, up to five times.
+        n_half = 5 if STOP_AT else 0
+        ds, gp_end = step, gp0 + direction * span
+        while direction * (gp_end - gp) > 1e-9:
+            gp = gp + direction * min(ds, direction * (gp_end - gp))
             if not (GP_LB <= gp <= GP_UB):
                 stopped_by[direction] = "gamma_p bound"
                 break
@@ -351,33 +460,45 @@ def polish(label, u0, gp0, span, step, max_nfev=400, max_nfev_cont=200):
                   f"coast {un[3]:.1f} s | D3 {un[4]:.3f} s ({'free' if cfn else 'pinned'})"
                   + (f" | H_coast_end {resn['H_coast_end']:+.4f}" if resn is not None and not cfn else ""),
                   flush=True)
+            if not okn and n_half > 0:
+                gp, ds, n_half = gp_ok, ds / 2.0, n_half - 1
+                continue
             if not okn:
                 stopped_by[direction] = "solve failed"
                 break
-            uu = un
+            uu, gp_ok = un, gp
             if prop_left(un) > best["prop"]:
-                best = {"prop": prop_left(un), "gp": gp, "u": un.copy(), "res": resn, "cf": cfn}
+                best = {"prop": prop_left(un), "gp": gp, "u": un.copy(), "res": resn, "cf": cfn,
+                        "c1": list(C1)}
             elif prop_left(un) < best["prop"] - 50.0:
                 stopped_by[direction] = "past the optimum"
                 break
+
+    gp_sweep = best["gp"]
+    c1_trials = search_c1(best, step, c1_step, c1_halvings, max_nfev_cont) if C1 else []
 
     outer = report(f"{label}: best converged extremal along the gamma_p continuation",
                    best["u"], best["gp"], best["res"],
                    f"(coast {'free' if best['cf'] else 'pinned at its bound'}; sweeps stopped by: "
                    f"down {stopped_by[-1.0]}, up {stopped_by[+1.0]})")
+    degenerate = bool(best["u"][4] < 0.1 or best["u"][3] < 1.0)
+    if degenerate:
+        print(f"  WARNING: degenerate extremal, coast {best['u'][3]:.3f} s and last burn "
+              f"{best['u'][4]:.3f} s: nearly a single burn")
     ok2, cf2 = True, best["cf"]
     converged_gps = [gp0] + [t[0] for t in trials if t[1]]
-    at_edge = best["gp"] in (min(converged_gps), max(converged_gps)) and len(converged_gps) > 1
+    at_edge = gp_sweep in (min(converged_gps), max(converged_gps)) and len(converged_gps) > 1
     if at_edge:
         print("  WARNING: best extremal is the last converged point of a sweep -- the optimum may lie beyond")
     print(f"  polish wall time {time.time() - t0:.0f} s")
     return {"fixed_gamma_p": fixed, "fixed_converged": bool(ok), "fixed_coast_free": bool(cf),
             "outer": outer, "outer_converged": bool(ok2), "outer_coast_free": bool(cf2),
-            "gamma_p_at_interval_edge": bool(at_edge), "trials": trials}
+            "gamma_p_at_interval_edge": bool(at_edge), "trials": trials,
+            "degenerate": degenerate, "c1": best["c1"], "c1_trials": c1_trials}
 
 
 def load_start(path, case):
-    """(u, gamma_p, seed or None, description) from a --start path."""
+    """(u, gamma_p, c1, seed or None, description) from a --start path."""
     path = Path(path)
     if path.suffix == ".npz":
         with np.load(path, allow_pickle=False) as z:
@@ -397,24 +518,31 @@ def load_start(path, case):
                 if cfg.get(key) is not None and cfg[key] != getattr(sp, key):
                     raise SystemExit(f"{path} was flown with {key}={cfg[key]!r}, "
                                      f"--case {case} has {getattr(sp, key)!r}")
+        if len(x) != 7 + stage1_law.n_constants():
+            raise SystemExit(f"{path}: {len(x)} variables, --case {case} has "
+                             f"{7 + stage1_law.n_constants()}")
         u, gp = u_from_x(x)
-        return u, gp, seed, f"archive {path}"
+        return u, gp, x[7:], seed, f"archive {path}"
+    if stage1_law.n_constants():
+        raise SystemExit("a case with a steered first stage starts from an archive .npz")
     data = json.loads(path.read_text(encoding="utf-8"))
     if "u" in data:
         a, b, tc, tr, cs, gp = data["u"]
         T = tr / 100.0 * T_MAX
         d1 = cs / 100.0 * T
-        return np.array([a, b, d1, tc, T - d1]), float(gp), None, f"refined point {path}"
+        return np.array([a, b, d1, tc, T - d1]), float(gp), [], None, f"refined point {path}"
     if case in data and "x_raw" in data[case]:
         u, gp = u_from_x(data[case]["x_raw"])
         meta = data.get("_meta", {})
         seed = 42 if "seed 42" in str(meta.get("budget", "")) else None
-        return u, gp, seed, f"rounded printout {path}"
+        return u, gp, [], seed, f"rounded printout {path}"
     raise SystemExit(f"{path}: no decision_vector, u, or {case}.x_raw")
 
 
-def write_archive(u, gp, root, name, label, seed):
+def write_archive(u, gp, root, name, label, seed, c1=(), tags=None):
     """Re-fly an extremal densely and write the standard three-file archive."""
+    global C1
+    C1 = [float(v) for v in c1]
     from Archive import store
     saved_seed = sp.PSO_SEED
     if seed is not None:
@@ -425,19 +553,25 @@ def write_archive(u, gp, root, name, label, seed):
         warnings.simplefilter("ignore")
         t, d, thr, alpha, _t_ign, res = ips.run_indirect_full(x, verbose=False)
     saved = store.save_run(sp, t, d, thr, alpha, res, J=float(ips.compute_augmented_objective(res)),
-                           history=None, extra={"decision_vector": [float(v) for v in x]},
+                           history=None, extra={"decision_vector": [float(v) for v in x],
+                                  "stage1_law": str(sp.STAGE1_LAW)},
                            wall_clock=time.time() - t0, name=name, root=root,
                            source="dev-notes/pmp_swarm_polish.py", label=label,
-                           tags={"section": "6.4", "factor": "reference"}, verbose=False)
+                           tags=tags or {"section": "6.4", "factor": "reference"}, verbose=False)
     sp.PSO_SEED = saved_seed
     return saved
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    pmp_cases = [cs["name"] for cs in rrm.build_matrix()
+    pmp_cases = [cs["name"] for cs in rrm.suite_cases()
                  if cs["overrides"].get("GUIDANCE_MODE") == "indirect_pmp"]
-    ap.add_argument("--case", default="pmp_baseline", choices=pmp_cases,
+    ap.add_argument("--suite", choices=list(rrm.SUITES), default="results_matrix")
+    ap.add_argument("--c1-step", type=float, default=0.01,
+                    help="steered first stage: initial step of the c1 search, as a fraction of "
+                         "each constant's range")
+    ap.add_argument("--c1-halvings", type=int, default=6)
+    ap.add_argument("--case", default=pmp_cases[0], choices=pmp_cases,
                     help="results-matrix case whose configuration is applied")
     ap.add_argument("--start", action="append", default=[],
                     help="starting point: archive .npz, x JSON or refined-u JSON (repeatable)")
@@ -467,7 +601,7 @@ def main():
                     help="swarm only (diagnostic A/B runs)")
     ap.add_argument("--tag", default="", help="appended to the output file name")
     args = ap.parse_args()
-    cases = {cs["name"]: cs for cs in rrm.build_matrix()}
+    cases = {cs["name"]: cs for cs in rrm.suite_cases()}
     rrm._apply(sp, cases[args.case]["overrides"])
     if args.frame is not None:
         sp.INDIRECT_PMP_STAGE2_FRAME = args.frame
@@ -475,7 +609,7 @@ def main():
     if not (args.swarm or args.start or args.old_refine_starts):
         raise SystemExit("nothing to polish: pass --start, --old-refine-starts, or leave the swarm on")
     archive_root = Path(args.archive_out) if args.archive_out else POLISH_OUT / args.case
-    global V_T, DC_LB, DC_UB, GP_LB, GP_UB
+    global C1, V_T, DC_LB, DC_UB, GP_LB, GP_UB
     V_T = ips.terminal_speed_target(R_T)
     # Re-read the bounds after the case's overrides: pmp_vacuum carries its own
     # coast bound (PSO_UB, 2026-10-06), which the module-level values predate.
@@ -495,6 +629,7 @@ def main():
         hist = ips.LAST_PSO_HISTORY
         t_swarm = time.time() - t_start
         u_s, gp_s = u_from_x(best_x)
+        c1_s = C1 = [float(v) for v in best_x[7:]]
         print(f"\n[swarm] {t_swarm:.0f} s, best J' {best_f:.6f}, x = {list(map(float, best_x))}")
         results.update({
             "swarm": report("swarm best point", u_s, gp_s, fly(u_s, gp_s, strict=False)),
@@ -504,21 +639,24 @@ def main():
             {"gen": hist["gen"].tolist(), "gbest": hist["gbest"].tolist()}})
     starts = []
     for i, path in enumerate(args.start):
-        u_st, gp_st, seed_st, desc = load_start(path, args.case)
-        starts.append((f"start{i}", u_st, gp_st, seed_st, desc))
+        u_st, gp_st, c1_st, seed_st, desc = load_start(path, args.case)
+        C1 = c1_st
+        starts.append((f"start{i}", u_st, gp_st, c1_st, seed_st, desc))
         results[f"start{i}"] = {"path": str(path), "description": desc, "seed": seed_st,
                                 "point": report(f"start {i}: {desc}", u_st, gp_st,
                                                 fly(u_st, gp_st, strict=False))}
     if args.polish:
         if args.swarm:
             results["polish_swarm"] = polish("swarm best", u_s, gp_s, args.span, args.step,
-                                             args.max_nfev, args.max_nfev_cont)
-            starts.append(("swarm", u_s, gp_s, sp.PSO_SEED, "swarm run in this process"))
-        for key, u_st, gp_st, seed_st, desc in starts:
+                                             args.max_nfev, args.max_nfev_cont, c1_s,
+                                             args.c1_step, args.c1_halvings)
+            starts.append(("swarm", u_s, gp_s, c1_s, sp.PSO_SEED, "swarm run in this process"))
+        for key, u_st, gp_st, c1_st, seed_st, desc in starts:
             if key == "swarm":
                 continue
             results["polish_" + key] = polish(desc, u_st, gp_st, args.span, args.step,
-                                              args.max_nfev, args.max_nfev_cont)
+                                              args.max_nfev, args.max_nfev_cont, c1_st,
+                                              args.c1_step, args.c1_halvings)
         if args.old_refine_starts:
             refine = json.loads(REFINE_JSON.read_text(encoding="utf-8"))["variants"]
             for key, name in (("B", "direct refinement B (gamma_p of the old swarm)"),
@@ -529,7 +667,7 @@ def main():
                 results["polish_refine" + key] = polish(name, u_c, cu[5], args.span, args.step,
                                                         args.max_nfev, args.max_nfev_cont)
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        for key, _u, _gp, seed_st, desc in starts:
+        for key, _u, _gp, _c1, seed_st, desc in starts:
             p = results.get("polish_" + key)
             if not p or not p.get("outer") or not p.get("outer_converged"):
                 continue
@@ -537,7 +675,8 @@ def main():
             name = args.case
             root = archive_root / f"{args.tag + '_' if args.tag else ''}{key}_{stamp}"
             saved = write_archive(np.array(ob["u"]), ob["gamma_p"], root, name,
-                                  f"polished extremal from {desc}", seed_st)
+                                  f"polished extremal from {desc}", seed_st, p["c1"],
+                                  {k: cases[args.case][k] for k in ("section", "factor")})
             p["archive"] = str(root / (name + ".npz"))
             print(f"archived best extremal of {key} ({ob['prop_left_kg']:.1f} kg) to {p['archive']}")
 

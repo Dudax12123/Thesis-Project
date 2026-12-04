@@ -1012,6 +1012,8 @@ def run_segmented(verbose=True):
     plot suite: time, data, thrust, alpha, coriolis, centrifugal, t_ignition,
     result, best_x, best_f, segs.
     """
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("the segmented mode")
     validate_schedule()
     # A segment that reuses the stored indirect-PMP control needs the reference's
     # α history; otherwise the lighter state-only reference is enough.

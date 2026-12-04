@@ -73,6 +73,8 @@ def find_initial_kick_angle_coast_single_burn():
     kick_angle_optimal : float
         Optimal initial kick angle [rad]
     """
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("apogee_check")
     instantaneous = getattr(sim_params, 'KICK_PROFILE_MODE', 'triangular') == 'instantaneous'
 
     if instantaneous:

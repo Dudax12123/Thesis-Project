@@ -444,6 +444,8 @@ def run_reference_track(plan=None, verbose=True, waypoint=True, arc1_freeze=None
     t_ignition, result, coriolis_mag, centrifugal_mag)``; the extra detail is in
     LAST_REFERENCE_TRACK.
     """
+    from Simulation.stage1_law import require_gravity_turn
+    require_gravity_turn("reference_track")
     global LAST_REFERENCE_TRACK
     law = sim_params.GUIDANCE_MODE
     if law not in LAWS:

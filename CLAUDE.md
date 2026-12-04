@@ -60,7 +60,7 @@ Dependency/import sanity check:
 C:/Users/eduar/miniforge3/envs/pygmo-env/python.exe dev-notes/check_readiness.py
 ```
 
-Tests — `Tese/src/tests/` holds twenty-two files (273 tests as of 2026-10-01). pytest is installed
+Tests — `Tese/src/tests/` holds the suite (399 tests as of 2026-12-03). pytest is installed
 in `pygmo-env` only:
 
 ```bash
@@ -176,6 +176,9 @@ TAB_OUT=C:/Users/eduar/Desktop/Tese/Thesis_Overleaf/Tables C:/Users/eduar/minifo
 The thesis draws each table body with `\resultstable{<name>}` (an `\input` of `Tables/<name>.tex`),
 so no number in a Chapter 6 table is typed by hand; never edit those files in Overleaf. Captions
 and labels stay in `Thesis_Results.tex`.
+
+The Chapter 5 run set (Section 5.4: 21 flights, Ascent Cases A–D) is `--suite chapter5` of the same
+harness; plan, costs and launcher in `dev-notes/chapter5-runs/README.md`. Not flown yet (2026-12-03).
 
 Two flags exist so a subset can be rehearsed without editing config or endangering the real batch:
 `--budget P,G` sets every swarm architecture's PSO budget in memory (`--budget 50,100`), and

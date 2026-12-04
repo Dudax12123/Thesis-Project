@@ -463,6 +463,17 @@ atmospheric arc.
 
 **Full-ascent PMP (REVERTED).** An opt-in full-ascent extension (`INDIRECT_PMP_FULL_ASCENT` + drag-aware adjoints, angle-of-attack clamp, mass costate, full-ascent γ_p bounds) was explored and then **reverted** (commit `d20ac94`): its Stage-1 arc never reproduced the validated `run_stage1` gravity turn (α=0 reached MECO γ ~15–19° too steep and lofted). `indirect_pmp` is therefore **Stage-2-only** — the costates are born at Stage-2 ignition and Stage 1 is the fixed gravity turn. None of the `INDIRECT_PMP_FULL_ASCENT*` knobs exist in the code any more. An `indirect_pmp` `GUIDANCE_SEGMENTS` law (§1b) replays the stored optimal α from the Stage-2-only reference (whose atmospheric portion is the gravity turn); the npz cache stores `alpha_full`.
 
+#### 2.9a First-stage law of `indirect_pmp` (2026-12-03)
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `STAGE1_LAW` | `gravity_turn`, `cpr`, `linear_tangent`, `bilinear_tangent`, `exp_shooting` | `gravity_turn` | Steers Stage 1 from the kick to MECO; its constants c1 are appended to x after γ_p (7 to 10 variables). Any other architecture **raises** on a value other than the default. Not combinable with a reference cache. |
+| `STAGE1_*_BOUNDS*` | pairs | see config | Bounds of c1. Not the second stage's. |
+
+`Simulation/stage1_law.py` flies it through `ra._SEGMENTED_ALPHA_HOOK`. The tangent span ends at the MECO of the nominal gravity turn. A particle whose costates overflow now costs `CRASH_PENALTY` instead of ending the swarm (every law).
+
+The Chapter 5 run set: `run_results_matrix.py --suite chapter5` (21 flights, `BASELINE_CH5`); plan and launcher in `dev-notes/chapter5-runs/`.
+
 ### 2.10 Optimizer — `direct` PSO (only when `COAST_METHOD="direct"`)
 
 > Requires PyGMO — `direct_pso_solver.py:295` raises `ImportError` if absent — **unless
@@ -550,6 +561,8 @@ space is shared.
 | `PSO_COAST_LB` / `PSO_COAST_UB` | `[0, 0, 0, 1.50]` / `[2000, 100, 100, 1.57]` | Bounds for `[Δt_c, Δt_r%, coast_start%, γ_p]`. On 2026-09-16 the Δt_c bound was raised 1000 → 2000 s (decision 1a) and the Δt_r% floor lowered 50 → 0 % (user decision, same day) to equal the PMP swarm's `PSO_UB[3]` / `PSO_LB[4]`, so all three swarms search the same space; no valid law run had used more than 506 s of coast, so the coast change widens the search space rather than moving a known optimum; a zero burn skips both arcs cleanly and is simply a miss the objective rejects. Every archive flown under the old bounds is stale for the results matrix. |
 | `PSO_COAST_W_J`/`W_ALTITUDE`/`W_VELOCITY`/`W_FPA` (L394–397) | `1.0`/`100.0`/`100.0`/`10.0` | Objective penalty weights (4-term, no transversality). |
 | `PSO_COAST_GAMMA_REF_DEG` (L398) | `1.0` | FPA non-dimensionalization reference [deg]. |
+
+`COAST_REFINE` (default `False`, 2026-12-03): Nelder-Mead on the swarm's objective from its best point, inside the bounds, at most `COAST_REFINE_MAX_EVALS`; the swarm point is kept unless beaten. Open-loop laws only; **silent no-op** for a closed-loop law.
 
 ### 2.11-bis Optimizer — multi-guidance PSO (`PSO_MG_*`, only when `MULTI_GUIDANCE_ENABLED`)
 

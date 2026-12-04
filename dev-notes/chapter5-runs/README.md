@@ -1,0 +1,95 @@
+# Chapter 5 run set (Section 5.4): run plan, 2026-12-03
+
+Nothing here has been flown at production budget.
+
+## The 21 flights
+
+`run_results_matrix.py --suite chapter5` (`build_chapter5`, `BASELINE_CH5`). All: 280 km circular, no rotation
+(except D1), drag polar and nozzle deficit in both stages, vertical rise to 7.5 s, instantaneous kick, fairing at
+65 km, coast bound 2000 s.
+
+| Case | Flights | Variables | Search | Seeds | Refinement |
+|---|---|---|---|---|---|
+| A, open-loop | `A_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 4 to 7 | 250x1000 | 42 | Nelder-Mead, in the run |
+| A, closed-loop | `A_` apollo, peg_new | 4 | 250x1000 | 42 | none |
+| B, open-loop with constants | `B_` cpr, linear_tangent, bilinear_tangent, exp_shooting | 3 to 5 | 250x1000, w_gamma = 3 | 42 | Nelder-Mead, in the run |
+| B, grid + Brent | `B_` gravity_turn, apollo (2 variables), peg_new (gamma_p only) | 1 to 2 | 500 kicks | - | - |
+| C | `C_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 7 to 10 | 750x1500 | 1, 2, 3, 4, 42 | separate, below |
+| D | `D1_rotation`, `D2_no_atmosphere` | 7 | 750x1500 | 1, 2, 3, 4, 42 | separate, below |
+
+C and D refinement (`dev-notes/pmp_swarm_polish.py --suite chapter5`): Levenberg-Marquardt on the orbit and
+duration-stationarity conditions, the gamma_p continuation, then (steered first stage only) a compass search over
+gamma_p and c1 in which every trial is a converged extremal; a half-step pass follows.
+
+## Cost
+
+| Jobs | Number | Each | Basis |
+|---|---|---|---|
+| A and B swarms | 11 | 1 to 7 h | about 250 000 trajectories; 0.016 to 0.1 s each |
+| B grids | 3 | 7 min, about 1.6 h (apollo), under 1 min (peg_new) | measured (apollo: extrapolated from 50 min) |
+| C and D swarms | 35 | 12 to 22 h | 1.125 M trajectories at 0.041 s; past 750x1500 swarms |
+| C and D refinements | 35 | about 1 h; up to several hours with four outer variables | token tests |
+
+About 31 to 45 h for the whole batch on 8 P-cores and 16 E-cores, laptop on AC. A single swarm uses one core.
+`--seeds 3` is the short version: 7 C/D swarms, about one night.
+
+## Launch
+
+1. Commit, then freeze a checkout:
+
+```powershell
+git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5 HEAD
+```
+
+2. Dry run from the worktree (prints every command):
+
+```powershell
+C:\Users\eduar\miniforge3\envs\pygmo-env\python.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5\dev-notes\chapter5-runs\launcher.py
+```
+
+3. Production, windowless and detached:
+
+```powershell
+Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='C:\Users\eduar\miniforge3\envs\pygmo-env\pythonw.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5\dev-notes\chapter5-runs\launcher.py --go'}
+```
+
+4. Stop:
+
+```powershell
+Import-Csv C:\Users\eduar\Desktop\Tese\Code\Thesis-Project\Tese\src\Output\chapter5\_launch\pids.csv -Header job,pid,started | ForEach-Object { Stop-Process -Id $_.pid -ErrorAction SilentlyContinue }
+```
+
+Starting it again skips every archived job. A and B archives: `Output/chapter5/<case>`; C and D:
+`Output/chapter5/_swarms/<case>/seed_<n>` and `_refined/<case>/seed_<n>_{first,retry,half}`.
+
+## After the batch
+
+1. C and D: choose one extremal per case and copy it to `Output/chapter5/<case>`. Check that the coast, gamma_p and c1
+   are not on their bounds, and the lowest point after MECO.
+2. A: check the coast bound (2000 s) and the constants' bounds.
+3. `make_all` and `tables` still read the old Chapter 6 case names: they need a Chapter 5 set of figures and tables.
+
+## Checked
+
+- pytest passes; the old suite (22 cases) is unchanged.
+- Every case dispatched and archived at token budget (`B_apollo` on a reduced kick grid; C and D by `launcher.py --test`).
+- A, B: the in-run Nelder-Mead improved every open-loop case (A_cpr at 60x200; at 8x4 every particle crashes).
+- C, D: refined from 60x300 swarms (40x120 for gt) in a box narrowed around the known solution. All five C laws and D1
+  and D2 converged to a circular 280 km orbit, and the search moved beyond the fixed-gamma_p extremal:
+
+| Case | Start, fixed gamma_p [kg] | Refined [kg] | Ended by |
+|---|---|---|---|
+| C_gravity_turn | 19 696 | 20 539 | coast at its 2000 s bound |
+| C_cpr | 18 609 region | 18 952; 19 727 and rising in a second pass (stopped by me) | c1 search still moving |
+| C_linear_tangent | 20 099 region | 20 858 | c1 search finished |
+| C_bilinear_tangent | 19 805 region | 20 497 | c1 search finished |
+| C_exp_shooting | 18 993 | 19 102 (stopped by me; single-burn-like point) | c1 search still moving |
+| D1_rotation | 22 985 region | 23 849 | next solves crash at a 1 456 s coast |
+| D2_no_atmosphere | 20 455 | 22 273 | gamma_p span, coast at its 2000 s bound |
+
+  Token numbers: they show the refinement works and are not results.
+- Changes after the first version (chapter5 suite only, `STOP_AT`): a solve stops at 0.2 of the tolerance; a stalled LM
+  is restarted with smaller differences; a failed gamma_p step is halved up to five times; the c1 search needs 0.5 kg
+  per move and stops at 300 solves; near-single-burn extremals are reported.
+- Not shown: that the full-box swarm reaches the basin at 280 km. At 60x200 in the full box every first stage stayed
+  suborbital. Swarm one C seed first.

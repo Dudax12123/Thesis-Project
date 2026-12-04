@@ -644,6 +644,24 @@ PSO_NEIGHB_PARAM    = 4
 # x = [lambda0_r, lambda0_v, lambda0_g, delta_tc, delta_tr_pct, coast_start_pct, gamma_p]
 PSO_LB = [-1.0,  -1.0,  -1.0,   0.0,   0.0,   0.0,  1.50]   # lower bounds
 PSO_UB = [ 1.0,   1.0,   1.0, 3500.0, 100.0, 100.0,  1.57]   # upper bounds
+# -------------- First-stage law of the indirect-PMP architecture --------------
+# STAGE1_LAW (Ascent Case C): the open-loop law that steers Stage 1 from the kick to
+# MECO, its constants c1 appended to x after gamma_p (Simulation/stage1_law.py):
+#   "gravity_turn" (none) | "cpr" [theta_dot] | "linear_tangent" [theta_i, theta_f] |
+#   "bilinear_tangent" [theta_i, theta_f, eta] | "exp_shooting" [a, b]
+# Read by GUIDANCE_MODE = "indirect_pmp" only; every other architecture RAISES.
+# The tangent bounds are not the second stage's (PSO_COAST_TAN_*): after the kick the
+# vehicle is at 87-89.5 deg. Fitted to the Stage-1 pitch of gravity turns with
+# gamma_p = 1.53-1.56 (2026-12-03): cpr 0.29-0.78 deg/s; linear theta_i 58-78, theta_f
+# -16..46 deg; bilinear with theta_i <= 89 deg: theta_f 11-39 deg, eta 0.986-0.992;
+# exponential a 1.57-1.73, b -0.022..-0.004.
+STAGE1_LAW = "gravity_turn"
+STAGE1_CPR_THETA_DOT_BOUNDS_DEG = [0.02, 1.0]     # [deg/s]
+STAGE1_TAN_THETA_I_BOUNDS_DEG   = [45.0, 89.0]    # pitch at the kick [deg]
+STAGE1_TAN_THETA_F_BOUNDS_DEG   = [-20.0, 70.0]   # pitch at the planned MECO [deg]
+STAGE1_BTS_ETA_BOUNDS           = [0.1, 0.995]    # 0.5 = linear tangent
+STAGE1_EXP_A_BOUNDS             = [0.8, 1.8]      # [rad]
+STAGE1_EXP_B_BOUNDS             = [-0.05, 0.005]  # [1/s]
 # lambda0_{r,v,g}   : initial costate values for Stage 2     [−1, 1]
 # delta_tc          : coast phase duration                    [0, 3500] s
 #                     3500 s since 2026-10-06, for the PMP references only (user
@@ -883,6 +901,15 @@ PSO_COAST_TAN_THETAF_LB_DEG = -40.0   # [deg] pitch at planned final cutoff
 PSO_COAST_TAN_THETAF_UB_DEG = 30.0
 PSO_COAST_BTS_MID_LB = 0.1            # bilinear mid-span fraction mu (0.5 = linear)
 PSO_COAST_BTS_MID_UB = 0.9
+
+# -------------- Local refinement of a pso_coast result --------------
+# COAST_REFINE -- after the swarm, a Nelder-Mead on the same objective from the swarm's
+#   best point, inside the same bounds (thesis Section 4.3.4). The swarm point is kept if
+#   the refinement does not beat it. Open-loop laws only (gravity_turn included); inert
+#   for a closed-loop law.
+COAST_REFINE = False
+COAST_REFINE_MAX_EVALS = 4000
+
 
 # -------------------------------------------------------------------
 # 11c. Direct PSO   (only used when COAST_METHOD == "direct")
