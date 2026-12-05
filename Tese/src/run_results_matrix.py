@@ -611,9 +611,13 @@ BASELINE_CH5 = {
     # 3000 s (user, 2026-12-04): the swarm and the SLSQP polish both read it. Measured on
     # A_gravity_turn, the propellant grows with the coast and has no interior optimum
     # (19 803 kg at 2000 s, 19 886 kg at 3000 s, lowest coast point 207 -> 193 km).
-    "PSO_COAST_LB": [0.0, 0.0, 0.0, 1.50],
+    # Coast floor 10 s, arc-1 floor 5 % (user, 2026-12-05). A zero coast, or a coast that
+    # starts at ignition, is a corner where SLSQP sees a stationary point: A_linear_tangent
+    # stopped at 0 s / 18 913 kg, and with the 10 s floor alone at 10 s with arc 1 at 0 %
+    # (18 875 kg). With both floors its polish climbs to a 2297 s coast, 20 546 kg.
+    "PSO_COAST_LB": [10.0, 0.0, 5.0, 1.50],
     "PSO_COAST_UB": [3000.0, 100.0, 100.0, 1.57],
-    "PSO_LB": [-1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 1.50],
+    "PSO_LB": [-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.50],
     "PSO_UB": [1.0, 1.0, 1.0, 3000.0, 100.0, 100.0, 1.57],
     "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
     # Every swarm hands its champion straight to SLSQP (user, 2026-12-04): the swarm

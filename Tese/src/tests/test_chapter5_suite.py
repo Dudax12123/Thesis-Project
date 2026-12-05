@@ -57,6 +57,8 @@ class TestSuite:
     def test_a_and_c_share_the_coast_bound(self):
         b = rrm.BASELINE_CH5
         assert b["PSO_UB"][3] == b["PSO_COAST_UB"][0]
+        assert b["PSO_LB"][3] == b["PSO_COAST_LB"][0] == 10.0      # no zero coast
+        assert b["PSO_LB"][5] == b["PSO_COAST_LB"][2] == 5.0       # nor one at ignition
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
     def test_set_suite(self, monkeypatch):

@@ -6,7 +6,7 @@ Nothing here has been flown at production budget.
 
 `run_results_matrix.py --suite chapter5` (`build_chapter5`, `BASELINE_CH5`). All: 280 km circular, no rotation
 (except D1), drag polar and nozzle deficit in both stages, vertical rise to 7.5 s, instantaneous kick, fairing at
-65 km, coast bound 3000 s (2000 s until 2026-12-04; the baseline table below was flown at 2000 s).
+65 km, coast bound 3000 s (2000 s until 2026-12-04; the baseline table below was flown at 2000 s). Coast floor 10 s and arc-1 floor 5 % (2026-12-05): without them A_linear_tangent's polish stopped on the zero-coast corner (18 913 kg); with them it reaches a 2297 s coast, 20 546 kg.
 
 | Case | Flights | Variables | Search | Seeds | Refinement |
 |---|---|---|---|---|---|
