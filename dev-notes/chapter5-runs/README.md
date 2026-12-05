@@ -10,14 +10,19 @@ Nothing here has been flown at production budget.
 
 | Case | Flights | Variables | Search | Seeds | Refinement |
 |---|---|---|---|---|---|
-| A, open-loop | `A_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 4 to 7 | 250x1000 | 42 | Nelder-Mead, in the run |
-| A, closed-loop | `A_` apollo, peg_new | 4 | 250x1000 | 42 | none |
-| B, open-loop with constants | `B_` cpr, linear_tangent, bilinear_tangent, exp_shooting | 3 to 5 | 250x1000, w_gamma = 3 | 42 | Nelder-Mead, in the run |
+| A, open-loop | `A_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 4 to 7 | 250x1000 | 42 | SLSQP, in the run |
+| A, closed-loop | `A_` apollo, peg_new | 4 | 250x1000 | 42 | SLSQP, in the run |
+| B, open-loop with constants | `B_` cpr, linear_tangent, bilinear_tangent, exp_shooting | 3 to 5 | 250x1000, w_gamma = 3 | 42 | SLSQP, in the run |
 | B, grid + Brent | `B_` gravity_turn, apollo (2 variables), peg_new (gamma_p only) | 1 to 2 | 500 kicks | - | - |
-| C | `C_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 7 to 10 | 750x1500 | 1, 2, 3, 4, 42 | separate, below |
-| D | `D1_rotation`, `D2_no_atmosphere` | 7 | 750x1500 | 1, 2, 3, 4, 42 | separate, below |
+| C | `C_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 7 to 10 | 750x1500 | 1, 2, 3, 4, 42 | SLSQP, in the run |
+| D | `D1_rotation`, `D2_no_atmosphere` | 7 | 750x1500 | 1, 2, 3, 4, 42 | SLSQP, in the run |
 
-C and D refinement (`dev-notes/pmp_swarm_polish.py --suite chapter5`): Levenberg-Marquardt on the orbit and
+Since 2026-12-04 every swarm hands its champion straight to SLSQP (`SWARM_STALL_HANDOFF`, `SWARM_LOCAL_POLISH =
+"slsqp"`, worktree.md §2.11-ter): the swarm stops at a stall or at its last generation, and no Nelder-Mead runs.
+The archive records the swarm's exit flags and history and the polish's flag (`search_pso_exit`,
+`search_local_exit`). The B grids are not swarms and are not polished.
+
+The separate C and D refinement now runs only with `launcher.py --lm-refine` (`dev-notes/pmp_swarm_polish.py --suite chapter5`): Levenberg-Marquardt on the orbit and
 duration-stationarity conditions, the gamma_p continuation, then (steered first stage only) a compass search over
 gamma_p and c1 in which every trial is a converged extremal; a half-step pass follows.
 
@@ -28,7 +33,7 @@ gamma_p and c1 in which every trial is a converged extremal; a half-step pass fo
 | A and B swarms | 11 | 1 to 7 h | about 250 000 trajectories; 0.016 to 0.1 s each |
 | B grids | 3 | 7 min, about 1.6 h (apollo), under 1 min (peg_new) | measured (apollo: extrapolated from 50 min) |
 | C and D swarms | 35 | 12 to 22 h | 1.125 M trajectories at 0.041 s; past 750x1500 swarms |
-| C and D refinements | 35 | about 1 h; up to several hours with four outer variables | token tests |
+| C and D refinements | 35, only with `--lm-refine` | about 1 h; up to several hours with four outer variables | token tests |
 
 About 31 to 45 h for the whole batch on 8 P-cores and 16 E-cores, laptop on AC. A single swarm uses one core.
 `--seeds 3` is the short version: 7 C/D swarms, about one night.

@@ -5,8 +5,10 @@
     launcher.py --go            the production batch
     --only A_,C_cpr             cases whose name contains one of these substrings
     --seeds 1,2,3,4,42          seeds of the C and D swarms
+    --lm-refine                 also run the separate C/D refinement after each swarm
 
-Jobs: every A and B case once; every C and D case as one swarm per seed, each followed by its
+Jobs: every A and B case once; every C and D case as one swarm per seed. Each swarm ends in the
+in-run SLSQP polish; with --lm-refine a C or D swarm is also followed by the Levenberg-Marquardt
 refinement (first pass, retried once with --max-nfev 1200) and the half-step pass. A finished job
 (its manifest exists) is skipped, so the batch can be restarted. At most 8 jobs have a P-core
 each and 16 share the E-cores; freed P-cores go to the next job. Run it under pythonw from the
@@ -36,6 +38,9 @@ ap.add_argument("--go", action="store_true")
 ap.add_argument("--test", action="store_true")
 ap.add_argument("--only", default="")
 ap.add_argument("--seeds", default="1,2,3,4,42")
+# The swarms end in the in-run SLSQP polish (BASELINE_CH5, 2026-12-04); the separate
+# Levenberg-Marquardt refinement of C and D runs only on request.
+ap.add_argument("--lm-refine", action="store_true")
 ap.add_argument("--root", default=None)
 ARGS = ap.parse_args()
 TEST = ARGS.test
@@ -102,7 +107,7 @@ def swarm(case, seed):
     return Job(f"{case}_s{seed}_swarm", 100 - SEEDS.index(seed),
                harness(case) + ["--set", f"PSO_SEED={seed}", "--out", str(d)],
                lambda: manifest(d, case),
-               lambda a: [refine(case, seed, a, "first")] if a else [])
+               lambda a: [refine(case, seed, a, "first")] if a and ARGS.lm_refine else [])
 
 
 def refine(case, seed, start, stage):

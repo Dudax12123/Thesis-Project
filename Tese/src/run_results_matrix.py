@@ -616,8 +616,12 @@ BASELINE_CH5 = {
     "PSO_LB": [-1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 1.50],
     "PSO_UB": [1.0, 1.0, 1.0, 3000.0, 100.0, 100.0, 1.57],
     "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
-    "COAST_REFINE": True,                    # open-loop laws only (Section 4.3.4)
-    "DIRECT_REFINE": True, "DIRECT_REFINE_MAX_EVALS": 4000,
+    # Every swarm hands its champion straight to SLSQP (user, 2026-12-04): the swarm
+    # stops at a stall (SWARM_STALL_WINDOW generations gaining < SWARM_STALL_KG, all
+    # feasible) or at its last generation, and no Nelder-Mead runs in between. The
+    # grid + Brent cases of B are not swarms and are not polished.
+    "COAST_REFINE": False, "DIRECT_REFINE": False,
+    "SWARM_STALL_HANDOFF": True, "SWARM_LOCAL_POLISH": "slsqp",
 }
 
 
