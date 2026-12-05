@@ -137,6 +137,29 @@ class TestExitFlags:
         assert flag['kept'] and flag['label'].startswith("IMPROVED (mode 8")
         assert np.allclose(x, [0.5, 0.5, 0.3, 0.7])
 
+    def test_best_feasible_visited_is_kept_when_the_last_iterate_crashes(self, cfg,
+                                                                         monkeypatch):
+        # SLSQP flies the optimum, then steps into a crash and stops on mode 6.
+        import scipy.optimize as so
+        from types import SimpleNamespace
+        cfg(SLSQP_MAX_ITER=100, SLSQP_FTOL=1e-12, SLSQP_EPS=1e-7)
+        toy = self._toy()
+        flight = lambda x: None if x[0] > 1.5 else toy(x)
+        opt = np.array([0.5, 0.5, 0.3, 0.7]) / 2.0
+        crash = np.array([0.9, 0.5, 0.3, 0.7])
+
+        def fake(fun, z0, **k):
+            fun(opt)
+            return SimpleNamespace(x=crash, status=6,
+                                   message="Singular matrix C in LSQ subproblem")
+        monkeypatch.setattr(so, "minimize", fake)
+        x0 = [0.25, 1.0, 0.5, 0.5]
+        x, m, flag = hy.slsqp_polish(flight, x0, [0.0] * 4, [2.0] * 4, flight(x0),
+                                     verbose=False)
+        assert flag['kept'] and flag['from_visit']
+        assert flag['label'].startswith("BEST_VISITED (mode 6") and "crashed" in flag['label']
+        assert np.allclose(x, [0.5, 0.5, 0.3, 0.7])
+
 
 class TestCostateAngles:
     def test_round_trip_keeps_the_direction(self):
@@ -168,3 +191,22 @@ class TestSwarmUnchanged:
         from Simulation.pso_coast_solver import run_pso_coast_optimization
         with pytest.raises(ValueError, match="SWARM_STALL_HANDOFF"):
             run_pso_coast_optimization(verbose=False)
+
+
+def test_replay_round_trip(tmp_path, monkeypatch):
+    # --repolish: an archived swarm comes back as the Monitor that flew it.
+    monkeypatch.setattr(sp, "SWARM_STALL_HANDOFF", True)
+    mon = hy.Monitor(2)
+    for f, m in [(3.0, None), (2.0, _m(1.0)), (1.5, _m(0.9)), (1.4, _m(0.8))]:
+        mon.record([f, 0.5], f, m)
+    rec = {'hybrid_hist_' + k: v for k, v in mon.history().items()}
+    np.savez(tmp_path / "a.npz", hybrid_x_swarm=[1.4, 0.5], n_evaluations=104,
+             search_local_n_evaluations=100, search_pso_stopped_at=-1, **rec)
+    hy.load_replay(tmp_path / "a.npz")
+    back = hy.take_replay(2)
+    assert hy.REPLAY is None and hy.REPLAYED_FROM.endswith("a.npz")
+    assert back.n_eval == 4 and back.best_x == [1.4, 0.5] and back.stopped_at is None
+    for k, v in mon.history().items():
+        assert np.array_equal(v, back.history()[k]), k
+    hy.start(2); hy.stop()
+    assert hy.REPLAYED_FROM is None

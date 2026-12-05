@@ -147,8 +147,9 @@ ACTIVE = None
 
 def start(n_particles):
     """Install a monitor for the swarm about to be created; returns it."""
-    global ACTIVE
+    global ACTIVE, REPLAYED_FROM
     ACTIVE = Monitor(n_particles, handoff=handoff_on())
+    REPLAYED_FROM = None
     return ACTIVE
 
 
@@ -183,6 +184,50 @@ def evolve(algo, pop, mon):
         if isinstance(exc, StopSwarm):
             raise RuntimeError("StopSwarm raised with no monitor stop recorded") from exc
         raise
+
+
+# ---------------------------------------------------------------------------
+# A swarm replayed from an archive (run_results_matrix --repolish)
+# ---------------------------------------------------------------------------
+
+# Set by load_replay, taken (and cleared) by the solver, which then skips its swarm and
+# polishes the archived champion. Only pso_coast takes it so far.
+REPLAY = None
+
+
+def load_replay(npz_path):
+    """Read a swarm's champion and record from a hybrid run's archive into REPLAY."""
+    global REPLAY
+    z = np.load(npz_path, allow_pickle=True)
+    for k in ('hybrid_x_swarm', 'hybrid_hist_gen', 'search_local_n_evaluations'):
+        if k not in z.files:
+            raise ValueError(f"{npz_path} holds no swarm record ({k} missing)")
+    stopped = int(z['search_pso_stopped_at'])
+    REPLAY = {'source': str(npz_path), 'x': [float(v) for v in z['hybrid_x_swarm']],
+              'n_eval': int(z['n_evaluations']) - int(z['search_local_n_evaluations']),
+              'stopped_at': None if stopped < 0 else stopped,
+              'rows': list(zip(*(np.asarray(z['hybrid_hist_' + k]).tolist() for k in
+                                 ('gen', 'gbest', 'prop', 'dh', 'dv', 'dg', 'feasible',
+                                  'crash_frac'))))}
+    return REPLAY
+
+
+def take_replay(n_particles):
+    """The archived swarm as a finished Monitor (None when nothing is replayed)."""
+    global REPLAY, REPLAYED_FROM
+    if REPLAY is None:
+        return None
+    r, REPLAY = REPLAY, None
+    REPLAYED_FROM = r['source']
+    mon = Monitor(n_particles, handoff=handoff_on())
+    mon.rows = [(int(g), float(f), p, h, v, d, bool(ok), cf)
+                for g, f, p, h, v, d, ok, cf in r['rows']]
+    mon.n_eval, mon.stopped_at = r['n_eval'], r['stopped_at']
+    mon.best_x, mon.best_f = list(r['x']), float(mon.rows[-1][1])
+    return mon
+
+
+REPLAYED_FROM = None
 
 
 # ---------------------------------------------------------------------------
@@ -238,12 +283,16 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
     span = ub - lb
     cache, n_eval = {}, [0]
+    best = {'J': np.inf, 'z': None}         # the best feasible ascent SLSQP flew
 
     def fly(z):
         key = tuple(np.round(np.asarray(z, dtype=float), 15))
         if key not in cache:
             n_eval[0] += 1
-            cache[key] = flight(to_x(lb + span * np.clip(z, 0.0, 1.0)))
+            m = flight(to_x(lb + span * np.clip(z, 0.0, 1.0)))
+            cache[key] = m
+            if feasible(m) and m['J_nd'] < best['J']:
+                best.update(J=float(m['J_nd']), z=np.array(key))
         return cache[key]
 
     def obj(z):
@@ -263,14 +312,26 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
                    options={'maxiter': int(sim_params.SLSQP_MAX_ITER),
                             'ftol': float(sim_params.SLSQP_FTOL),
                             'eps': float(sim_params.SLSQP_EPS)})
-    x1 = to_x(lb + span * np.clip(res.x, 0.0, 1.0))
-    m1 = fly(res.x)
-    ok_mode = int(res.status) == 0
+    z1 = res.x
+    m1 = fly(z1)
+    # SLSQP's last iterate can be worse than a point it flew on the way, or crash: a
+    # step into a crashing region gives it a zero finite-difference Jacobian and it
+    # stops on mode 6 ("singular matrix"). The first Chapter 5 A_linear_tangent polish
+    # ended on a crash beside a feasible 20 480 kg point it had flown (2026-12-05).
+    # When the last iterate is not feasible, keep the best feasible ascent it flew; the
+    # label says so. A feasible last iterate always stands: a probe at the edge of the
+    # tolerances (gamma 0.01 deg off) scores better and would bias every polish.
+    from_visit = best['z'] is not None and not feasible(m1)
+    if from_visit:
+        z1 = best['z']
+        m1 = fly(z1)
+    x1 = to_x(lb + span * np.clip(z1, 0.0, 1.0))
+    ok_mode = int(res.status) == 0 and not from_visit
     ok_feas = feasible(m1)
     # Not worse than the swarm: by burn time when the swarm point was feasible; any
     # feasible point beats an infeasible swarm point.
     ok_better = ok_feas and (not feasible(m0) or m1['J_nd'] <= m0['J_nd'] + 1e-12)
-    bound = _on_bound(res.x, np.zeros(len(z0)), np.ones(len(z0)), rel=1e-6)
+    bound = _on_bound(z1, np.zeros(len(z0)), np.ones(len(z0)), rel=1e-6)
     # The point is kept whenever it is feasible and not worse, whatever SLSQP's exit
     # mode (2026-12-05): mode 8 ("positive directional derivative") is what an optimum
     # on a bound often returns, and the first Chapter 5 batch rejected feasible points
@@ -279,6 +340,10 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     on_b = "_ON_BOUND" + str(bound) if bound else ""
     if ok_better and ok_mode:
         label = "CONVERGED" + on_b
+    elif ok_better and from_visit:
+        label = (f"BEST_VISITED{on_b} (mode {int(res.status)}: {res.message}; "
+                 "its last iterate " + ("crashed" if fly(res.x) is None else
+                                        "was infeasible") + ")")
     elif ok_better:
         label = f"IMPROVED{on_b} (mode {int(res.status)}: {res.message})"
     else:
@@ -286,7 +351,7 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
                else "infeasible" if not ok_feas else "worse than the swarm")
         label = "FAILED (" + why + ")"
     kept = ok_better
-    flag = {'label': label, 'kept': kept, 'mode': int(res.status),
+    flag = {'label': label, 'kept': kept, 'mode': int(res.status), 'from_visit': from_visit,
             'message': str(res.message), 'n_evaluations': n_eval[0],
             'wall_clock_s': time.time() - t0, 'on_bound': bound,
             'x_swarm': [float(v) for v in x0], 'x_polished': [float(v) for v in x1],
@@ -338,6 +403,7 @@ def archive_extra():
         return {}
     p, q = LAST['pso'], LAST['polish']
     out = {'search_pso_exit': p['label'],
+           'search_repolished_from': REPLAYED_FROM or '',
            'search_pso_generations': -1 if p['generations'] is None else p['generations'],
            'search_pso_stopped_at': -1 if p['stopped_at'] is None else p['stopped_at']}
     n = LAST['n_swarm_evaluations']

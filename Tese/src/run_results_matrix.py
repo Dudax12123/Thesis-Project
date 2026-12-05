@@ -1079,6 +1079,9 @@ def main():
                         help="run the swarm of a case that otherwise replays a stored "
                              "extremal (the Section 6.4 rows), to start a new search for "
                              "it; pair it with --budget, --set PSO_SEED=N and --out")
+    parser.add_argument("--repolish", metavar="DIR",
+                        help="with --case: skip the swarm and polish the champion archived "
+                             "in DIR/<case>/<case>.npz (pso_coast cases only)")
     args = parser.parse_args()
 
     if args.smoke and args.budget:
@@ -1089,9 +1092,16 @@ def main():
     if args.out:
         _set_output_dir(args.out)
 
+    if args.repolish and not args.case:
+        raise SystemExit("--repolish takes one --case")
     if args.case:
+        if args.repolish:
+            from Simulation import hybrid_search
+            hybrid_search.load_replay(Path(args.repolish) / args.case / (args.case + ".npz"))
         run_case(args.case, smoke=args.smoke, budget=budget, sets=sets,
                  swarm_extremal=args.swarm_extremal)
+        if args.repolish and hybrid_search.REPLAY is not None:
+            raise SystemExit("--repolish: this case's solver flew no replayable swarm")
         return
 
     cases = suite_cases()

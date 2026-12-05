@@ -1332,28 +1332,34 @@ def run_pso_coast_optimization(verbose=True):
             raise ValueError("SWARM_STALL_HANDOFF cannot be combined with "
                              "PENALTY_SCHEDULE_STAGES > 1: the champion's J' changes scale "
                              "between stages")
-        mon = hybrid.start(n_particles)
-        stopped = False
-        try:
-            pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
-            if penalty_schedule.scheduled():
-                def make_algo(gen, max_vel, stage):
-                    return pg.algorithm(pg.pso(
-                        gen=gen, omega=sim_params.PSO_COAST_OMEGA, eta1=sim_params.PSO_COAST_C1,
-                        eta2=sim_params.PSO_COAST_C2, max_vel=max_vel,
-                        variant=sim_params.PSO_COAST_VARIANT,
-                        neighb_type=sim_params.PSO_COAST_NEIGHB_TYPE,
-                        neighb_param=sim_params.PSO_COAST_NEIGHB_PARAM,
-                        seed=sim_params.PSO_COAST_SEED + stage))
-                pop, LAST_PSO_COAST_HISTORY = penalty_schedule.evolve(
-                    pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
-                log = None
-            else:
-                pop, stopped = hybrid.evolve(algo, pop, mon)
-                uda = algo.extract(pg.pso)
-                log = uda.get_log() if (uda is not None and not stopped) else []
-        finally:
-            hybrid.stop()
+        mon = hybrid.take_replay(n_particles)
+        if mon is not None:                 # --repolish: the archived swarm, not flown
+            stopped, log = True, []
+            if verbose:
+                print(f"[PSO coast] swarm replayed from {hybrid.REPLAYED_FROM}")
+        else:
+            mon = hybrid.start(n_particles)
+            stopped = False
+            try:
+                pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
+                if penalty_schedule.scheduled():
+                    def make_algo(gen, max_vel, stage):
+                        return pg.algorithm(pg.pso(
+                            gen=gen, omega=sim_params.PSO_COAST_OMEGA, eta1=sim_params.PSO_COAST_C1,
+                            eta2=sim_params.PSO_COAST_C2, max_vel=max_vel,
+                            variant=sim_params.PSO_COAST_VARIANT,
+                            neighb_type=sim_params.PSO_COAST_NEIGHB_TYPE,
+                            neighb_param=sim_params.PSO_COAST_NEIGHB_PARAM,
+                            seed=sim_params.PSO_COAST_SEED + stage))
+                    pop, LAST_PSO_COAST_HISTORY = penalty_schedule.evolve(
+                        pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
+                    log = None
+                else:
+                    pop, stopped = hybrid.evolve(algo, pop, mon)
+                    uda = algo.extract(pg.pso)
+                    log = uda.get_log() if (uda is not None and not stopped) else []
+            finally:
+                hybrid.stop()
 
         if stopped:
             best_x, best_f = list(mon.best_x), float(mon.best_f)
