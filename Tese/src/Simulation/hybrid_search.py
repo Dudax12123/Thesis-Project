@@ -26,6 +26,8 @@ Three pieces, each used by ``pso_coast_solver``, ``direct_pso_solver`` and
 Exit flags (``pso_exit`` and the polish's ``flag``) are computed from the flights, not
 taken from the solvers: pygmo's PSO has none, and SLSQP's ``status == 0`` means only
 that its KKT test passed, not that the orbit was reached or the swarm point improved on.
+Nor does a non-zero status mean failure: a feasible point that improves on the swarm's is
+kept whatever the mode, and labelled ``IMPROVED (mode n)``.
 
 Feasible = |dh| < FEAS_DH_M and |dv| < FEAS_DV_MS and |dgamma| < FEAS_DG_DEG.
 """
@@ -269,13 +271,21 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     # feasible point beats an infeasible swarm point.
     ok_better = ok_feas and (not feasible(m0) or m1['J_nd'] <= m0['J_nd'] + 1e-12)
     bound = _on_bound(res.x, np.zeros(len(z0)), np.ones(len(z0)), rel=1e-6)
-    if ok_mode and ok_better:
-        label = "CONVERGED_ON_BOUND" + str(bound) if bound else "CONVERGED"
+    # The point is kept whenever it is feasible and not worse, whatever SLSQP's exit
+    # mode (2026-12-05): mode 8 ("positive directional derivative") is what an optimum
+    # on a bound often returns, and the first Chapter 5 batch rejected feasible points
+    # 469 kg (A_gravity_turn) and 1 905 kg (A_cpr) better than the swarm's on it.
+    # Such a point is IMPROVED, not CONVERGED: the mode stays in the label.
+    on_b = "_ON_BOUND" + str(bound) if bound else ""
+    if ok_better and ok_mode:
+        label = "CONVERGED" + on_b
+    elif ok_better:
+        label = f"IMPROVED{on_b} (mode {int(res.status)}: {res.message})"
     else:
         why = (f"mode {int(res.status)}: {res.message}" if not ok_mode
                else "infeasible" if not ok_feas else "worse than the swarm")
         label = "FAILED (" + why + ")"
-    kept = label.startswith("CONVERGED")
+    kept = ok_better
     flag = {'label': label, 'kept': kept, 'mode': int(res.status),
             'message': str(res.message), 'n_evaluations': n_eval[0],
             'wall_clock_s': time.time() - t0, 'on_bound': bound,

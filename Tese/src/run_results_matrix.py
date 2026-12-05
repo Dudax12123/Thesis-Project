@@ -622,6 +622,7 @@ BASELINE_CH5 = {
     # grid + Brent cases of B are not swarms and are not polished.
     "COAST_REFINE": False, "DIRECT_REFINE": False,
     "SWARM_STALL_HANDOFF": True, "SWARM_LOCAL_POLISH": "slsqp",
+    "SLSQP_MAX_ITER": 1000,                  # 300 ran out on C_gravity_turn (2026-12-05)
 }
 
 

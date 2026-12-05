@@ -122,6 +122,21 @@ class TestExitFlags:
         assert flag['label'] == "FAILED (worse than the swarm)" and not flag['kept']
         assert x == x0 and m is m_swarm
 
+    def test_feasible_better_point_is_kept_whatever_the_mode(self, cfg, monkeypatch):
+        # SLSQP stops with mode 8 at the optimum: the point is kept, as IMPROVED.
+        import scipy.optimize as so
+        from types import SimpleNamespace
+        cfg(SLSQP_MAX_ITER=100, SLSQP_FTOL=1e-12, SLSQP_EPS=1e-7)
+        flight = self._toy()
+        opt = np.array([0.5, 0.5, 0.3, 0.7]) / 2.0          # scaled to [0, 1] on [0, 2]
+        monkeypatch.setattr(so, "minimize", lambda *a, **k: SimpleNamespace(
+            x=opt, status=8, message="Positive directional derivative for linesearch"))
+        x0 = [0.25, 1.0, 0.5, 0.5]
+        x, m, flag = hy.slsqp_polish(flight, x0, [0.0] * 4, [2.0] * 4, flight(x0),
+                                     verbose=False)
+        assert flag['kept'] and flag['label'].startswith("IMPROVED (mode 8")
+        assert np.allclose(x, [0.5, 0.5, 0.3, 0.7])
+
 
 class TestCostateAngles:
     def test_round_trip_keeps_the_direction(self):
