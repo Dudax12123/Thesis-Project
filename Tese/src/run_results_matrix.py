@@ -627,6 +627,10 @@ BASELINE_CH5 = {
     "COAST_REFINE": False, "DIRECT_REFINE": False,
     "SWARM_STALL_HANDOFF": True, "SWARM_LOCAL_POLISH": "slsqp",
     "SLSQP_MAX_ITER": 1000,                  # 300 ran out on C_gravity_turn (2026-12-05)
+    # Bilinear mid-span fraction up to 0.97 (k = 31; user, 2026-12-05). With a long coast
+    # the mid-span falls in it and arc 1 makes nearly the whole pitch change: at 0.9 the
+    # A_bilinear_tangent polish sat on the bound, at 0.97 it converges at mu = 0.941 (+2 kg).
+    "PSO_COAST_BTS_MID_UB": 0.97,
 }
 
 
