@@ -640,6 +640,13 @@ def build_chapter5():
     for law in laws:
         if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
             search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
+            if law == "exp_shooting":
+                # Without a coast the last burn must end below the horizon. A's box
+                # (a >= 0, b <= 0.005) keeps the pitch above it: the first batch ended
+                # on a = 0 with gamma 0.29 deg at cutoff. Widened (user, 2026-12-05):
+                # SLSQP then reaches an interior optimum, a = -3.6e-6 rad,
+                # b = 0.0345 /s, 18 017 kg.
+                search.update(PSO_COAST_EXP_A_LB=-0.5, PSO_COAST_EXP_B_UB=0.05)
         else:                                # one or two variables: nested grid + Brent
             search = {"DIRECT_OPTIMIZER": "grid_brent", "DIRECT_REFINE": False,
                       "DIRECT_OPEN_LOOP_CONSTANTS": False,
