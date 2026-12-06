@@ -210,3 +210,28 @@ def test_replay_round_trip(tmp_path, monkeypatch):
         assert np.array_equal(v, back.history()[k]), k
     hy.start(2); hy.stop()
     assert hy.REPLAYED_FROM is None
+
+
+def test_polish_rounds_restart_while_they_gain(monkeypatch):
+    # Rounds gain 100, 10, 0.5 kg: the third gains under SLSQP_ROUND_KG and ends it.
+    gains = iter([100.0, 10.0, 0.5, 50.0])
+    calls = []
+
+    def fake(flight, x0, lb, ub, m0, **k):
+        calls.append(x0)
+        m = {'prop': m0['prop'] + next(gains)}
+        return [x0[0] + 1], m, {'label': "CONVERGED", 'kept': True, 'n_evaluations': 10,
+                                'wall_clock_s': 1.0, 'x_swarm': x0, 'x_polished': [x0[0] + 1],
+                                'prop_swarm': m0['prop'], 'prop_polished': m['prop']}
+    monkeypatch.setattr(hy, "slsqp_polish", fake)
+    monkeypatch.setattr(sp, "SLSQP_ROUNDS", 10)
+    monkeypatch.setattr(sp, "SLSQP_ROUND_KG", 1.0)
+    x, f = hy.polish_rounds(None, [0], None, None, {'prop': 1000.0}, verbose=False)
+    assert len(calls) == 3 and x == [3] and f['rounds'] == 3
+    assert f['prop_swarm'] == 1000.0 and f['prop_polished'] == 1110.5
+    assert f['n_evaluations'] == 30 and f['x_swarm'] == [0]
+    assert f['label'] == "CONVERGED [round 3 of 3]"
+    monkeypatch.setattr(sp, "SLSQP_ROUNDS", 1)
+    gains = iter([5.0])
+    x, f = hy.polish_rounds(None, [0], None, None, {'prop': 1000.0}, verbose=False)
+    assert f['rounds'] == 1 and f['label'] == "CONVERGED"

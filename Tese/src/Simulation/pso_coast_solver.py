@@ -33,6 +33,8 @@ from pathlib import Path
 from typing import List, Optional
 
 import numpy as np
+from functools import partial
+
 from scipy.integrate import solve_ivp
 
 # ---------------------------------------------------------------------------
@@ -974,8 +976,8 @@ def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
     # burn there; a plain segmented schedule aims its final law at the orbit too.
     t_arc1_end = t_ignition + t_coast_start
     if t_coast_start > 0.01:
-        sol_arc1 = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs,
+        sol_arc1 = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs),
             t_span=(t_ignition, t_arc1_end),
             y0=state_at_ign,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -1000,8 +1002,8 @@ def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
     # ---- Arc 2: Coast (t_arc2_start → t_arc2_start + delta_tc) ----
     t_arc2_end = t_arc2_start + delta_tc
     if delta_tc > 0.01:
-        sol_arc2 = solve_ivp(
-            lambda t, y: _stage2_ode_guidance(t, y, 0.0, r.ISP_2, None),
+        sol_arc2 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode_guidance(t, y, 0.0, r.ISP_2, None)),
             t_span=(t_arc2_start, t_arc2_end),
             y0=state_arc2,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -1029,8 +1031,8 @@ def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
     if delta_tc > 0.01:
         gs.tgo_deadline = t_arc3_end
     if t_arc3_burn > 0.01:
-        sol_arc3 = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs,
+        sol_arc3 = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs),
             t_span=(t_arc3_start, t_arc3_end),
             y0=state_arc3,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -1496,8 +1498,8 @@ def run_pso_coast_full(optimal_params, verbose=True):
     # ---- Arc 1 (thrust, dense) ----
     t_arc1_end = t_ignition + t_coast_start
     if t_coast_start > 0.01:
-        sol1 = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full,
+        sol1 = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full),
             t_span=(t_ignition, t_arc1_end),
             y0=state_at_ign,
             t_eval=_make_teval(t_ignition, t_arc1_end),
@@ -1514,8 +1516,8 @@ def run_pso_coast_full(optimal_params, verbose=True):
     # ---- Arc 2 (coast, dense) ----
     t_arc2_end = t_arc2_start + delta_tc
     if delta_tc > 0.01:
-        sol2 = solve_ivp(
-            lambda t, y: _stage2_ode_guidance(t, y, 0.0, r.ISP_2, None),
+        sol2 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode_guidance(t, y, 0.0, r.ISP_2, None)),
             t_span=(t_arc2_start, t_arc2_end),
             y0=state_arc2,
             t_eval=_make_teval(t_arc2_start, t_arc2_end),
@@ -1538,8 +1540,8 @@ def run_pso_coast_full(optimal_params, verbose=True):
     if delta_tc > 0.01:
         gs_full.tgo_deadline = t_arc3_end
     if t_arc3_burn > 0.01:
-        sol3 = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full,
+        sol3 = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full),
             t_span=(t_arc3_start, t_arc3_end),
             y0=state_arc3,
             t_eval=_make_teval(t_arc3_start, t_arc3_end),

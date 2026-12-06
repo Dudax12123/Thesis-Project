@@ -32,6 +32,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+from functools import partial
+
 from scipy.integrate import solve_ivp
 from scipy.optimize import minimize_scalar
 
@@ -168,8 +170,8 @@ def _fly_law_terminated_burn(t_ignition, y0, gs, t_eval_fn=None):
         final = tgo <= last
         gs.peg_new_frozen = final
         t_next = min(t + (tgo if final else cycle), t_exhaust)
-        sol = solve_ivp(
-            lambda tt, yy: _stage2_ode_guidance(tt, yy, r.F_THRUST_2, r.ISP_2, gs),
+        sol = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda tt, yy: _stage2_ode_guidance(tt, yy, r.F_THRUST_2, r.ISP_2, gs)),
             t_span=(t, t_next),
             y0=y,
             t_eval=None if t_eval_fn is None else t_eval_fn(t, t_next),
@@ -271,8 +273,8 @@ def run_pso_direct_trajectory(gamma_p, t_burn_pct=None, *law_constants, verbose=
             _apply_open_loop_extras(
                 gs, _extras_from_x([gamma_p, t_burn_pct, *law_constants]),
                 t_ignition, t_burn_end)
-        sol_burn = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs,
+        sol_burn = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs),
             t_span=(t_ignition, t_burn_end),
             y0=state_at_ign,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -779,8 +781,8 @@ def run_pso_direct_full(optimal_params, verbose=True):
         if open_loop_constants():
             _apply_open_loop_extras(gs_full, _extras_from_x(list(optimal_params)),
                                     t_ignition, t_burn_end)
-        sol_burn = solve_guided_arc(
-            lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full,
+        sol_burn = ra.solve_shedding_fairing(
+            partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full),
             t_span=(t_ignition, t_burn_end),
             y0=state_at_ign,
             t_eval=_make_teval(t_ignition, t_burn_end),

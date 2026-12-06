@@ -1077,6 +1077,8 @@ SWARM_LOCAL_POLISH = "none"
 SLSQP_MAX_ITER = 300
 SLSQP_FTOL     = 1e-12
 SLSQP_EPS      = 1e-6        # finite-difference step on the [0, 1]-scaled variables
+SLSQP_ROUNDS   = 1           # restart SLSQP from its kept point up to this many rounds
+SLSQP_ROUND_KG = 1.0         # [kg] ... while a round gains at least this much propellant
 
 
 # ===================================================================

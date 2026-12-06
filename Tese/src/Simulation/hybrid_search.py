@@ -191,7 +191,7 @@ def evolve(algo, pop, mon):
 # ---------------------------------------------------------------------------
 
 # Set by load_replay, taken (and cleared) by the solver, which then skips its swarm and
-# polishes the archived champion. Only pso_coast takes it so far.
+# polishes the archived champion. pso_coast and indirect_pmp take it.
 REPLAY = None
 
 
@@ -387,9 +387,45 @@ def finish(x_swarm, m_swarm, lb, ub, mon, flight, to_local=None, to_x=None, verb
             'history': None if mon is None else mon.history()}
     x = list(x_swarm)
     if polish_method() == "slsqp":
-        x, _m, LAST['polish'] = slsqp_polish(flight, x_swarm, lb, ub, m_swarm,
-                                             to_local=to_local, to_x=to_x, verbose=verbose)
+        x, LAST['polish'] = polish_rounds(flight, x_swarm, lb, ub, m_swarm, to_local=to_local,
+                                          to_x=to_x, verbose=verbose)
     return x
+
+
+def polish_rounds(flight, x_swarm, lb, ub, m_swarm, to_local=None, to_x=None, verbose=True):
+    """SLSQP, restarted from its own kept point while a round gains at least SLSQP_ROUND_KG
+    of propellant, at most SLSQP_ROUNDS rounds (1 = a single polish). Each restart
+    rebuilds SLSQP's quasi-Newton model: on C_gravity_turn (2026-12-05) one polish
+    stopped at 20 565 kg on a crash, the next converged at 20 598.9 kg.
+    Returns (x, flag): the flag of the last kept round, with the swarm's point and
+    propellant, the evaluations and wall clock of all rounds, and their labels."""
+    n_max = max(1, int(getattr(sim_params, "SLSQP_ROUNDS", 1)))
+    tol = float(getattr(sim_params, "SLSQP_ROUND_KG", 1.0))
+    x, m, flag = slsqp_polish(flight, x_swarm, lb, ub, m_swarm, to_local=to_local,
+                              to_x=to_x, verbose=verbose)
+    rounds = [flag]
+    while flag['kept'] and len(rounds) < n_max:
+        x2, m2, f2 = slsqp_polish(flight, x, lb, ub, m, to_local=to_local, to_x=to_x,
+                                  verbose=verbose)
+        rounds.append(f2)
+        if not f2['kept']:
+            break
+        gain = m2['prop'] - m['prop']
+        x, m, flag = x2, m2, f2
+        if gain < tol:
+            break
+    if len(rounds) == 1:
+        return x, {**flag, 'rounds': 1, 'round_labels': [flag['label']]}
+    out = {**flag,
+           'label': f"{flag['label']} [round {rounds.index(flag) + 1} of {len(rounds)}]",
+           'rounds': len(rounds), 'round_labels': [r['label'] for r in rounds],
+           'n_evaluations': sum(int(r['n_evaluations']) for r in rounds),
+           'wall_clock_s': sum(float(r['wall_clock_s']) for r in rounds),
+           'x_swarm': rounds[0]['x_swarm'], 'prop_swarm': rounds[0]['prop_swarm']}
+    if verbose:
+        print(f"[SLSQP polish] {len(rounds)} rounds: propellant {out['prop_swarm']:.1f} -> "
+              f"{out['prop_polished']:.1f} kg", flush=True)
+    return x, out
 
 
 def active():
@@ -411,6 +447,7 @@ def archive_extra():
         out['hybrid_hist_' + k] = v
     if q is not None:
         out.update({'search_local_method': 'slsqp', 'search_local_exit': q['label'],
+                    'search_local_rounds': int(q.get('rounds', 1)),
                     'search_local_n_evaluations': int(q['n_evaluations']),
                     'search_local_prop_swarm': float(q['prop_swarm']),
                     'search_local_prop_polished': float(q['prop_polished']),

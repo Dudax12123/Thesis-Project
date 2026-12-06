@@ -627,6 +627,9 @@ BASELINE_CH5 = {
     "COAST_REFINE": False, "DIRECT_REFINE": False,
     "SWARM_STALL_HANDOFF": True, "SWARM_LOCAL_POLISH": "slsqp",
     "SLSQP_MAX_ITER": 1000,                  # 300 ran out on C_gravity_turn (2026-12-05)
+    # Restart the polish from its own point while a round gains >= 1 kg (user, 2026-12-05):
+    # C_gravity_turn went 19 420 -> 20 565 kg in one round and 20 598.9 kg in the next.
+    "SLSQP_ROUNDS": 10, "SLSQP_ROUND_KG": 1.0,
     # Bilinear mid-span fraction up to 0.97 (k = 31; user, 2026-12-05). With a long coast
     # the mid-span falls in it and arc 1 makes nearly the whole pitch change: at 0.9 the
     # A_bilinear_tangent polish sat on the bound, at 0.97 it converges at mu = 0.941 (+2 kg).
@@ -1085,7 +1088,7 @@ def main():
                              "it; pair it with --budget, --set PSO_SEED=N and --out")
     parser.add_argument("--repolish", metavar="DIR",
                         help="with --case: skip the swarm and polish the champion archived "
-                             "in DIR/<case>/<case>.npz (pso_coast cases only)")
+                             "in DIR/<case>/<case>.npz (pso_coast and indirect_pmp cases)")
     args = parser.parse_args()
 
     if args.smoke and args.budget:

@@ -39,6 +39,8 @@ import warnings
 from pathlib import Path
 
 import numpy as np
+from functools import partial
+
 from scipy.integrate import solve_ivp
 
 # ---------------------------------------------------------------------------
@@ -633,8 +635,8 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
     t_arc1_end = t_ignition + t_coast_start
 
     if t_coast_start > 0.01:
-        sol_arc1 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2),
+        sol_arc1 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2)),
             t_span=(t_ignition, t_arc1_end),
             y0=aug_state_ign,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -674,8 +676,8 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
     t_arc2_end = t_arc2_start + delta_tc
 
     if delta_tc > 0.01:
-        sol_arc2 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, 0.0, r.ISP_2, pf2),
+        sol_arc2 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, 0.0, r.ISP_2, pf2)),
             t_span=(t_arc2_start, t_arc2_end),
             y0=aug_state_arc2,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -720,8 +722,8 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
     t_arc3_end = t_arc3_start + t_arc3_burn
 
     if t_arc3_burn > 0.01:
-        sol_arc3 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2),
+        sol_arc3 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2)),
             t_span=(t_arc3_start, t_arc3_end),
             y0=aug_state_arc3,
             rtol=_RTOL, atol=_ATOL, max_step=_MAX_STEP,
@@ -1130,13 +1132,22 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None, hybrid_sear
     reference build passes hybrid_search=False: the hand-off and the polish are not in
     the reference cache key, so it flies the plain swarm whatever they are set to.
     Returns (optimal_params, J_optimal); see _run_pso_swarm."""
+    global LAST_PSO_HISTORY
     hybrid.LAST = None
-    if hybrid_search:
-        hybrid.start(sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles))
-    try:
-        best_x, best_f = _run_pso_swarm(verbose, n_particles, n_gen)
-    finally:
-        mon = hybrid.stop()
+    n_p = sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles)
+    mon = hybrid.take_replay(n_p) if hybrid_search else None
+    if mon is not None:                     # --repolish: the archived swarm, not flown
+        best_x, best_f = list(mon.best_x), float(mon.best_f)
+        LAST_PSO_HISTORY = mon.history()
+        if verbose:
+            print(f"[PyGMO PSO] swarm replayed from {hybrid.REPLAYED_FROM}")
+    else:
+        if hybrid_search:
+            hybrid.start(n_p)
+        try:
+            best_x, best_f = _run_pso_swarm(verbose, n_particles, n_gen)
+        finally:
+            mon = hybrid.stop()
     if not hybrid_search:
         return best_x, best_f
     lb, ub = polish_bounds()
@@ -1422,8 +1433,8 @@ def run_indirect_full(optimal_params, verbose=True):
     # --- Arc 1 (thrust) ---
     t_arc1_end = t_ignition + t_coast_start
     if t_coast_start > 0.01:
-        sol1 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2),
+        sol1 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2)),
             t_span=(t_ignition, t_arc1_end),
             y0=aug_ign,
             t_eval=_make_teval(t_ignition, t_arc1_end),
@@ -1439,8 +1450,8 @@ def run_indirect_full(optimal_params, verbose=True):
     # --- Arc 2 (coast) ---
     t_arc2_end = t_arc2_start + delta_tc
     if delta_tc > 0.01:
-        sol2 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, 0.0, r.ISP_2, pf2),
+        sol2 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, 0.0, r.ISP_2, pf2)),
             t_span=(t_arc2_start, t_arc2_end),
             y0=aug_arc2,
             t_eval=_make_teval(t_arc2_start, t_arc2_end),
@@ -1456,8 +1467,8 @@ def run_indirect_full(optimal_params, verbose=True):
     # --- Arc 3 (thrust) ---
     t_arc3_end = t_arc3_start + t_arc3_burn
     if t_arc3_burn > 0.01:
-        sol3 = solve_ivp(
-            lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2),
+        sol3 = ra.solve_shedding_fairing(
+            partial(solve_ivp, lambda t, y: _stage2_ode(t, y, r.F_THRUST_2, r.ISP_2, pf2)),
             t_span=(t_arc3_start, t_arc3_end),
             y0=aug_arc3,
             t_eval=_make_teval(t_arc3_start, t_arc3_end),

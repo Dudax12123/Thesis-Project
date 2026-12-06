@@ -179,3 +179,36 @@ class TestCoastRefine:
         assert f <= f0
         assert all(a <= v <= b for v, a, b in zip(x, lb, ub))
         assert pcs.CoastPSOProblem().fitness(x)[0] == pytest.approx(f, rel=1e-12)
+
+
+class TestFairingInStage2:
+    """A trajectory still below the jettison criterion at Stage-2 ignition sheds the
+    fairing where it crosses it, inside the arc (2026-12-06: it used to carry it to
+    orbit and report the 1900 kg as propellant left)."""
+
+    X_LOW = [2250.0, 79.3981, 99.4336, 1.53998, 0.190658, -0.189545]   # stages at 61 km
+
+    def test_low_staging_sheds_at_the_crossing(self, ch5):
+        pcs = pytest.importorskip("Simulation.pso_coast_solver")
+        ch5(GUIDANCE_MODE="linear_tangent", COAST_METHOD="pso_coast")
+        res = pcs._fly_coast_x(self.X_LOW)
+        assert not res["crashed"]
+        assert ra.fairing_jettisoned
+        assert res["t_ignition"] < ra.time_fairing_jettison
+        assert res["t_ignition"] + 30.0 > ra.time_fairing_jettison
+
+    def test_helper_splits_the_arc_once(self, ch5):
+        from scipy.integrate import solve_ivp
+        ch5()
+        ra.fairing_jettisoned = False
+        R = ra.c.R_EARTH
+        y0 = np.array([0.0, R + sp.ALT_NO_ATMOSPHERE - 450.0, 2000.0, 0.5, 1.0e5])
+        rhs = lambda t, y: [0.0, 100.0, 0.0, 0.0, -10.0]          # climbs 100 m/s
+        te = np.linspace(0.0, 10.0, 11)
+        sol = ra.solve_shedding_fairing(lambda ts, y, **kw: solve_ivp(rhs, ts, y, **kw),
+                                        (0.0, 10.0), y0, t_eval=te, rtol=1e-10, atol=1e-8)
+        assert ra.time_fairing_jettison == pytest.approx(4.5, abs=1e-6)
+        assert np.array_equal(sol.t, te)
+        assert sol.y[4, -1] == pytest.approx(1.0e5 - 100.0 - ra.r.M_FAIRING)
+        assert sol.y[4, 4] == pytest.approx(1.0e5 - 40.0)          # last sample before the root
+        assert sol.y[4, 5] == pytest.approx(1.0e5 - 50.0 - ra.r.M_FAIRING)

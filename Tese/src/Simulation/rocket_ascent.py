@@ -368,8 +368,11 @@ def shed_fairing_if_due(t, state):
     Accuracy: exact whenever the criterion was met before staging. Under
     ALT_NO_ATMOSPHERE = 65 km that is not every trajectory: six reported cases of
     the results matrix reach MECO at 60.6-66.3 km. A trajectory that stages lower
-    sheds at the next arc boundary instead of at the crossing itself -- late by
-    at most one arc, rather than never.
+    sheds at ignition if the pre-ignition coast has crossed by then, and otherwise
+    at the crossing itself, inside the arc: the pso_coast, direct and indirect
+    solvers fly every post-ignition arc through solve_shedding_fairing() (below).
+    The segmented and reference_track solvers still shed at their two boundaries
+    only.
 
     Returns the state, with M_FAIRING removed from element 4 if it fired. Works
     on the 5-element physical state and on the indirect solver's 8-element
@@ -389,6 +392,72 @@ def shed_fairing_if_due(t, state):
     if sim_params.EVENTS_PRINT:
         print(f"Fairing jettisoned at t = {float(t):.1f} s (Stage-2 arc boundary)")
     return state
+
+
+def _fairing_crossing(t, y, *args):
+    return _fairing_margin(y)
+
+
+_fairing_crossing.terminal = True
+_fairing_crossing.direction = -1
+
+
+def solve_shedding_fairing(solve, t_span, y0, t_eval=None, events=None, **kwargs):
+    """``solve(t_span, y0, t_eval=..., events=..., **kwargs)`` for one Stage-2 arc,
+    with the fairing dropped where the arc crosses the jettison criterion.
+
+    shed_fairing_if_due() alone sheds only at the boundaries its callers name, and
+    the PSO solvers named Stage-2 start and ignition only: a trajectory still below
+    the criterion at ignition carried the fairing to orbit, and its final mass,
+    read as propellant left, was 1900 kg too high (found 2026-12-06). Here the
+    crossing is a root-found terminal event (signed function of the state, as for
+    every event), the fairing comes off at the root, and the arc goes on from there.
+
+    The event is added only while the fairing is still attached, so every
+    trajectory that shed it in Stage 1 integrates exactly as before. ``solve`` is
+    solve_ivp or a wrapper with its signature (solve_guided_arc's ``fun`` and ``gs``
+    bound). The result carries ``t``, ``y``, the caller's ``t_events``/``y_events``
+    (the crossing is not one of them), ``status``, ``message`` and ``nfev``.
+    """
+    y0 = shed_fairing_if_due(t_span[0], y0)
+    if fairing_jettisoned:
+        return solve(t_span, y0, t_eval=t_eval, events=events, **kwargs)
+
+    from scipy.optimize import OptimizeResult
+    own = [] if events is None else list(events) if isinstance(events, (list, tuple)) \
+        else [events]
+    n = len(own)
+    sol1 = solve(t_span, y0, t_eval=t_eval, events=own + [_fairing_crossing], **kwargs)
+    crossed = len(sol1.t_events[n]) > 0 and not any(len(e) for e in sol1.t_events[:n])
+    if not crossed:
+        sol1.t_events, sol1.y_events = list(sol1.t_events[:n]), list(sol1.y_events[:n])
+        return sol1
+    tc = float(sol1.t_events[n][0])
+    yc = shed_fairing_if_due(tc, np.asarray(sol1.y_events[n][0], dtype=float))
+    if not fairing_jettisoned:          # the root sat a hair short of the criterion
+        yc = np.asarray(yc, dtype=float).copy()
+        yc[4] -= r.M_FAIRING
+        _mark_fairing_jettisoned(tc)
+    te2 = None if t_eval is None else np.asarray(t_eval, dtype=float)[
+        np.asarray(t_eval, dtype=float) > tc]
+    sol2 = solve((tc, t_span[1]), yc, t_eval=te2, events=events, **kwargs)
+    t1 = sol1.t if t_eval is not None else sol1.t[:-1]      # no doubled root sample
+    y1 = sol1.y if t_eval is not None else sol1.y[:, :-1]
+    return OptimizeResult(
+        t=np.concatenate([t1, sol2.t]), y=np.concatenate([y1, sol2.y], axis=1),
+        t_events=list(sol2.t_events) if sol2.t_events is not None else [],
+        y_events=list(sol2.y_events) if sol2.y_events is not None else [],
+        status=sol2.status, message=sol2.message, success=sol2.success,
+        nfev=int(sol1.nfev) + int(sol2.nfev))
+
+
+def _mark_fairing_jettisoned(t):
+    global fairing_jettisoned, time_fairing_jettison
+    global atmosphere_exited, time_atmosphere_exit
+    fairing_jettisoned = True
+    time_fairing_jettison = float(t)
+    atmosphere_exited = True
+    time_atmosphere_exit = float(t)
 
 
 def interrupt_stage_2_burnt(t, y):
