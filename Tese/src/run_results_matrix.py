@@ -620,20 +620,32 @@ BASELINE_CH5 = {
     "PSO_LB": [-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.50],
     "PSO_UB": [1.0, 1.0, 1.0, 3000.0, 100.0, 100.0, 1.57],
     "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
-    # Every swarm hands its champion straight to SLSQP (user, 2026-12-04): the swarm
-    # stops at a stall (SWARM_STALL_WINDOW generations gaining < SWARM_STALL_KG, all
-    # feasible) or at its last generation, and no Nelder-Mead runs in between. The
-    # grid + Brent cases of B are not swarms and are not polished.
+    # One swarm, run to its last generation, then one SLSQP run from its champion (user,
+    # 2026-12-06; no stall hand-off, no restart rounds, no Nelder-Mead). SLSQP stops when
+    # an iteration gains under 0.01 kg with the orbit miss under 0.1 of the feasibility
+    # tolerances (summed), or after 10 iterations without progress when the orbit cannot
+    # be met; 1000 iterations is only a cap. Re-polishing the twelve archived Chapter 5
+    # swarm points with central differences (2026-12-06): nine ended on that test in 4
+    # to 177 iterations (A and C within 0.02 kg of their best feasible iterate);
+    # A_apollo (altitude in 2 m steps; its tolerance is now 10 m, see build_chapter5) and
+    # B_cpr stalled infeasible; A_peg_new's mode 0 point was 0.2 kg below its swarm
+    # point, which is kept. With the old ftol = 1e-12 the same runs took up to 447
+    # iterations or hit the cap. The grid + Brent cases of B are not swarms and are not
+    # polished. B_cpr cannot reach the orbit (left as is, user, 2026-12-06): the law
+    # never pitches below the horizon (Guidance/cpr_guidance.py), so a burn without a
+    # coast ends climbing, gamma = +0.44 deg at the 1 deg/s rate bound, at 2 and 3 deg/s.
     "COAST_REFINE": False, "DIRECT_REFINE": False,
-    "SWARM_STALL_HANDOFF": True, "SWARM_LOCAL_POLISH": "slsqp",
-    "SLSQP_MAX_ITER": 1000,                  # 300 ran out on C_gravity_turn (2026-12-05)
-    # Restart the polish from its own point while a round gains >= 1 kg (user, 2026-12-05):
-    # C_gravity_turn went 19 420 -> 20 565 kg in one round and 20 598.9 kg in the next.
-    "SLSQP_ROUNDS": 10, "SLSQP_ROUND_KG": 1.0,
+    "SWARM_LOCAL_POLISH": "slsqp",
+    "SLSQP_STOP_KG": 0.01, "SLSQP_STOP_MISS": 0.1, "SLSQP_STALL_ITER": 10,
+    "SLSQP_MAX_ITER": 1000,
     # Bilinear mid-span fraction up to 0.97 (k = 31; user, 2026-12-05). With a long coast
     # the mid-span falls in it and arc 1 makes nearly the whole pitch change: at 0.9 the
     # A_bilinear_tangent polish sat on the bound, at 0.97 it converges at mu = 0.941 (+2 kg).
     "PSO_COAST_BTS_MID_UB": 0.97,
+    # CPR pitch rate down to 0.001 deg/s (user, 2026-12-06; the config default, which the
+    # Chapter 6 matrix flies, stays 0.02). A_cpr's polish ended on 0.02 deg/s; with
+    # 0.001 it converges inside the box, 20 574.3 kg (+0.5 kg). Read by A and B.
+    "PSO_COAST_CPR_THETA_DOT_LB_DEG": 0.001,
 }
 
 
@@ -647,7 +659,15 @@ def build_chapter5():
 
     laws = ["gravity_turn"] + OPEN_LOOP_LAWS + CLOSED_LOOP_LAWS
     for law in laws:
-        add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast")
+        # The closed-loop laws' altitude tolerance is 10 m (user, 2026-12-06). Refreshed
+        # once per guidance cycle, their final altitude moves in steps of about 2 m between
+        # decision vectors 1e-6 apart: A_apollo's swarm point missed by 2.7 m and its
+        # polish could not get under it. 10 m is worth 0.04 kg (a two-burn correction,
+        # v*dh/2r = 6 mm/s at 22.9 t); the speed and flight-path tolerances stay (it met
+        # both: 0.004 m/s, 1e-6 deg). Read only by the swarm's exit flag and
+        # the polish, so B's grid + Brent closed-loop cases do not take it.
+        tol = {"FEAS_DH_M": 10.0} if law in CLOSED_LOOP_LAWS else {}
+        add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **tol)
     for law in laws:
         if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
             search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}

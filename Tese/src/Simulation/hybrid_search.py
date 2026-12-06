@@ -1,7 +1,7 @@
-"""Swarm monitoring, stall hand-off and SLSQP polish, shared by the three swarm solvers
-(2026-12-04).
+"""Swarm monitoring and the SLSQP polish, shared by the three swarm solvers
+(2026-12-04; one swarm and one polish since 2026-12-06).
 
-Three pieces, each used by ``pso_coast_solver``, ``direct_pso_solver`` and
+Two pieces, each used by ``pso_coast_solver``, ``direct_pso_solver`` and
 ``indirect_pso_solver``:
 
 * ``Monitor`` -- records the swarm from inside its fitness call, one row per generation:
@@ -9,25 +9,28 @@ Three pieces, each used by ``pso_coast_solver``, ``direct_pso_solver`` and
   It reads the evaluations and changes none of them, so a monitored swarm is
   bit-identical to an unmonitored one. (Evolving pygmo's ``pso`` in chunks would also
   give a per-generation record, but it is not bit-identical to one call, even with
-  ``memory=True``: measured 2026-12-04.)
+  ``memory=True``: measured 2026-12-04.) The swarm always runs all its generations.
 
-* the stall hand-off (``SWARM_STALL_HANDOFF``) -- at a generation boundary the monitor
-  stops the swarm when its champion has been feasible for the last ``SWARM_STALL_WINDOW``
-  generations and its propellant rose by less than ``SWARM_STALL_KG`` over them. It
-  stops by raising ``StopSwarm`` out of the fitness call; the solver catches it and
-  takes the champion from the monitor (pagmo's population is lost with the call, and
-  its champion is the best fitness evaluated, which is the monitor's too). Up to that
-  generation the swarm is the unmonitored one.
+* ``slsqp_polish`` (``SWARM_LOCAL_POLISH = "slsqp"``) -- one SLSQP run from the swarm's
+  champion: minimise the burn-time fraction subject to the three orbit conditions as
+  equality constraints, variables scaled to [0, 1], central-difference gradients. It
+  stops on SLSQP's own test, set in physical units (``stop_rule``): an iteration that
+  changes the propellant by less than ``SLSQP_STOP_KG`` with the orbit miss inside
+  ``SLSQP_STOP_MISS`` of the feasibility tolerances (CONVERGED). Where the orbit cannot
+  be met, it stops after ``SLSQP_STALL_ITER`` iterations without progress (STALLED).
+  ``SLSQP_MAX_ITER`` is only a cap.
 
-* ``slsqp_polish`` (``SWARM_LOCAL_POLISH = "slsqp"``) -- from the swarm's champion,
-  minimise the burn-time fraction subject to the three orbit conditions as equality
-  constraints, variables scaled to [0, 1], finite-difference gradients.
+Removed 2026-12-06 (user): the stall hand-off (``SWARM_STALL_HANDOFF``, which ended the
+swarm when its champion stopped gaining) and the polish rounds (``SLSQP_ROUNDS``, which
+restarted SLSQP from its own point). The rounds made up for a stopping test that could
+not be met: with ``SLSQP_FTOL = 1e-12`` SLSQP needed the orbit miss below a nanometre,
+so it stopped on a crash (mode 6), the line search (mode 8) or the iteration cap
+(mode 9), or passed the test by chance after hundreds of iterations at the noise floor.
 
 Exit flags (``pso_exit`` and the polish's ``flag``) are computed from the flights, not
-taken from the solvers: pygmo's PSO has none, and SLSQP's ``status == 0`` means only
-that its KKT test passed, not that the orbit was reached or the swarm point improved on.
-Nor does a non-zero status mean failure: a feasible point that improves on the swarm's is
-kept whatever the mode, and labelled ``IMPROVED (mode n)``.
+taken from the solvers: pygmo's PSO has none, and a non-zero SLSQP status does not mean
+the point is unusable: a feasible point that improves on the swarm's is kept whatever
+the mode, and labelled ``IMPROVED (mode n)``.
 
 Feasible = |dh| < FEAS_DH_M and |dv| < FEAS_DV_MS and |dgamma| < FEAS_DG_DEG.
 """
@@ -35,11 +38,8 @@ import time
 
 import numpy as np
 
+from Auxiliary import rocket_specs
 from Input_File import simulation_parameters as sim_params
-
-
-class StopSwarm(Exception):
-    """Raised out of a fitness call to end the swarm at a stall."""
 
 
 # ---------------------------------------------------------------------------
@@ -59,10 +59,6 @@ def feasible(m):
     return abs(m['dh']) < th and abs(m['dv']) < tv and abs(m['dg']) < tg
 
 
-def handoff_on():
-    return bool(getattr(sim_params, "SWARM_STALL_HANDOFF", False))
-
-
 def polish_method():
     method = getattr(sim_params, "SWARM_LOCAL_POLISH", "none")
     if method not in ("none", "slsqp"):
@@ -78,12 +74,12 @@ class Monitor:
     """One row per generation of the swarm. Generation 0 is the initial population.
 
     n_particles : evaluations per generation (pagmo's pso flies each particle once).
-    handoff     : stop the swarm at a stall (raise StopSwarm at a generation boundary).
+    stopped_at  : None for every swarm flown here; a replayed archive (--repolish) of a
+                  swarm the old stall hand-off ended carries its generation.
     """
 
-    def __init__(self, n_particles, handoff=False):
+    def __init__(self, n_particles):
         self.n = int(n_particles)
-        self.handoff = bool(handoff)
         self.window = int(sim_params.SWARM_STALL_WINDOW)
         self.tol_kg = float(sim_params.SWARM_STALL_KG)
         self.n_eval = 0
@@ -95,8 +91,7 @@ class Monitor:
         self.rows = []          # (gen, best_f, prop, dh, dv, dg, feasible, crash fraction)
 
     def record(self, x, f, metrics):
-        """Call once per fitness evaluation, AFTER the value is final and outside any
-        try that would turn StopSwarm into a crash penalty."""
+        """Call once per fitness evaluation, after the value is final."""
         self.n_eval += 1
         if metrics is None:
             self.crashes += 1
@@ -115,13 +110,11 @@ class Monitor:
                           m['dv'] if m else np.nan, m['dg'] if m else np.nan,
                           feasible(m), self.crashes / self.n))
         self.crashes = 0
-        if self.handoff and self.stalled():
-            self.stopped_at = gen
-            raise StopSwarm(f"swarm stalled at generation {gen}")
 
     def stalled(self):
         """Champion feasible over the last `window` generations, its propellant up by
-        less than tol_kg over them."""
+        less than tol_kg over them. A diagnostic of the last generation (the exit
+        flag's STALLED / STILL_IMPROVING); it stops nothing."""
         if len(self.rows) <= self.window:
             return False
         tail = self.rows[-(self.window + 1):]
@@ -148,7 +141,7 @@ ACTIVE = None
 def start(n_particles):
     """Install a monitor for the swarm about to be created; returns it."""
     global ACTIVE, REPLAYED_FROM
-    ACTIVE = Monitor(n_particles, handoff=handoff_on())
+    ACTIVE = Monitor(n_particles)
     REPLAYED_FROM = None
     return ACTIVE
 
@@ -173,19 +166,6 @@ def record(x, f, metrics_fn, result):
     ACTIVE.record(x, f, m)
 
 
-def evolve(algo, pop, mon):
-    """algo.evolve(pop), ended early by a stall. Returns (pop or None, stopped).
-    On a stop the population is lost; take the champion from the monitor."""
-    try:
-        return algo.evolve(pop), False
-    except Exception as exc:          # pagmo may re-wrap the exception it was handed
-        if mon is not None and mon.stopped_at is not None:
-            return None, True
-        if isinstance(exc, StopSwarm):
-            raise RuntimeError("StopSwarm raised with no monitor stop recorded") from exc
-        raise
-
-
 # ---------------------------------------------------------------------------
 # A swarm replayed from an archive (run_results_matrix --repolish)
 # ---------------------------------------------------------------------------
@@ -202,7 +182,7 @@ def load_replay(npz_path):
     for k in ('hybrid_x_swarm', 'hybrid_hist_gen', 'search_local_n_evaluations'):
         if k not in z.files:
             raise ValueError(f"{npz_path} holds no swarm record ({k} missing)")
-    stopped = int(z['search_pso_stopped_at'])
+    stopped = int(z['search_pso_stopped_at']) if 'search_pso_stopped_at' in z.files else -1
     REPLAY = {'source': str(npz_path), 'x': [float(v) for v in z['hybrid_x_swarm']],
               'n_eval': int(z['n_evaluations']) - int(z['search_local_n_evaluations']),
               'stopped_at': None if stopped < 0 else stopped,
@@ -219,7 +199,7 @@ def take_replay(n_particles):
         return None
     r, REPLAY = REPLAY, None
     REPLAYED_FROM = r['source']
-    mon = Monitor(n_particles, handoff=handoff_on())
+    mon = Monitor(n_particles)
     mon.rows = [(int(g), float(f), p, h, v, d, bool(ok), cf)
                 for g, f, p, h, v, d, ok, cf in r['rows']]
     mon.n_eval, mon.stopped_at = r['n_eval'], r['stopped_at']
@@ -265,8 +245,43 @@ def pso_exit(x, metrics, lb, ub, mon=None):
 # SLSQP polish
 # ---------------------------------------------------------------------------
 
+# Every solver's J_nd is the Stage-2 burn time over T_MAX_2 = M_PROP_2 / mdot_2, and the
+# propellant left is M_PROP_2 - mdot_2 * t_burn, so a change dJ in the objective is
+# dJ * M_PROP_2 kg of propellant (pinned for the three solvers in test_hybrid_search).
+KG_PER_J = float(rocket_specs.M_PROP_2)
+
+# What SLSQP sees when a flight crashes: the worst burn fraction and a miss larger than
+# any flight that ends can have (10 000 km, 10 km/s, 180 deg), so that the L1 merit
+# function of its line search never prefers a crash to a flown point. Until 2026-12-06 a
+# crash read as 10 km / 10 km/s / 10 deg, less than the 100 km misses SLSQP's own
+# iterates reach far from the orbit, and the line search accepted crashes; the next
+# Jacobian was then zero and SLSQP stopped on mode 6.
+CRASH_J = 1.0
+CRASH_MISS = (1e7, 1e4, 180.0)            # [m, m/s, deg]
+
+
+def stop_rule():
+    """(ftol, constraint scale) for SLSQP.
+
+    SLSQP has one tolerance, ftol, and declares convergence (mode 0) when the last
+    iteration changed the objective by less than ftol (or its step was shorter than
+    ftol) AND the sum of the constraint violations is below ftol. The objective is
+    J_nd, so ftol = SLSQP_STOP_KG / KG_PER_J. The constraints are the three misses in
+    units of their feasibility tolerances, times ftol / SLSQP_STOP_MISS, so the second
+    half of the test reads |dh|/FEAS_DH_M + |dv|/FEAS_DV_MS + |dg|/FEAS_DG_DEG <
+    SLSQP_STOP_MISS. Scaling an equality constraint changes neither the QP step nor the
+    L1 merit function (its multiplier scales inversely), only this test.
+    """
+    stop_kg = float(sim_params.SLSQP_STOP_KG)
+    stop_miss = float(sim_params.SLSQP_STOP_MISS)
+    if stop_kg <= 0 or stop_miss <= 0:
+        raise ValueError("SLSQP_STOP_KG and SLSQP_STOP_MISS must be positive")
+    ftol = stop_kg / KG_PER_J
+    return ftol, ftol / stop_miss
+
+
 def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True):
-    """SLSQP from the swarm's point.
+    """One SLSQP run from the swarm's point.
 
     flight(x) -> metrics dict or None, x in the solver's own decision vector.
     to_local / to_x map that vector to the polish's variables and back (the PMP polishes
@@ -274,7 +289,7 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     variables. m0 is the swarm point's metrics.
 
     Minimises J_nd (the burn-time fraction the swarms minimise) subject to
-    dh [km] = dv [km/s] = dgamma [deg] = 0. Returns (x, metrics, flag); x is the
+    dh = dv = dgamma = 0 and stops on stop_rule(). Returns (x, metrics, flag); x is the
     swarm's point unless the polish is kept.
     """
     from scipy.optimize import minimize
@@ -282,84 +297,202 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     to_x = to_x or (lambda y: [float(v) for v in y])
     lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
     span = ub - lb
+    tol = np.array(tolerances())
+    ftol, c_scale = stop_rule()
+    eps = float(sim_params.SLSQP_EPS)
     cache, n_eval = {}, [0]
     best = {'J': np.inf, 'z': None}         # the best feasible ascent SLSQP flew
 
+    def key(z):
+        return tuple(np.round(np.asarray(z, dtype=float), 15))
+
     def fly(z):
-        key = tuple(np.round(np.asarray(z, dtype=float), 15))
-        if key not in cache:
+        k = key(z)
+        if k not in cache:
             n_eval[0] += 1
-            m = flight(to_x(lb + span * np.clip(z, 0.0, 1.0)))
-            cache[key] = m
+            m = flight(to_x(lb + span * np.clip(np.asarray(k), 0.0, 1.0)))
+            cache[k] = m
             if feasible(m) and m['J_nd'] < best['J']:
-                best.update(J=float(m['J_nd']), z=np.array(key))
-        return cache[key]
+                best.update(J=float(m['J_nd']), z=np.array(k))
+        return cache[k]
 
     def obj(z):
         m = fly(z)
-        return 1.0 if m is None else float(m['J_nd'])
+        return CRASH_J if m is None else float(m['J_nd'])
 
     def ceq(z):
         m = fly(z)
-        if m is None:
-            return np.array([10.0, 10.0, 10.0])
-        return np.array([m['dh'] / 1e3, m['dv'] / 1e3, m['dg']])
+        miss = CRASH_MISS if m is None else (m['dh'], m['dv'], m['dg'])
+        return np.asarray(miss, dtype=float) / tol * c_scale
+
+    # The accepted iterates, one row each: SLSQP asks for derivatives only at the point
+    # its line search accepted (and at the start), so jacobians() records them. The
+    # callback's point is not one: scipy calls it with the first trial point of the next
+    # line search.
+    hist, z_hist = [], []
+    seen = {'rows': 0, 'idle': 0, 'calls': 0}   # the callback's count of SLSQP iterations
+    n_stall = int(sim_params.SLSQP_STALL_ITER)
+    stop_kg, stop_miss = float(sim_params.SLSQP_STOP_KG), float(sim_params.SLSQP_STOP_MISS)
+    stall = {'at': None}
+
+    def miss_units(m):
+        return float(np.sum(np.abs([m['dh'], m['dv'], m['dg']]) / tol))
+
+    def note_iterate(k):
+        m = cache[k]
+        z_hist.append(np.asarray(k))
+        it = seen['calls']                  # the SLSQP iteration that accepted it
+        hist.append((it, n_eval[0], np.nan, np.nan, np.nan, np.nan, np.nan, False)
+                    if m is None else
+                    (it, n_eval[0], m['prop'], m['dh'], m['dv'], m['dg'],
+                     miss_units(m), feasible(m)))
+        # No progress: each of the last n_stall iterations changed the propellant by less
+        # than SLSQP_STOP_KG (SLSQP's own objective test, n_stall times running), and
+        # over them the orbit miss came down by less than SLSQP_STOP_MISS. The miss is
+        # judged over the window, not per iteration: a miss falling 13 % an iteration
+        # (A_bilinear_tangent, 2026-12-06) moves less than 0.1 in each step near 0.5 and
+        # still reaches SLSQP's own test a few iterations later. (A crashed iterate
+        # compares as NaN: never a stall.)
+        if stall['at'] is None and len(hist) > n_stall:
+            prop = np.array([r[2] for r in hist[-n_stall - 1:]])
+            miss = np.array([r[6] for r in hist[-n_stall - 1:]])
+            if (np.all(np.abs(np.diff(prop)) < stop_kg)
+                    and miss[0] - miss[-1] < stop_miss):
+                stall['at'] = len(hist) - 1
+
+    # Central differences with the step SLSQP_EPS (2026-12-06). The misses curve too much
+    # for a forward difference: on C_gravity_turn's costate angles one of step 1e-6 was
+    # 19 % off, against 0.04 % central, and SLSQP crawled 3-4 m short of the orbit
+    # until its stall test stopped it. One-sided where the box ends within the step or a
+    # probe crashes (a difference across a crash is not a derivative); a zero column when
+    # both do. One set of probes serves the objective and the constraints.
+    jac_cache = {}
+
+    def jacobians(z):
+        k = key(z)
+        if k not in jac_cache:
+            fly(k)
+            note_iterate(k)
+            z = np.asarray(k)
+            f0, c0 = obj(z), ceq(z)
+            g, a = np.zeros(len(z)), np.zeros((3, len(z)))
+            for i in range(len(z)):
+                probes = []
+                for step in (eps, -eps):
+                    zs = z.copy()
+                    zs[i] = z[i] + step
+                    if 0.0 <= zs[i] <= 1.0 and fly(zs) is not None:
+                        probes.append(np.asarray(key(zs)))
+                if len(probes) == 2:
+                    zp, zm = probes
+                    dz = zp[i] - zm[i]
+                    g[i] = (obj(zp) - obj(zm)) / dz
+                    a[:, i] = (ceq(zp) - ceq(zm)) / dz
+                elif probes:
+                    dz = probes[0][i] - z[i]
+                    g[i] = (obj(probes[0]) - f0) / dz
+                    a[:, i] = (ceq(probes[0]) - c0) / dz
+            jac_cache[k] = (g, a)
+        return jac_cache[k]
+
+    printed = [0]
+
+    def callback(intermediate_result):
+        seen['calls'] += 1
+        # An iteration that accepted no new point (scipy then asks for no derivatives)
+        # is an iteration without progress too.
+        seen['idle'] = seen['idle'] + 1 if len(hist) == seen['rows'] else 0
+        seen['rows'] = len(hist)
+        if stall['at'] is None and seen['idle'] >= n_stall:
+            stall['at'] = len(hist) - 1
+        if verbose and hist and hist[-1][0] >= printed[0] + 10:
+            r = hist[-1]
+            printed[0] = r[0]
+            print(f"  [SLSQP] iteration {r[0]:4d}, {r[1]:5d} ascents: "
+                  + ("crashed" if np.isnan(r[2]) else
+                     f"propellant {r[2]:.3f} kg, miss {r[3]:.3g} m {r[4]:.3g} m/s "
+                     f"{r[5]:.3g} deg"), flush=True)
+        if stall['at'] is not None:
+            raise StopIteration     # scipy ends the run with status 99
 
     t0 = time.time()
     z0 = np.clip((np.asarray(to_local(x0), dtype=float) - lb) / span, 0.0, 1.0)
-    res = minimize(obj, z0, method="SLSQP", bounds=[(0.0, 1.0)] * len(z0),
-                   constraints=[{'type': 'eq', 'fun': ceq}],
-                   options={'maxiter': int(sim_params.SLSQP_MAX_ITER),
-                            'ftol': float(sim_params.SLSQP_FTOL),
-                            'eps': float(sim_params.SLSQP_EPS)})
-    z1 = res.x
+    res = minimize(obj, z0, method="SLSQP", jac=lambda z: jacobians(z)[0],
+                   bounds=[(0.0, 1.0)] * len(z0),
+                   constraints=[{'type': 'eq', 'fun': ceq,
+                                 'jac': lambda z: jacobians(z)[1]}],
+                   callback=callback,
+                   options={'maxiter': int(sim_params.SLSQP_MAX_ITER), 'ftol': ftol})
+    mode = int(res.status)
+    # A stall ends the run from the callback (status 99), at the trial point of the next
+    # line search: the result is the last accepted iterate. Otherwise SLSQP's own x is an
+    # accepted iterate; on mode 0 after a line search it asked for no derivatives there,
+    # so it is recorded here.
+    stalled = mode == 99 and stall['at'] is not None
+    if stalled:
+        z1 = z_hist[-1]
+    else:
+        z1 = np.asarray(key(res.x))         # the point flown, to the last bit
+        fly(z1)
+        if not z_hist or not np.array_equal(z_hist[-1], z1):
+            note_iterate(key(z1))
     m1 = fly(z1)
-    # SLSQP's last iterate can be worse than a point it flew on the way, or crash: a
-    # step into a crashing region gives it a zero finite-difference Jacobian and it
-    # stops on mode 6 ("singular matrix"). The first Chapter 5 A_linear_tangent polish
-    # ended on a crash beside a feasible 20 480 kg point it had flown (2026-12-05).
-    # When the last iterate is not feasible, keep the best feasible ascent it flew; the
-    # label says so. A feasible last iterate always stands: a probe at the edge of the
-    # tolerances (gamma 0.01 deg off) scores better and would bias every polish.
+    z_last = z1
+    # The last iterate can be worse than a point SLSQP flew on the way, or crash. When it
+    # is not feasible, keep the best feasible ascent it flew; the label says so. A
+    # feasible last iterate always stands: a probe at the edge of the tolerances scores
+    # better and would bias every polish.
     from_visit = best['z'] is not None and not feasible(m1)
     if from_visit:
         z1 = best['z']
         m1 = fly(z1)
     x1 = to_x(lb + span * np.clip(z1, 0.0, 1.0))
-    ok_mode = int(res.status) == 0 and not from_visit
     ok_feas = feasible(m1)
     # Not worse than the swarm: by burn time when the swarm point was feasible; any
     # feasible point beats an infeasible swarm point.
-    ok_better = ok_feas and (not feasible(m0) or m1['J_nd'] <= m0['J_nd'] + 1e-12)
+    kept = ok_feas and (not feasible(m0) or m1['J_nd'] <= m0['J_nd'] + 1e-12)
     bound = _on_bound(z1, np.zeros(len(z0)), np.ones(len(z0)), rel=1e-6)
-    # The point is kept whenever it is feasible and not worse, whatever SLSQP's exit
-    # mode (2026-12-05): mode 8 ("positive directional derivative") is what an optimum
-    # on a bound often returns, and the first Chapter 5 batch rejected feasible points
-    # 469 kg (A_gravity_turn) and 1 905 kg (A_cpr) better than the swarm's on it.
-    # Such a point is IMPROVED, not CONVERGED: the mode stays in the label.
     on_b = "_ON_BOUND" + str(bound) if bound else ""
-    if ok_better and ok_mode:
-        label = "CONVERGED" + on_b
-    elif ok_better and from_visit:
-        label = (f"BEST_VISITED{on_b} (mode {int(res.status)}: {res.message}; "
-                 "its last iterate " + ("crashed" if fly(res.x) is None else
-                                        "was infeasible") + ")")
-    elif ok_better:
-        label = f"IMPROVED{on_b} (mode {int(res.status)}: {res.message})"
+    # SLSQP's iterations; the history has a row per accepted point, the swarm's first.
+    n_iter = int(getattr(res, 'nit', max(len(hist) - 1, 0)))
+    if stalled:
+        why = (f"stalled: {n_stall} iterations each under {stop_kg:g} kg, the miss down "
+               f"by under {stop_miss:g} of its tolerances over them")
     else:
-        why = (f"mode {int(res.status)}: {res.message}" if not ok_mode
-               else "infeasible" if not ok_feas else "worse than the swarm")
-        label = "FAILED (" + why + ")"
-    kept = ok_better
-    flag = {'label': label, 'kept': kept, 'mode': int(res.status), 'from_visit': from_visit,
-            'message': str(res.message), 'n_evaluations': n_eval[0],
-            'wall_clock_s': time.time() - t0, 'on_bound': bound,
+        why = f"mode {mode}: {res.message}"
+    # How SLSQP ended: CONVERGED (its own test, in the units of stop_rule), STALLED (the
+    # same test without the orbit, n_stall times running) or the mode. The point is kept
+    # whenever it is feasible and not worse, whatever the ending (2026-12-05): mode 8
+    # ("positive directional derivative") is what an optimum on a bound can return; such
+    # a point is IMPROVED, not CONVERGED.
+    if kept and not from_visit and (mode == 0 or stalled):
+        label = ("CONVERGED" if mode == 0 else "STALLED") + on_b
+    elif kept and from_visit:
+        label = (f"BEST_VISITED{on_b} ({why}; its last iterate "
+                 + ("crashed" if fly(z_last) is None else "was infeasible") + ")")
+    elif kept:
+        label = f"IMPROVED{on_b} ({why})"
+    elif ok_feas:
+        label = (f"NOT_KEPT ({why}; {m0['prop'] - m1['prop']:.3f} kg less propellant "
+                 "than the swarm point)")
+    else:
+        label = f"FAILED ({why}; infeasible)"
+    hist_a = np.array(hist, dtype=float).reshape(-1, 8)
+    flag = {'label': label, 'kept': kept, 'mode': mode, 'stalled': stalled,
+            'from_visit': from_visit, 'message': why, 'iterations': n_iter,
+            'n_evaluations': n_eval[0], 'wall_clock_s': time.time() - t0,
+            'on_bound': bound, 'stop_kg': stop_kg, 'stop_miss': stop_miss,
             'x_swarm': [float(v) for v in x0], 'x_polished': [float(v) for v in x1],
             'prop_swarm': (m0 or {}).get('prop', np.nan),
-            'prop_polished': (m1 or {}).get('prop', np.nan)}
+            'prop_polished': (m1 or {}).get('prop', np.nan),
+            'history': {'iter': hist_a[:, 0].astype(int), 'n_eval': hist_a[:, 1].astype(int),
+                        'prop': hist_a[:, 2], 'dh': hist_a[:, 3], 'dv': hist_a[:, 4],
+                        'dg': hist_a[:, 5], 'miss': hist_a[:, 6],
+                        'feasible': hist_a[:, 7] > 0.5}}
     if verbose:
-        print(f"\n[SLSQP polish] {n_eval[0]} ascents, {flag['wall_clock_s']:.1f}s: "
-              f"{label}; propellant {flag['prop_swarm']:.1f} -> {flag['prop_polished']:.1f} kg "
+        print(f"\n[SLSQP polish] {n_iter} iterations, {n_eval[0]} ascents, "
+              f"{flag['wall_clock_s']:.1f}s: {label}; propellant {flag['prop_swarm']:.1f} -> "
+              f"{flag['prop_polished']:.1f} kg "
               f"({'polished point kept' if kept else 'swarm point kept'})", flush=True)
     return (x1, m1, flag) if kept else ([float(v) for v in x0], m0, flag)
 
@@ -387,50 +520,14 @@ def finish(x_swarm, m_swarm, lb, ub, mon, flight, to_local=None, to_x=None, verb
             'history': None if mon is None else mon.history()}
     x = list(x_swarm)
     if polish_method() == "slsqp":
-        x, LAST['polish'] = polish_rounds(flight, x_swarm, lb, ub, m_swarm, to_local=to_local,
-                                          to_x=to_x, verbose=verbose)
+        x, _m, LAST['polish'] = slsqp_polish(flight, x_swarm, lb, ub, m_swarm,
+                                             to_local=to_local, to_x=to_x, verbose=verbose)
     return x
-
-
-def polish_rounds(flight, x_swarm, lb, ub, m_swarm, to_local=None, to_x=None, verbose=True):
-    """SLSQP, restarted from its own kept point while a round gains at least SLSQP_ROUND_KG
-    of propellant, at most SLSQP_ROUNDS rounds (1 = a single polish). Each restart
-    rebuilds SLSQP's quasi-Newton model: on C_gravity_turn (2026-12-05) one polish
-    stopped at 20 565 kg on a crash, the next converged at 20 598.9 kg.
-    Returns (x, flag): the flag of the last kept round, with the swarm's point and
-    propellant, the evaluations and wall clock of all rounds, and their labels."""
-    n_max = max(1, int(getattr(sim_params, "SLSQP_ROUNDS", 1)))
-    tol = float(getattr(sim_params, "SLSQP_ROUND_KG", 1.0))
-    x, m, flag = slsqp_polish(flight, x_swarm, lb, ub, m_swarm, to_local=to_local,
-                              to_x=to_x, verbose=verbose)
-    rounds = [flag]
-    while flag['kept'] and len(rounds) < n_max:
-        x2, m2, f2 = slsqp_polish(flight, x, lb, ub, m, to_local=to_local, to_x=to_x,
-                                  verbose=verbose)
-        rounds.append(f2)
-        if not f2['kept']:
-            break
-        gain = m2['prop'] - m['prop']
-        x, m, flag = x2, m2, f2
-        if gain < tol:
-            break
-    if len(rounds) == 1:
-        return x, {**flag, 'rounds': 1, 'round_labels': [flag['label']]}
-    out = {**flag,
-           'label': f"{flag['label']} [round {rounds.index(flag) + 1} of {len(rounds)}]",
-           'rounds': len(rounds), 'round_labels': [r['label'] for r in rounds],
-           'n_evaluations': sum(int(r['n_evaluations']) for r in rounds),
-           'wall_clock_s': sum(float(r['wall_clock_s']) for r in rounds),
-           'x_swarm': rounds[0]['x_swarm'], 'prop_swarm': rounds[0]['prop_swarm']}
-    if verbose:
-        print(f"[SLSQP polish] {len(rounds)} rounds: propellant {out['prop_swarm']:.1f} -> "
-              f"{out['prop_polished']:.1f} kg", flush=True)
-    return x, out
 
 
 def active():
     """True when the run asks for anything beyond the plain swarm."""
-    return handoff_on() or polish_method() != "none"
+    return polish_method() != "none"
 
 
 def archive_extra():
@@ -447,11 +544,16 @@ def archive_extra():
         out['hybrid_hist_' + k] = v
     if q is not None:
         out.update({'search_local_method': 'slsqp', 'search_local_exit': q['label'],
-                    'search_local_rounds': int(q.get('rounds', 1)),
+                    'search_local_mode': int(q['mode']),
+                    'search_local_iterations': int(q['iterations']),
                     'search_local_n_evaluations': int(q['n_evaluations']),
+                    'search_local_stop_kg': float(q['stop_kg']),
+                    'search_local_stop_miss': float(q['stop_miss']),
                     'search_local_prop_swarm': float(q['prop_swarm']),
                     'search_local_prop_polished': float(q['prop_polished']),
                     'hybrid_x_swarm': q['x_swarm'], 'hybrid_x_polished': q['x_polished']})
+        for k, v in q['history'].items():
+            out['hybrid_polish_hist_' + k] = v
     if active() and n is not None:
         out['n_evaluations'] = n + (0 if q is None else int(q['n_evaluations']))
     return out

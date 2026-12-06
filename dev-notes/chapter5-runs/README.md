@@ -17,10 +17,20 @@ Nothing here has been flown at production budget.
 | C | `C_` gravity_turn, cpr, linear_tangent, bilinear_tangent, exp_shooting | 7 to 10 | 750x1500 | 1, 2, 3, 4, 42 | SLSQP, in the run |
 | D | `D1_rotation`, `D2_no_atmosphere` | 7 | 750x1500 | 1, 2, 3, 4, 42 | SLSQP, in the run |
 
-Since 2026-12-04 every swarm hands its champion straight to SLSQP (`SWARM_STALL_HANDOFF`, `SWARM_LOCAL_POLISH =
-"slsqp"`, worktree.md §2.11-ter): the swarm stops at a stall or at its last generation, and no Nelder-Mead runs.
-The archive records the swarm's exit flags and history and the polish's flag (`search_pso_exit`,
-`search_local_exit`). The B grids are not swarms and are not polished.
+Every swarm runs all its generations and hands its champion to one SLSQP run (`SWARM_LOCAL_POLISH = "slsqp"`,
+worktree.md §2.11-ter; since 2026-12-06 no stall hand-off, no restart rounds, no Nelder-Mead; central differences).
+SLSQP stops when an iteration gains under 0.01 kg with the orbit miss under 0.1 of the feasibility tolerances
+(CONVERGED), or, when the orbit cannot be met, after 10 iterations each under 0.01 kg with the miss down by under 0.1
+over them (STALLED, or FAILED when infeasible); 1000 iterations is only a cap. The
+archive records the swarm's exit flag and history and the polish's flag and accepted iterates (`search_pso_exit`,
+`search_local_exit`, `hybrid_hist_*`, `hybrid_polish_hist_*`). The B grids are not swarms and are not polished.
+
+Three settings from the token test (user, 2026-12-06):
+- A_apollo and A_peg_new take a 10 m altitude tolerance (`FEAS_DH_M`); the other laws keep 1 m. A_apollo's
+  altitude moves in steps of about 2 m.
+- The CPR pitch rate goes down to 0.001 deg/s (A_cpr's polish had ended on 0.02).
+- B_cpr is left unable to reach the orbit: the law never pitches below the horizon, so without a coast it ends at
+  gamma = +0.44 deg (thesis flag T91).
 
 The separate C and D refinement now runs only with `launcher.py --lm-refine` (`dev-notes/pmp_swarm_polish.py --suite chapter5`): Levenberg-Marquardt on the orbit and
 duration-stationarity conditions, the gamma_p continuation, then (steered first stage only) a compass search over

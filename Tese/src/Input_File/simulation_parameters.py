@@ -1041,44 +1041,55 @@ MULTI_GUIDANCE_ALT_UB = TARGET_ORBITAL_ALTITUDE   # upper bound [m]: cap at the 
 
 
 # -------------------------------------------------------------------
-# 11d. Swarm exit, stall hand-off and SLSQP polish  (2026-12-04)
+# 11d. Swarm exit flag and SLSQP polish  (2026-12-04; one swarm, one polish 2026-12-06)
 # -------------------------------------------------------------------
 # Read by pso_coast, direct (PSO only) and indirect_pmp; Simulation/hybrid_search.py.
-# Every swarm is monitored from its fitness call, one row per generation (champion J',
-# propellant, orbit miss, crash fraction), without changing a single evaluation, and
-# archived as hybrid_hist_*. After the swarm an exit flag is written to the archive and
-# the CSV (search_pso_exit): FEASIBLE/INFEASIBLE, STALLED/STILL_IMPROVING, ON_BOUND[i].
-# With both switches below off, the search and its result are the plain swarm's.
+# The swarm always runs all its *_MAX_GENERATIONS: nothing stops it early. It is
+# monitored from its fitness call, one row per generation (champion J', propellant,
+# orbit miss, crash fraction), without changing a single evaluation, and archived as
+# hybrid_hist_*. After the swarm an exit flag is written to the archive and the CSV
+# (search_pso_exit): FEASIBLE/INFEASIBLE, STALLED/STILL_IMPROVING, ON_BOUND[i].
+# With SWARM_LOCAL_POLISH = "none" the search and its result are the plain swarm's.
 #
 # Feasible: the champion's orbit miss is inside all three tolerances.
 FEAS_DH_M   = 1.0          # |altitude miss| [m]
 FEAS_DV_MS  = 0.01         # |speed miss| [m/s]
 FEAS_DG_DEG = 1e-3         # |flight-path angle| [deg]
 #
-# SWARM_STALL_HANDOFF -- end the swarm at a stall: its champion feasible for the last
-# SWARM_STALL_WINDOW generations and its propellant up by less than SWARM_STALL_KG over
-# them. MAX_GENERATIONS becomes a cap. Needs the plain swarm (no penalty schedule, no
-# PMP restarts, PMP penalty constraint handling); raises otherwise. Off until the
-# feasibility screen's histories set the window: a short one stops a swarm on a ridge.
-SWARM_STALL_HANDOFF = False
+# STALLED / STILL_IMPROVING in the exit flag: was the champion feasible over the last
+# SWARM_STALL_WINDOW generations with its propellant up by less than SWARM_STALL_KG?
+# A diagnostic only. (The stall hand-off that ended the swarm on it, SWARM_STALL_HANDOFF,
+# was removed 2026-12-06.)
 SWARM_STALL_WINDOW  = 200        # [generations]
 SWARM_STALL_KG      = 1.0        # [kg]
 #
-# SWARM_LOCAL_POLISH -- "none" | "slsqp". "slsqp": from the swarm's champion, minimise the
-# burn-time fraction subject to the three orbit conditions as equality constraints
-# (variables scaled to [0, 1]; the PMP's costate direction as two angles). The polished
-# point is kept only if SLSQP returns status 0, the orbit is feasible and the burn is not
-# longer than the swarm point's (CONVERGED / CONVERGED_ON_BOUND); otherwise the swarm
-# point is kept and the reason recorded (search_local_exit). It replaces COAST_REFINE's
-# and DIRECT_REFINE's Nelder-Mead, which are then skipped. Not the PMP's
-# dev-notes/pmp_swarm_polish.py: no transversality condition is imposed, so the polished
-# PMP point is the optimum of the parameterised problem, not a certified extremal.
+# SWARM_LOCAL_POLISH -- "none" | "slsqp". "slsqp": one SLSQP run from the swarm's
+# champion, minimising the burn-time fraction subject to the three orbit conditions as
+# equality constraints (variables scaled to [0, 1]; the PMP's costate direction as two
+# angles; central differences of step SLSQP_EPS, one-sided at a bound or where a probe
+# crashes). It stops on SLSQP's own convergence test (mode 0, label CONVERGED), set in
+# physical units: an iteration changes the propellant by less than SLSQP_STOP_KG, and
+# the orbit miss |dh|/FEAS_DH_M + |dv|/FEAS_DV_MS + |dg|/FEAS_DG_DEG is below
+# SLSQP_STOP_MISS. A run that cannot meet the orbit (an infeasible swarm point against a
+# bound, a law whose miss moves in steps) stops after SLSQP_STALL_ITER iterations
+# without progress: each changed the propellant by less than SLSQP_STOP_KG, and over
+# them the miss came down by less than SLSQP_STOP_MISS (label STALLED; FAILED when the
+# point is not feasible). SLSQP_MAX_ITER is only a cap. The polished point is
+# kept whenever it is feasible and not a longer burn than the swarm point's, whatever
+# the ending; the label says how SLSQP ended (search_local_exit) and every accepted
+# iterate is archived (hybrid_polish_hist_*).
+# It replaces COAST_REFINE's and DIRECT_REFINE's Nelder-Mead, which are then skipped.
+# Not the PMP's dev-notes/pmp_swarm_polish.py: no transversality condition is imposed,
+# so the polished PMP point is the optimum of the parameterised problem, not a certified
+# extremal. (SLSQP_FTOL = 1e-12 and the restart rounds SLSQP_ROUNDS were removed
+# 2026-12-06: that test needed a nanometre orbit miss and was met only by chance.)
 SWARM_LOCAL_POLISH = "none"
-SLSQP_MAX_ITER = 300
-SLSQP_FTOL     = 1e-12
-SLSQP_EPS      = 1e-6        # finite-difference step on the [0, 1]-scaled variables
-SLSQP_ROUNDS   = 1           # restart SLSQP from its kept point up to this many rounds
-SLSQP_ROUND_KG = 1.0         # [kg] ... while a round gains at least this much propellant
+SLSQP_STOP_KG   = 0.01       # [kg] propellant gained by one iteration, below which ...
+SLSQP_STOP_MISS = 0.1        # ... and with the orbit miss below this fraction, it stops
+SLSQP_STALL_ITER = 10        # iterations running without progress that end a run (STALLED)
+SLSQP_MAX_ITER  = 1000       # cap only (the Chapter 5 polishes end in 2 to 177)
+SLSQP_EPS       = 1e-6       # central-difference step on the [0, 1]-scaled variables
+                             # (forward differences of this step were 19 % off on the PMP)
 
 
 # ===================================================================

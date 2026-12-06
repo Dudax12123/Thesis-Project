@@ -504,21 +504,16 @@ def run_pso_direct_optimization(verbose=True):
         mon = hybrid.start(n_particles)
         try:
             pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_DIRECT_SEED)
-            pop, stopped = hybrid.evolve(algo, pop, mon)
+            pop = algo.evolve(pop)                  # every generation: no early stop
         finally:
             hybrid.stop()
 
-        if stopped:
-            best_x, best_f = list(mon.best_x), float(mon.best_f)
-        else:
-            best_x = list(pop.champion_x)
-            best_f = float(pop.champion_f[0])
+        best_x = list(pop.champion_x)
+        best_f = float(pop.champion_f[0])
 
         uda = algo.extract(pg.pso)
-        log = uda.get_log() if (uda is not None and not stopped) else []
-        if stopped:
-            LAST_PSO_DIRECT_HISTORY = mon.history()
-        elif log:
+        log = uda.get_log() if uda is not None else []
+        if log:
             gens  = [row[0] for row in log]
             gbest = [row[2] for row in log]
             if gens[-1] != n_gen:

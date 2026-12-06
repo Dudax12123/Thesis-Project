@@ -1330,18 +1330,14 @@ def run_pso_coast_optimization(verbose=True):
         if verbose:
             algo.set_verbosity(25)
 
-        if penalty_schedule.scheduled() and hybrid.handoff_on():
-            raise ValueError("SWARM_STALL_HANDOFF cannot be combined with "
-                             "PENALTY_SCHEDULE_STAGES > 1: the champion's J' changes scale "
-                             "between stages")
         mon = hybrid.take_replay(n_particles)
-        if mon is not None:                 # --repolish: the archived swarm, not flown
-            stopped, log = True, []
+        replayed = mon is not None
+        if replayed:                        # --repolish: the archived swarm, not flown
+            log = []
             if verbose:
                 print(f"[PSO coast] swarm replayed from {hybrid.REPLAYED_FROM}")
         else:
             mon = hybrid.start(n_particles)
-            stopped = False
             try:
                 pop = pg.population(prob, size=n_particles, seed=sim_params.PSO_COAST_SEED)
                 if penalty_schedule.scheduled():
@@ -1357,19 +1353,19 @@ def run_pso_coast_optimization(verbose=True):
                         pg, prob, pop, n_gen, make_algo, sim_params.PSO_COAST_VMAX, verbose)
                     log = None
                 else:
-                    pop, stopped = hybrid.evolve(algo, pop, mon)
+                    pop = algo.evolve(pop)          # every generation: no early stop
                     uda = algo.extract(pg.pso)
-                    log = uda.get_log() if (uda is not None and not stopped) else []
+                    log = uda.get_log() if uda is not None else []
             finally:
                 hybrid.stop()
 
-        if stopped:
+        if replayed:
             best_x, best_f = list(mon.best_x), float(mon.best_f)
         else:
             best_x = list(pop.champion_x)
             best_f = float(pop.champion_f[0])
 
-        if stopped:
+        if replayed:
             LAST_PSO_COAST_HISTORY = mon.history()
         elif log is None:
             pass

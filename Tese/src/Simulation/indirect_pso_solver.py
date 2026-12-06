@@ -1218,13 +1218,6 @@ def _run_pso_swarm(verbose=True, n_particles=None, n_gen=None):
         if verbose:
             algo.set_verbosity(25)   # print every 25 generations
 
-        mon = hybrid.ACTIVE
-        if mon is not None and mon.handoff and (
-                getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") != "penalty"
-                or penalty_schedule.scheduled()
-                or int(getattr(sim_params, "INDIRECT_PMP_RESTARTS", 0)) > 0):
-            raise ValueError("SWARM_STALL_HANDOFF needs the plain swarm: no penalty schedule, "
-                             "no restarts, INDIRECT_PMP_CONSTRAINT_HANDLING = 'penalty'")
         pop = _initial_population(pg, prob, n_particles, lb, ub)
         global LAST_PSO_HISTORY
         if getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") == "self_adaptive":
@@ -1281,19 +1274,10 @@ def _run_pso_swarm(verbose=True, n_particles=None, n_gen=None):
                 print(f"  Best J' = {best_f:.4f}")
                 _print_solution(best_x, best_f)
             return best_x, best_f
-        pop, stopped = hybrid.evolve(algo, pop, mon)
+        pop = algo.evolve(pop)                      # every generation: no early stop
 
         # Always returned in the 7-variable box form, so every caller, archive and
         # replay is unchanged under INDIRECT_PMP_COSTATE_PARAM = "angles".
-        if stopped:
-            best_x, best_f = _to_costate_box(mon.best_x), float(mon.best_f)
-            LAST_PSO_HISTORY = mon.history()
-            if verbose:
-                print(f"\n[PyGMO PSO] handed off at generation {mon.stopped_at} "
-                      f"after {time.time()-t_start:.1f}s")
-                print(f"  Best J' = {best_f:.4f}")
-                _print_solution(best_x, best_f)
-            return best_x, best_f
         best_x = _to_costate_box(pop.champion_x)
         best_f = float(pop.champion_f[0])
 

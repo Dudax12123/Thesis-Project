@@ -61,6 +61,21 @@ class TestSuite:
         assert b["PSO_LB"][5] == b["PSO_COAST_LB"][2] == 5.0       # nor one at ignition
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
+    def test_closed_loop_altitude_tolerance(self):
+        """10 m for A's closed-loop laws only; every other flight keeps the config's 1 m."""
+        loose = sorted(k for k, c in CASES.items() if "FEAS_DH_M" in c["overrides"])
+        assert loose == ["A_apollo", "A_peg_new"]
+        assert all(CASES[k]["overrides"]["FEAS_DH_M"] == 10.0 for k in loose)
+        assert "FEAS_DH_M" not in rrm.BASELINE_CH5 and sp.FEAS_DH_M == 1.0
+        assert not any(k in c["overrides"] for c in CASES.values()
+                       for k in ("FEAS_DV_MS", "FEAS_DG_DEG"))
+
+    def test_cpr_rate_bound(self):
+        """The suite's own lower bound; the matrix keeps the config's 0.02 deg/s."""
+        assert rrm.BASELINE_CH5["PSO_COAST_CPR_THETA_DOT_LB_DEG"] == 0.001
+        assert "PSO_COAST_CPR_THETA_DOT_LB_DEG" not in rrm.BASELINE
+        assert sp.PSO_COAST_CPR_THETA_DOT_LB_DEG == 0.02
+
     def test_set_suite(self, monkeypatch):
         monkeypatch.setattr(rrm, "SUITE", rrm.SUITE)
         monkeypatch.setattr(rrm, "OUTPUT_DIR", rrm.OUTPUT_DIR)

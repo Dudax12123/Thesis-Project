@@ -703,3 +703,30 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
 - T73 is closed in code (2026-12-03, uncommitted): `STAGE1_LAW`, `Simulation/stage1_law.py`. T76: the suite flies 280 km.
 - **T86. The coast bound decides some refined extremals.** C_gravity_turn and D2 (token starts) run to the 2000 s bound,
   as the 500 km references did; the text must say the bound is active. D1 ends at a 1456 s coast where solves crash.
+
+## One swarm, one SLSQP run, 2026-12-06 (thesis origin `62602ac`; nothing edited in the thesis)
+
+- **T87. The Local Refinement section (`Thesis_Optimization_Background.tex` l. 322-342) describes Levenberg-Marquardt
+  (PMP) and Nelder-Mead (open-loop laws); the Chapter 5 runs use one SLSQP run after every swarm.** Code since
+  2026-12-04, stopping rule since 2026-12-06 (`hybrid_search.slsqp_polish`): minimise the burn fraction subject to the
+  three orbit conditions, central finite differences (step 1e-6 on the [0, 1]-scaled variables); stop when an iteration
+  gains under 0.01 kg with the summed orbit miss under 0.1 of the tolerances (CONVERGED), or after 10 iterations each
+  under 0.01 kg with the miss down by under 0.1 over them (STALLED). Sources for the text:
+  `dev-notes/hybrid-pso-sqp-sources-2026-12-04.md`. The LM refinement now runs only with `launcher.py --lm-refine`.
+- **T88. Acceptance tolerance on the flight-path angle.** The thesis (l. 336) says 1e-4 deg; the code's feasibility
+  tolerance `FEAS_DG_DEG` is 1e-3 deg (1 m and 1 cm/s agree). SLSQP's stop demands a tenth of the summed tolerances.
+- **T89. l. 271 ("no convergence criterion stops it earlier") now holds for the code.** The stall hand-off that broke it
+  in the Chapter 5 suite (2026-12-04 to 2026-12-06) is removed.
+- **T90. A_apollo cannot meet the 1 m altitude tolerance.** Under `GUIDANCE_REFRESH_MODE="cycle"` its final altitude
+  moves in steps of about 2 m between decision vectors 1e-6 apart (the discrete guidance cycles). Its 250x1000 swarm point
+  misses by 3.1 m and the polish stalls at 2.7 m, so the case ends INFEASIBLE/FAILED with its swarm point. Chapter 5
+  must either report it as such or state a looser altitude tolerance for the closed-loop laws.
+  **Decided (user, 2026-12-06): a 10 m altitude tolerance for the closed-loop laws** (A_apollo, A_peg_new;
+  `build_chapter5`). Chapter 5 must state it beside the 1 m / 1 cm/s / 1e-3 deg of the others, with the reason (the
+  guidance cycle) and its worth (about 0.04 kg).
+- **T91. B_cpr cannot reach the orbit.** The CPR law never pitches below the horizon (`max(theta_cmd, 0)` in
+  `Guidance/cpr_guidance.py`). Without a coast the burn must end slightly pitched down, so B_cpr ends climbing at
+  gamma = +0.44 deg, whatever the pitch-rate bound (1, 2 and 3 deg/s). Left as is (user, 2026-12-06): Chapters 5/6
+  report the case as missing the orbit and give this reason. B_exp_shooting had the same limit and its box was widened
+  (2026-12-05); CPR's is in the law, not the box. Also: the Chapter 5 suite's CPR pitch-rate lower bound is 0.001 deg/s
+  (Chapter 6 matrix: 0.02), if the text gives the bounds.

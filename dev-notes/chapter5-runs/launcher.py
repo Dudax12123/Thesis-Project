@@ -38,8 +38,8 @@ ap.add_argument("--go", action="store_true")
 ap.add_argument("--test", action="store_true")
 ap.add_argument("--only", default="")
 ap.add_argument("--seeds", default="1,2,3,4,42")
-# The swarms end in the in-run SLSQP polish (BASELINE_CH5, 2026-12-04); the separate
-# Levenberg-Marquardt refinement of C and D runs only on request.
+# Each swarm runs all its generations and ends in one in-run SLSQP polish (BASELINE_CH5,
+# 2026-12-06); the separate Levenberg-Marquardt refinement of C and D runs only on request.
 ap.add_argument("--lm-refine", action="store_true")
 ap.add_argument("--root", default=None)
 ARGS = ap.parse_args()
