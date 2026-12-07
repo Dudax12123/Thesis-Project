@@ -730,3 +730,29 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
   report the case as missing the orbit and give this reason. B_exp_shooting had the same limit and its box was widened
   (2026-12-05); CPR's is in the law, not the box. Also: the Chapter 5 suite's CPR pitch-rate lower bound is 0.001 deg/s
   (Chapter 6 matrix: 0.02), if the text gives the bounds.
+
+## Section 5.4 against the suite, before the production batch, 2026-12-06 (thesis origin `62602ac`; nothing edited)
+
+The 21 flights, their pairs (Figure "ascent_case_combinations"), design vectors and their order, the shared A/C timing
+and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and normalization all match the suite.
+- **T92. The bounds table Chapter 5 cites is Chapter 6's old one** (`tab:pso_settings`, `ssec:optimizer_settings`). Now:
+  coast [10, 3000] s, coast start [5, 100] %, CPR rate [0.001, 1] deg/s, bilinear eta [0.1, 0.97], B's exponential
+  a [-0.5, 1.6] rad and b [-0.05, 0.05] /s; C's first-stage bounds (`STAGE1_*_BOUNDS`) are missing; its D column is the
+  old Case D. Rewrite with Chapter 6.
+- **T93. D2 changes more than drag and lift.** `INCLUDE_DRAG=False` also removes the nozzle back-pressure (vacuum thrust
+  in Stage 1) and launches without the 1900 kg fairing, which every other case carries to its 65 km crossing (at
+  second-stage ignition on the long-coast optima). The fairing alone is worth about 35 m/s, about 250 kg at insertion
+  (rocket-equation estimate). Section 5.4.6 says only "no drag or lift".
+  **Decided (user, 2026-12-07): D2 has no fairing** (without an atmosphere none is needed), as the code flies it.
+  §5.4.6 should say D2 removes drag, lift and the nozzle back-pressure, and launches without the fairing.
+  Also decided: the hybrid PSO to the last generation + one SLSQP run for every swarm case, with no other
+  refinement (T87); B's grid + Brent cases unchanged; B_exp_shooting reported on b = 0.05; all five seeds of C
+  and D. The method is written up in `dev-notes/chapter5-runs/simulation-approach.md`.
+- **T94. C_gravity_turn is level with A_bilinear_tangent.** Re-polished at the current code: 20 611.1 against
+  20 610.6 kg, same kick (1.5395 rad), coast 2572 against 2558 s, pitch within 1.7 deg (rms 0.5 deg) over burn 1.
+  This is what Section 3 (`ssec:tangent`) predicts: the bilinear tangent form is the optimal steering of the vacuum,
+  uniform-gravity problem, and run through the coast it is the family the costates generate. Chapter 6 should say so;
+  the optimal-control law leads the other second-stage laws by 37 (CPR) to 1931 kg (exponential).
+- **T95. B_gravity_turn misses the orbit by construction**: gamma = +3.05 deg at 280 km, periapsis -74 km (two
+  variables for three conditions, Section 5.4.4). With B_cpr (T91), 5 of the 7 B laws reach the orbit; Chapter 6
+  reports both and ranks neither.

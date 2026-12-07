@@ -32,6 +32,16 @@ Three settings from the token test (user, 2026-12-06):
 - B_cpr is left unable to reach the orbit: the law never pitches below the horizon, so without a coast it ends at
   gamma = +0.44 deg (thesis flag T91).
 
+Settled for the production batch (user, 2026-12-07):
+- Every swarm case is the hybrid search: one swarm to its last generation, then one SLSQP run, and no
+  other refinement (`--lm-refine` is not used). B's gravity turn, apollo and peg_new keep grid + Brent.
+- D2 launches without the fairing: with no atmosphere none is needed (the code's `INCLUDE_DRAG=False`).
+- B_exp_shooting keeps b <= 0.05 and is reported on that bound.
+- All five seeds of C and D in one batch (the launcher's default `--seeds`): 49 searches.
+- Before `--go`, move the 2026-12-05 archives out of `Output/chapter5/` (the launcher skips any case already
+  archived, and those swarms stopped early under the removed stall rule).
+- The method, written for the thesis: `simulation-approach.md`.
+
 The separate C and D refinement now runs only with `launcher.py --lm-refine` (`dev-notes/pmp_swarm_polish.py --suite chapter5`): Levenberg-Marquardt on the orbit and
 duration-stationarity conditions, the gamma_p continuation, then (steered first stage only) a compass search over
 gamma_p and c1 in which every trial is a converged extremal; a half-step pass follows.
