@@ -724,6 +724,7 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
   **Decided (user, 2026-12-06): a 10 m altitude tolerance for the closed-loop laws** (A_apollo, A_peg_new;
   `build_chapter5`). Chapter 5 must state it beside the 1 m / 1 cm/s / 1e-3 deg of the others, with the reason (the
   guidance cycle) and its worth (about 0.04 kg).
+  2026-12-08 RESOLVED in the thesis: Case A states it (Chapter 5 Structure Review card A-1, Overleaf 7851b76).
 - **T91. B_cpr cannot reach the orbit.** The CPR law never pitches below the horizon (`max(theta_cmd, 0)` in
   `Guidance/cpr_guidance.py`). Without a coast the burn must end slightly pitched down, so B_cpr ends climbing at
   gamma = +0.44 deg, whatever the pitch-rate bound (1, 2 and 3 deg/s). Left as is (user, 2026-12-06): Chapters 5/6
@@ -739,6 +740,8 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   coast [10, 3000] s, coast start [5, 100] %, CPR rate [0.001, 1] deg/s, bilinear eta [0.1, 0.97], B's exponential
   a [-0.5, 1.6] rad and b [-0.05, 0.05] /s; C's first-stage bounds (`STAGE1_*_BOUNDS`) are missing; its D column is the
   old Case D. Rewrite with Chapter 6.
+  2026-12-08: Chapter 5 no longer cites it; it has its own bounds table, `tab:search_bounds` in the Summary
+  (card M-1, Overleaf 7851b76). Chapter 6's old table is left for the Chapter 6 rewrite (T96).
 - **T93. D2 changes more than drag and lift.** `INCLUDE_DRAG=False` also removes the nozzle back-pressure (vacuum thrust
   in Stage 1) and launches without the 1900 kg fairing, which every other case carries to its 65 km crossing (at
   second-stage ignition on the long-coast optima). The fairing alone is worth about 35 m/s, about 250 kg at insertion
@@ -748,6 +751,7 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   Also decided: the hybrid PSO to the last generation + one SLSQP run for every swarm case, with no other
   refinement (T87); B's grid + Brent cases unchanged; B_exp_shooting reported on b = 0.05; all five seeds of C
   and D. The method is written up in `dev-notes/chapter5-runs/simulation-approach.md`.
+  2026-12-08 RESOLVED in the thesis: Case D states it (card D-1, Overleaf 7851b76).
 - **T94. C_gravity_turn is level with A_bilinear_tangent.** Re-polished at the current code: 20 611.1 against
   20 610.6 kg, same kick (1.5395 rad), coast 2572 against 2558 s, pitch within 1.7 deg (rms 0.5 deg) over burn 1.
   This is what Section 3 (`ssec:tangent`) predicts: the bilinear tangent form is the optimal steering of the vacuum,
@@ -756,3 +760,29 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
 - **T95. B_gravity_turn misses the orbit by construction**: gamma = +3.05 deg at 280 km, periapsis -74 km (two
   variables for three conditions, Section 5.4.4). With B_cpr (T91), 5 of the 7 B laws reach the orbit; Chapter 6
   reports both and ranks neither.
+- **T96. Chapter 6 is compiled again (user's Overleaf commit 62602ac) while it still describes the old run set.**
+  Its `ssec:optimizer_settings` / `tab:pso_settings` (Thesis_Results.tex ~l. 175–230) and its references to the
+  Levenberg–Marquardt refinement (`ssec:pmp_polish`, l. 247, 324, 348, 856) contradict Chapter 4 once the SQP
+  section (Hybrid Search Review, card S-1) is applied. Chapter 5 §5.2.3 still points to `ssec:optimizer_settings`
+  (card E-8 moves it to the new §5.4.6). Resolved by the Chapter 6 rewrite after the Chapter 5 batch.
+  The Abstract (l. 24), the Extended Abstract (`ssec:refinement`) and the Conclusions describe the same old refinement.
+  2026-12-08: Chapter 5's pointer is gone (card N-2, Overleaf 7851b76). Chapter 6, the Abstract, the Extended
+  Abstract and the Conclusions are still old.
+- **T97. Two references print as ?? since Overleaf c8dde96** (Chapter 4 hybrid cards implemented): §4.2.1's
+  `Table~\ref{tab:search_settings}` (card G-4) and §4.2.4's `Section~\ref{ssec:search_settings}` (card S-1). Both labels
+  are created by card E-7 (new §5.4.6 Search Settings) of the Hybrid Search Review, not yet answered. Also still old
+  after c8dde96: Chapter 5 Case C (l. 374, card E-4) and Appendix A l. 311–313 (card X-1) describe the
+  Levenberg–Marquardt refinement under the label that now holds the SQP section.
+  2026-12-07: the two ?? leave Chapter 4 with cards M-4 and M-5 of the Chapter 4 Structure Review (Overleaf 8bade7f,
+  pushed); Chapter 5 Case C and Appendix A l. 311–313 are still old.
+  2026-12-08: Chapter 5 Case C now gives J′ and SQP (card C-1, Overleaf 7851b76). Appendix A l. 311–313 is still old.
+- **T98. Chapter 4 says Case B's law-terminated closed-loop flights need no penalty; Chapter 5 says they search the burn
+  length with the penalized J.** Chapter 4 §4.2.3 (c8dde96, l. 305): "Where the end of the flight is fixed by construction
+  to meet the target, as in direct insertion with a law that ends its own burn (Section~\ref{ssec:direct}), the propellant
+  alone is the cost and no penalty is needed." Chapter 5 Case B (l. 326–330): objective is the penalized J with
+  w_gamma = 3, and the closed-loop laws are searched on a nested grid over gamma_p and 21 burn lengths. Card M-3 of the
+  Chapter 4 Structure Review removes the Chapter 4 sentence; check the code (`direct` architecture, grid cases) before
+  the Chapter 5 round and state the right one in Case B.
+  2026-12-08 RESOLVED, Chapter 5 is right: `run_direct_grid_optimization` minimizes `compute_direct_objective` (the
+  penalized J, `PSO_DIRECT_W_FPA` = 3 in the chapter5 suite) for every B grid, peg_new's law-ended x = [gamma_p]
+  included. The Chapter 4 sentence left in 8bade7f (card M-3); no Chapter 5 change needed beyond stating it once.

@@ -150,7 +150,7 @@ ax.text(XL - 0.10, 3.74, "1 or 2 variables", ha="right", va="center", color=INK)
 ax.text(XR + 0.10, 3.74, "3 or more", ha="left", va="center", color=INK)
 
 for x0, w, title, sub in ((0.12, 2.60, "Grid search", "with Brent refinement"),
-                          (3.30, 2.60, "Particle swarm", "then an optional local refinement")):
+                          (3.30, 2.60, "Particle swarm", "followed by SQP")):
     ax.add_patch(FancyBboxPatch((x0, 3.86), w, 0.45, boxstyle="round,pad=0,rounding_size=0.08",
                                 fc="white", ec=BLUE, lw=1.0, zorder=2))
     lines_at(ax, x0 + w / 2, 4.085, title, [sub])
