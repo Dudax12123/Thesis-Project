@@ -63,19 +63,19 @@ About 31 to 45 h for the whole batch on 8 P-cores and 16 E-cores, laptop on AC. 
 1. Commit, then freeze a checkout:
 
 ```powershell
-git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5 HEAD
+git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final HEAD
 ```
 
 2. Dry run from the worktree (prints every command):
 
 ```powershell
-C:\Users\eduar\miniforge3\envs\pygmo-env\python.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5\dev-notes\chapter5-runs\launcher.py
+C:\Users\eduar\miniforge3\envs\pygmo-env\python.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final\dev-notes\chapter5-runs\launcher.py
 ```
 
 3. Production, windowless and detached:
 
 ```powershell
-Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='C:\Users\eduar\miniforge3\envs\pygmo-env\pythonw.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5\dev-notes\chapter5-runs\launcher.py --go'}
+Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='C:\Users\eduar\miniforge3\envs\pygmo-env\pythonw.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final\dev-notes\chapter5-runs\launcher.py --go'}
 ```
 
 4. Stop:
