@@ -731,6 +731,13 @@ Every statement in `ssec:segmented` is implemented. Three gaps between the text 
   report the case as missing the orbit and give this reason. B_exp_shooting had the same limit and its box was widened
   (2026-12-05); CPR's is in the law, not the box. Also: the Chapter 5 suite's CPR pitch-rate lower bound is 0.001 deg/s
   (Chapter 6 matrix: 0.02), if the text gives the bounds.
+  **Decided (user, 2026-12-09): reported in Chapter 6 as a finding**, not a defect. Production batch (b0b3e66):
+  18 277.1 kg; the pitch rate goes to its 1 deg/s bound, the thrust then stays horizontal and the climb freezes at
+  gamma = +0.44 deg. Orbit 229 x 331 km (circularising it would cost 192.5 kg). The finding: near circular speed
+  g - v^2/r vanishes, so only thrust below the horizon can remove the last of the climb, and CPR never pitches there;
+  the B laws that reach the orbit all end pitched down (linear -12.9 deg, bilinear -12.3 deg).
+  **Open (user, 2026-12-09): a circularisation burn would fix the miss; to be decided with the thesis coordinator.**
+  The harness's own trim (two burns at the apsides) costs 192.5 kg, leaving 18 084.6 kg.
 
 ## Section 5.4 against the suite, before the production batch, 2026-12-06 (thesis origin `62602ac`; nothing edited)
 
@@ -760,6 +767,16 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
 - **T95. B_gravity_turn misses the orbit by construction**: gamma = +3.05 deg at 280 km, periapsis -74 km (two
   variables for three conditions, Section 5.4.4). With B_cpr (T91), 5 of the 7 B laws reach the orbit; Chapter 6
   reports both and ranks neither.
+  **Decided (user, 2026-12-09): reported in Chapter 6 as a finding**, not a defect. Production batch (b0b3e66):
+  19 240.1 kg at gamma = +3.05 deg, periapsis -74 km (not an orbit). The finding: with alpha = 0 the law has only the
+  kick and the burn length; the burn length sets the cutoff speed, and the kick alone then fixes both the altitude and
+  gamma at cutoff, so meeting 280 km and gamma = 0 together is a coincidence. The cost weights (100 on h and v, 3 on
+  gamma) trade gamma away. Case A avoids it by coasting to apoapsis, where gamma = 0.
+  **Open (user, 2026-12-09): a circularisation burn would fix the miss; to be decided with the thesis coordinator.**
+  The harness's trim does not apply (periapsis below the surface). Impulsive estimates from the archived cutoff state
+  (23 140 kg, Isp 348 s): one burn at cutoff that levels the velocity, 411.9 m/s = 2 630.7 kg, leaving 16 609.4 kg;
+  coasting to the 634 km apoapsis, then 105.0 + 99.6 m/s, 1 346.6 kg, leaving 17 893.4 kg. The second adds a coast,
+  which is what separates Case A from Case B.
 - **T96. Chapter 6 is compiled again (user's Overleaf commit 62602ac) while it still describes the old run set.**
   Its `ssec:optimizer_settings` / `tab:pso_settings` (Thesis_Results.tex ~l. 175–230) and its references to the
   Levenberg–Marquardt refinement (`ssec:pmp_polish`, l. 247, 324, 348, 856) contradict Chapter 4 once the SQP
