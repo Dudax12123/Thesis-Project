@@ -58,11 +58,22 @@ FINDINGS = {
     "A_apollo": "Flag (T100): 13.6 m low against its 10 m tolerance. No swarm particle met it and SLSQP stalled "
                 "at -16 m, so the swarm point is kept. Circular at 279.986 km; the trim closes it for 0.1 kg.",
 }
-BOUND_NOTE = ("{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101). "
-              "A wider range could add propellant; how much is not known.")
-DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). The only guard "
-            "is the crash event at altitude 0. Open: accept, re-fly under a lower coast bound, or rank only flights "
-            "above a minimum altitude.")
+BOUND_NOTE = "{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101). {why}"
+_PITCH_FIRST = ("Finding: the law commands its own pitch from the kick on, well below the velocity, so the thrust "
+                "starts 16–28° below it; a lower γp would do part of that turn inside the instantaneous kick, which "
+                "costs nothing. Reported as is; Case C is not re-flown.")
+BOUND_WHY = {
+    "C_linear_tangent": _PITCH_FIRST,
+    "C_bilinear_tangent": _PITCH_FIRST,
+    "C_exp_shooting": _PITCH_FIRST,
+    "C_cpr": ("Finding: the law starts its pitch at γp and wants a bigger kick to start its pitch-over sooner, a turn "
+              "the instantaneous kick gives for free. Reported as is; Case C is not re-flown."),
+    "D2_no_atmosphere": ("Without drag the gravity turn wants a flatter take-off (T99). D2 re-fly planned with a "
+                         "wider kick range, not run."),
+}
+DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). Expected "
+            "without an atmosphere: no drag loss trades against flying low (user, 2026-12-09). No minimum altitude; "
+            "the crash event at 0 m is the only guard.")
 
 
 def now():
@@ -466,7 +477,8 @@ def build(watch_note=""):
                 if kicked:
                     seeds = ", ".join(r.label.split()[-1] for r in kicked)
                     srows.append(f"<tr class='note'><td colspan='8'>"
-                                 f"{html.escape(BOUND_NOTE.format(case=c, seeds=seeds))}</td></tr>")
+                                 f"{html.escape(BOUND_NOTE.format(case=c, seeds=seeds, why=BOUND_WHY.get(c, '')))}"
+                                 "</td></tr>")
             else:
                 srows.append(f"<tr><td>{c}</td><td class='num'>0 of 5</td><td colspan='6' class='muted'>"
                              "still flying</td></tr>")

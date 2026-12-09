@@ -814,6 +814,11 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   (22 633.5 kg, mean 21 682.0, spread 1 661.1) picks the grazing point. The only guard is the crash event at the
   surface (`_event_crash`, altitude 0), so any coast that clears the ground is accepted. Decide: accept, re-fly D2
   under a lower coast bound, or rank only flights above a minimum altitude (seed 3, 21 186.9 kg, would be D2's best).
+  **Decided (user, 2026-12-09): the low flight is the expected physics**: without an atmosphere there is no drag loss
+  to trade against flying low. D2 is to be re-flown with a kick range that allows a more horizontal take-off (lower
+  bound down, upper bound possibly reduced). Plan, not run: `dev-notes/chapter5-runs/refly-kick-bound-plan-2026-12-09.md`.
+  **Decided (user, 2026-12-09): no minimum altitude.** The crash event at 0 m stays the only guard; the clearance
+  each seed reaches is reported.
 - **T100. A_apollo inserts 13.6 m low against its 10 m altitude tolerance.** Production batch (b0b3e66), 2026-12-09.
   The swarm ended INFEASIBLE, STILL_IMPROVING: no particle met the 10 m `FEAS_DH_M` set for apollo and peg_new
   (user, 2026-12-06; apollo's altitude moves in ~2 m steps). SLSQP stalled at -16 m (25 iterations, FAILED,
@@ -841,3 +846,16 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   bound, so a wider range could reorder them.
   Decide: report them on the bound (as B_exp_shooting's b, user 2026-12-07), or re-fly the bound-limited cases with
   a wider kick range.
+  2026-12-09: the user asked for a re-fly plan (not run): `dev-notes/chapter5-runs/refly-kick-bound-plan-2026-12-09.md`.
+  Why the steered laws press on the bound: tangent and exponential laws command their own pitch from the kick on
+  (51.8-66.6 deg, alpha -16 to -28 deg right after it), and the instantaneous kick turns the velocity for free. A
+  wider range buys part physics, part free rotation (v_k * dgamma, up to ~23 m/s at 39 m/s); the re-fly must report it.
+  **Decided (user, 2026-12-09): Case C is not re-flown; Chapter 6 reports the bound and its reason as a finding.**
+  The reason, per law: linear_tangent, bilinear_tangent and exp_shooting command their own pitch from the kick on
+  (51.8 / 66.6 / 66.3 deg), so the thrust starts 16-28 deg below the velocity and turning the velocity down costs
+  steering loss and lift-induced drag; a lower gamma_p would do part of that turn inside the instantaneous kick,
+  which costs nothing. cpr starts its pitch at gamma_p (alpha ~ 0) and wants a bigger kick to start its pitch-over
+  sooner, again a turn the kick gives for free. gravity_turn, steered by the kick alone, stays inside (88.21 deg).
+  **Idea (user, 2026-12-09), not now:** a first stage flown by a guidance law needs no kick at all; it could start
+  straight from the law's command, so the law's own pitch makes the turn and pays for it.
+  D2 (gravity turn, no atmosphere, T99) keeps its re-fly plan.
