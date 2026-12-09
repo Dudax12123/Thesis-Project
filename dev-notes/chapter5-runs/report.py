@@ -56,6 +56,9 @@ FINDINGS = {
     "B_cpr": "Finding (T91): the law never pitches below the horizon, so the burn ends still climbing. "
              "Orbit, but not the 280 km circle. A circularisation burn is open (thesis coordinator).",
 }
+DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). The only guard "
+            "is the crash event at altitude 0. Open: accept, re-fly under a lower coast bound, or rank only flights "
+            "above a minimum altitude.")
 
 
 def now():
@@ -85,6 +88,25 @@ class Run:
         z = np.load(self.npz_path, allow_pickle=True)
         self.x = np.asarray(z["decision_vector"], float) if "decision_vector" in z.files else np.array([])
         self.names, self.bounds = self._layout()
+        self.h_meco, self.h_low = self._lowest_after_meco(z)
+
+    @staticmethod
+    def _lowest_after_meco(z):
+        """Altitude at MECO and the lowest altitude from MECO to the last cutoff [km]."""
+        try:
+            from Auxiliary import constants
+            t, h = z["time"], (z["data"][1] - constants.R_EARTH) / 1e3
+            t0 = float(z["t_meco"])
+            t1 = float(z["t_seco"]) if "t_seco" in z.files else float(t[-1])
+            arc = (t >= t0) & (t <= t1)
+            return float(np.interp(t0, t, h)), float(h[arc].min())
+        except Exception:
+            return None, None
+
+    @property
+    def dips(self):
+        """True when the flight descends below its MECO altitude after MECO (flag T99)."""
+        return self.h_low is not None and self.h_low < self.h_meco - 1.0
 
     @property
     def ref(self):
@@ -316,8 +338,8 @@ def search_cells(run):
 
 def run_table(runs, best=None):
     head = ("<tr><th>Run</th><th>Propellant left [kg]</th><th>Swarm point [kg]</th><th>SLSQP gain [kg]</th>"
-            "<th>Search end</th><th>Coast [s]</th><th>γ<sub>p</sub> [°]</th><th>Orbit</th>"
-            "<th>On a bound</th><th>Run time [h]</th></tr>")
+            "<th>Search end</th><th>Coast [s]</th><th>γ<sub>p</sub> [°]</th><th>MECO alt [km]</th>"
+            "<th>Lowest after MECO [km]</th><th>Orbit</th><th>On a bound</th><th>Run time [h]</th></tr>")
     body = []
     for r in runs:
         sw, gain, ex = search_cells(r)
@@ -325,15 +347,19 @@ def run_table(runs, best=None):
         gp = r.value("γp")
         cls = ' class="best"' if best and r.key in best else ""
         note = FINDINGS.get(r.case)
+        low = ("-" if r.h_low is None else
+               f"<b>{r.h_low:.1f}</b> (descends)" if r.dips else f"{r.h_low:.1f}")
         body.append(
             f"<tr{cls}><td><a href='#card-{r.key}'>{html.escape(r.label)}</a></td>"
             f"<td class='num'><b>{kg(r.prop)}</b></td><td class='num'>{sw}</td><td class='num'>{gain}</td>"
             f"<td>{html.escape(ex)}</td><td class='num'>{'-' if coast is None else f'{coast:,.0f}'.replace(',', ' ')}</td>"
-            f"<td class='num'>{'-' if gp is None else f'{math.degrees(gp):.3f}'}</td><td>{orbit_text(r)}</td>"
+            f"<td class='num'>{'-' if gp is None else f'{math.degrees(gp):.3f}'}</td>"
+            f"<td class='num'>{'-' if r.h_meco is None else f'{r.h_meco:.1f}'}</td>"
+            f"<td class='num{' warn' if r.dips else ''}'>{low}</td><td>{orbit_text(r)}</td>"
             f"<td>{html.escape(', '.join(r.on_bound()) or '-')}</td>"
             f"<td class='num'>{(r.row.get('wall_clock_s') or 0) / 3600:.1f}</td></tr>")
         if note:
-            body.append(f"<tr class='note'><td colspan='10'>{html.escape(note)}</td></tr>")
+            body.append(f"<tr class='note'><td colspan='12'>{html.escape(note)}</td></tr>")
     return f"<table>{head}{''.join(body)}</table>"
 
 
@@ -354,7 +380,9 @@ def seed_summary(case, runs):
     ok = [r for r in mine if r.orbit_ok] or mine
     best = max(ok, key=lambda r: r.prop)
     props = [r.prop for r in ok]
-    return dict(case=case, n=len(mine), best=best, lo=min(props), hi=max(props), mean=float(np.mean(props)))
+    level = [r for r in ok if not r.dips]
+    return dict(case=case, n=len(mine), best=best, lo=min(props), hi=max(props), mean=float(np.mean(props)),
+                dipping=[r for r in ok if r.dips], best_level=max(level, key=lambda r: r.prop) if level else None)
 
 
 def build(watch_note=""):
@@ -419,15 +447,26 @@ def build(watch_note=""):
         for c in cases:
             s = sums[c]
             if s:
-                srows.append(f"<tr><td>{c}</td><td class='num'>{s['n']} of 5</td><td>{s['best'].label}</td>"
-                             f"<td class='num'><b>{kg(s['best'].prop)}</b></td><td class='num'>{kg(s['mean'])}</td>"
-                             f"<td class='num'>{kg(s['hi'] - s['lo'])}</td></tr>")
+                b, bl = s["best"], s["best_level"]
+                low = (f"<td class='num warn'><b>{b.h_low:.1f}</b> (descends)</td>" if b.dips
+                       else f"<td class='num'>{'-' if b.h_low is None else f'{b.h_low:.1f}'}</td>")
+                level = ("-" if bl is None else f"{kg(bl.prop)} ({bl.label.split()[-1]})")
+                srows.append(f"<tr><td>{c}</td><td class='num'>{s['n']} of 5</td><td>{b.label}</td>"
+                             f"<td class='num'><b>{kg(b.prop)}</b></td>{low}<td class='num'>{level}</td>"
+                             f"<td class='num'>{kg(s['mean'])}</td><td class='num'>{kg(s['hi'] - s['lo'])}</td></tr>")
+                if s["dipping"]:
+                    seeds = ", ".join(f"{r.label.split()[-1]} to {r.h_low:.1f} km" for r in s["dipping"])
+                    srows.append(f"<tr class='note'><td colspan='8'>{html.escape(DIP_NOTE.format(case=c, seeds=seeds))}"
+                                 "</td></tr>")
             else:
-                srows.append(f"<tr><td>{c}</td><td class='num'>0 of 5</td><td colspan='4' class='muted'>"
+                srows.append(f"<tr><td>{c}</td><td class='num'>0 of 5</td><td colspan='6' class='muted'>"
                              "still flying</td></tr>")
         parts.append("<h3>Best of the seeds</h3><table><tr><th>Case</th><th>Seeds done</th><th>Best seed</th>"
-                     "<th>Best [kg]</th><th>Mean [kg]</th><th>Spread [kg]</th></tr>" + "".join(srows) + "</table>"
-                     "<p class='muted'>Best, mean and spread over the seeds that reach the 280 km circle.</p>")
+                     "<th>Best [kg]</th><th>Lowest after MECO [km]</th><th>Best without a descent [kg]</th>"
+                     "<th>Mean [kg]</th><th>Spread [kg]</th></tr>" + "".join(srows) + "</table>"
+                     "<p class='muted'>Best, mean and spread over the seeds that reach the 280 km circle. "
+                     "“Descends”: the flight drops more than 1 km below its MECO altitude after MECO (flag T99). "
+                     "The ranking is not changed by it.</p>")
         if anchor == "case-c":
             parts.append(figures_html(group("C_best", c_best), "Overlays of each C law's best seed."))
         else:
@@ -474,9 +513,9 @@ TEMPLATE = """<!DOCTYPE html>
 <meta http-equiv="refresh" content="300">
 <title>Chapter 5 Results</title>
 <style>
-:root { --bg:#fbfbf8; --fg:#1d1d1b; --muted:#6b6b66; --line:#dcdcd4; --head:#efefe8; --best:#e6f1e3; --note:#f6f1e1; --link:#2d5f8a; }
+:root { --bg:#fbfbf8; --fg:#1d1d1b; --muted:#6b6b66; --line:#dcdcd4; --head:#efefe8; --best:#e6f1e3; --note:#f6f1e1; --warn:#f6dcd6; --link:#2d5f8a; }
 @media (prefers-color-scheme: dark) { :root { --bg:#1a1a18; --fg:#e8e8e2; --muted:#a0a09a; --line:#3a3a36;
-  --head:#262623; --best:#22331f; --note:#332d1c; --link:#8db8de; } }
+  --head:#262623; --best:#22331f; --note:#332d1c; --warn:#4a2620; --link:#8db8de; } }
 body { background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; margin:0; padding:0 16px 48px; }
 main { max-width:1280px; margin:0 auto; }
 header { padding:20px 0 8px; border-bottom:1px solid var(--line); }
@@ -486,7 +525,7 @@ nav a, a { color:var(--link); } nav { margin-top:6px; } nav a { margin-right:14p
 table { border-collapse:collapse; width:100%; margin:8px 0; font-size:13.5px; display:block; overflow-x:auto; }
 th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; white-space:nowrap; }
 th { background:var(--head); font-weight:600; } td.num { text-align:right; font-variant-numeric:tabular-nums; }
-tr.best td { background:var(--best); } tr.note td { background:var(--note); white-space:normal; font-size:12.5px; }
+tr.best td { background:var(--best); } td.warn, tr.best td.warn { background:var(--warn); } tr.note td { background:var(--note); white-space:normal; font-size:12.5px; }
 .figs { display:grid; grid-template-columns:repeat(auto-fill, minmax(420px, 1fr)); gap:10px; margin:10px 0; }
 .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:12px; }
 img { width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:4px; }

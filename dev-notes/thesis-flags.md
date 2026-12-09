@@ -803,3 +803,14 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   2026-12-08 RESOLVED, Chapter 5 is right: `run_direct_grid_optimization` minimizes `compute_direct_objective` (the
   penalized J, `PSO_DIRECT_W_FPA` = 3 in the chapter5 suite) for every B grid, peg_new's law-ended x = [gamma_p]
   included. The Chapter 4 sentence left in 8bade7f (card M-3); no Chapter 5 change needed beyond stating it once.
+- **T99. D2's best seeds coast just above the ground: 0.7 and 3.3 km (R_EARTH = 6378 km).** Production batch (b0b3e66),
+  2026-12-09. The five D2_no_atmosphere seeds split into two families:
+  - Seeds 2 and 42: 22 628.1 / 22 633.5 kg. MECO at 45 km, coast from 18–19 km, lowest point 3.3 / 0.7 km. The
+    coast sits on its 3000 s upper bound and gamma_p on its lower bound. SLSQP took +1 725 / +1 665 kg over the swarm
+    point and ended at BEST_VISITED.
+  - Seeds 1, 3 and 4: 20 972.3 / 21 186.9 / 20 989.0 kg. MECO at 74–77 km, coast from 210–229 km, coast 237–382 s.
+  With no drag the objective credits a long coast just above the surface. The same family as `pmp_vacuum` at a
+  3500 s bound (4.4 km), which was bounded at 2500 s for that reason (CLAUDE.md). The report's best-of-seeds
+  (22 633.5 kg, mean 21 682.0, spread 1 661.1) picks the grazing point. The only guard is the crash event at the
+  surface (`_event_crash`, altitude 0), so any coast that clears the ground is accepted. Decide: accept, re-fly D2
+  under a lower coast bound, or rank only flights above a minimum altitude (seed 3, 21 186.9 kg, would be D2's best).
