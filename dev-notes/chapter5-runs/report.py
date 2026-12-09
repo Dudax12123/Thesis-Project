@@ -58,8 +58,8 @@ FINDINGS = {
     "A_apollo": "Flag (T100): 13.6 m low against its 10 m tolerance. No swarm particle met it and SLSQP stalled "
                 "at -16 m, so the swarm point is kept. Circular at 279.986 km; the trim closes it for 0.1 kg.",
 }
-BOUND_NOTE = ("{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101); "
-              "with a wider range they could reach more.")
+BOUND_NOTE = ("{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101). "
+              "A wider range could add propellant; how much is not known.")
 DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). The only guard "
             "is the crash event at altitude 0. Open: accept, re-fly under a lower coast bound, or rank only flights "
             "above a minimum altitude.")

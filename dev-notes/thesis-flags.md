@@ -821,10 +821,23 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   The harness trim closes the 13.6 m for 0.1 kg (18 788.3 kg left), so the miss does not move the ranking.
   Decide: report the swarm point with the 13.6 m stated, or the trimmed figure.
 - **T101. The kick's lower bound, gamma_p = 1.5 rad (85.94 deg), binds in Cases C and D.** Production batch
-  (b0b3e66), 2026-12-09. Every finished seed of C_exp_shooting (5 of 5, 21 268.5 kg, the best of Case C so far),
-  C_cpr (2 of 5, 19 952.3 kg) and D2's two ground-skimming seeds (T99) end on it, SLSQP exit CONVERGED_ON_BOUND. No
-  A or B run reaches it (88.2-89.0 deg), nor C_gravity_turn (88.21 deg). Every Ascent Case shares the range
-  (1.5, 1.57) rad, so the bound is the same for all. With the optimal-control second stage these first-stage laws
-  want a kick of more than 4.06 deg from vertical: their figures are what the range allows, and the Case C ranking
-  could change if it were widened. Decide: report them on the bound (as B_exp_shooting's b, user 2026-12-07), or
-  re-fly the bound-limited cases with a wider kick range.
+  (b0b3e66), Case C complete 2026-12-09 (25 of 25). SLSQP exit CONVERGED_ON_BOUND on gamma_p for 19 of the 25 C runs:
+
+  | C law (Stage 1) | Best [kg] | Seeds on the bound | Seed spread [kg] |
+  |---|---|---|---|
+  | bilinear_tangent | 21 269.3 | 4 of 5 | 10.1 |
+  | exp_shooting | 21 268.5 | 5 of 5 | 0.0 |
+  | linear_tangent | 21 114.1 | 5 of 5 | 0.0 |
+  | gravity_turn | 20 611.1 | 0 of 5 (88.21 deg) | 0.0 |
+  | cpr | 19 952.3 | 5 of 5 | 0.0 |
+
+  Also on it: D2's two ground-skimming seeds (T99). No A or B run reaches it (88.2-89.0 deg). Every Ascent Case
+  shares the range (1.5, 1.57) rad, so the bound is the same for all. With the optimal-control second stage the four
+  steered first-stage laws want a kick of more than 4.06 deg from vertical; gravity_turn, with the kick as its only
+  steering, does not.
+  How much the bound costs is not known. One datum: C_bilinear_tangent s1 converged inside the range, at
+  gamma_p = 88.30 deg, to 21 259.2 kg, 10.1 kg below the bound-limited 21 269.3 kg at 85.94 deg. So bilinear's
+  propellant is nearly flat across 2.4 deg of kick. The top three laws are within 155 kg of each other, all on the
+  bound, so a wider range could reorder them.
+  Decide: report them on the bound (as B_exp_shooting's b, user 2026-12-07), or re-fly the bound-limited cases with
+  a wider kick range.
