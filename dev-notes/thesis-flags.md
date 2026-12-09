@@ -814,3 +814,17 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   (22 633.5 kg, mean 21 682.0, spread 1 661.1) picks the grazing point. The only guard is the crash event at the
   surface (`_event_crash`, altitude 0), so any coast that clears the ground is accepted. Decide: accept, re-fly D2
   under a lower coast bound, or rank only flights above a minimum altitude (seed 3, 21 186.9 kg, would be D2's best).
+- **T100. A_apollo inserts 13.6 m low against its 10 m altitude tolerance.** Production batch (b0b3e66), 2026-12-09.
+  The swarm ended INFEASIBLE, STILL_IMPROVING: no particle met the 10 m `FEAS_DH_M` set for apollo and peg_new
+  (user, 2026-12-06; apollo's altitude moves in ~2 m steps). SLSQP stalled at -16 m (25 iterations, FAILED,
+  infeasible), so the harness kept the swarm point: 18 788.4 kg, circular at 279.986 km (e = 2e-6, gamma = 0).
+  The harness trim closes the 13.6 m for 0.1 kg (18 788.3 kg left), so the miss does not move the ranking.
+  Decide: report the swarm point with the 13.6 m stated, or the trimmed figure.
+- **T101. The kick's lower bound, gamma_p = 1.5 rad (85.94 deg), binds in Cases C and D.** Production batch
+  (b0b3e66), 2026-12-09. Every finished seed of C_exp_shooting (5 of 5, 21 268.5 kg, the best of Case C so far),
+  C_cpr (2 of 5, 19 952.3 kg) and D2's two ground-skimming seeds (T99) end on it, SLSQP exit CONVERGED_ON_BOUND. No
+  A or B run reaches it (88.2-89.0 deg), nor C_gravity_turn (88.21 deg). Every Ascent Case shares the range
+  (1.5, 1.57) rad, so the bound is the same for all. With the optimal-control second stage these first-stage laws
+  want a kick of more than 4.06 deg from vertical: their figures are what the range allows, and the Case C ranking
+  could change if it were widened. Decide: report them on the bound (as B_exp_shooting's b, user 2026-12-07), or
+  re-fly the bound-limited cases with a wider kick range.
