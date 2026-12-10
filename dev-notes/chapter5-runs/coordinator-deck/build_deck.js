@@ -345,14 +345,22 @@ pres.addSection({ title: "Results" });
   text(s, bullets([
     "Max q: 40–57 kPa in every A, B and D1 flight, C gravity turn and C pitch rate",
     "C linear tangent, bilinear tangent, exponential: 118–142 kPa, drag 331–527 kN, lift 430–750 kN",
-    "Same cause as Issue 2: pitch 16–28° below the velocity from the kick, flown in dense air",
-  ]), { x: M, y: 5.4, w: CW, h: 1.5 });
+    "Same root as Issue 2: the pitch-down at the kick flattens the climb; then α = +10 to +14° at max q",
+    "q·α up to 2 270 kPa·deg, 7.5–13.5× the ~168 kPa·deg guideline; every other flight is within it",
+  ]), { x: M, y: 5.3, w: CW, h: 1.65 });
   s.addNotes("Plots: the aerodynamic-forces plot of the twenty-plot suite (Plots/new_metrics), from each archive, cut where q falls to 1 % of its peak. " +
     "Max q [kPa] / max drag [kN] / max |lift| [kN] / drag loss [m/s]: " +
     "A 43.4-54.7 / 91-115 / 0-12 / 18-40; B 39.5-44.8 / 83-94 / under 1 / 14-19; " +
     "C gravity turn 54.7 / 115 / 10 / 39; C pitch rate 48.2 / 104 / 55 / 26; " +
     "C linear tangent 142.4 / 527 / 750 / 125; C bilinear tangent 118.0 / 331 / 430 / 98; C exponential 118.5 / 334 / 435 / 98; " +
     "D1 57.0 / 120 / 11 / 43. D2 has no atmosphere. Max q falls at 60-79 s, 12-16 km. " +
+    "Mechanism (flag T103): at the kick (7.5 s) the three laws command alpha = -20 to -34 deg, which flattens the climb; at max q they fly at gamma 21-22 deg, " +
+    "11.5-14.1 km and 950-1010 m/s (C gravity turn: 35 deg, 15.7 km, 752 m/s) with alpha = +10 to +14 deg, so lift is positive and exceeds drag. " +
+    "They still keep the most propellant in Case C. The search has no max-q or q-alpha limit. " +
+    "q-alpha (max over q > 5 kPa) against the ~168 kPa-deg (3 500 psf-deg) guideline of Edberg and Costa, section 9.1.6: " +
+    "C linear tangent 2 268 kPa-deg at 62 s (q 128 kPa, alpha 17.7 deg, lift 0.22 g), C exponential 1 315, C bilinear tangent 1 259 (alpha about 12 deg, 0.12-0.13 g); " +
+    "C pitch rate 166, just under; every other flight under 60. A lower estimate: the model's lift slope 1.8 /rad is below the ~2.9 /rad Edberg gives supersonic. " +
+    "Drag check (flag T104): C_D = 0.2 constant is Edberg's guideline value; his Titan II C_D(M) on the same paths raises the drag loss 1.1-1.6x, to 23-48 m/s. " +
     "All plots and the full table are in the HTML report, section 'q, drag, lift'.");
 }
 

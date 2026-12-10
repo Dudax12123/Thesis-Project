@@ -878,3 +878,83 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   generations apart, so a fixed window that never cuts early would save little there. The criterion should be set
   per Case (or per budget), and SLSQP's gain after an earlier hand-off checked against this batch's finals.
   If implemented, the thesis line that no convergence criterion stops the swarm early (T89) changes with it.
+
+- **T103. Three open-loop C laws fly at 2.5x the dynamic pressure of every other flight.** Production batch (b0b3e66),
+  2026-12-10. Measured with the suite's dynamic-pressure and aerodynamic-force plots (Plots/new_metrics; drag polar at
+  the flown alpha), from each archive. Shown on deck slide 7 and in the report's "q, drag, lift" section.
+
+  | Flights (best seed for C, D) | Max q [kPa] | Max drag [kN] | Max abs lift [kN] | Drag loss [m/s] |
+  |---|---|---|---|---|
+  | A (7 laws) | 43.4-54.7 | 91-115 | 0-12 | 18-40 |
+  | B (7 laws) | 39.5-44.8 | 83-94 | under 1 | 14-19 |
+  | C gravity turn / C cpr | 54.7 / 48.2 | 115 / 104 | 10 / 55 | 39 / 26 |
+  | C linear tangent | 142.4 | 527 | 750 | 125 |
+  | C bilinear tangent / C exp_shooting | 118.0 / 118.5 | 331 / 334 | 430 / 435 | 98 / 98 |
+  | D1 | 57.0 | 120 | 11 | 43 |
+
+  D2 has no atmosphere. Mechanism, measured on the best seeds: at the kick (7.5 s) these laws command alpha = -20 to
+  -34 deg (the T101 pitch-down), which flattens the climb. At max q they fly at gamma = 21-22 deg, 11.5-14.1 km and
+  950-1010 m/s (C gravity turn: 35 deg, 15.7 km, 752 m/s), with alpha = +10 to +14 deg, so lift is positive and larger
+  than drag. They still keep the most propellant in Case C (21 114-21 269 kg against 20 611 kg for C gravity turn)
+  despite 2.5-3x its drag loss. The search has no max-q or q-alpha limit, so nothing restrains it. Open (thesis
+  coordinator): report as a finding, or add a q or q-alpha constraint and re-fly the three laws. Linked to T101: a
+  wider kick range (or no kick, the user's idea there) would change this early turn too.
+
+  **q-alpha against a structural guideline (added 2026-12-10).** Maximum of q times |alpha| over the flight, counting
+  only samples with q above 5 kPa, from each best seed's archive. Guideline: q-alpha below about 168 kPa-deg
+  (3 500 psf-deg), Edberg and Costa (bib key `Edberg`) section 9.1.6, quoting Falangas.
+
+  | Flight | Max q-alpha [kPa-deg] | At | q there [kPa] | alpha there [deg] | Lift / mass [g] | Against 168 |
+  |---|---|---|---|---|---|---|
+  | C linear tangent | 2 268 | 62.0 s | 128.2 | 17.7 | 0.22 | 13.5x |
+  | C exp_shooting | 1 315 | 64.3 s | 107.1 | 12.3 | 0.13 | 7.8x |
+  | C bilinear tangent | 1 259 | 64.6 s | 105.9 | 11.9 | 0.12 | 7.5x |
+  | C cpr | 166 | 51.5 s | 42.5 | 3.9 | - | at the limit |
+  | A bilinear tangent | 55 | 149 s | 6.5 | 8.5 | - | 0.3x |
+  | D1 / C gravity turn | 33 / 30 | - | - | - | - | 0.2x |
+  | All other A and B | under 5 | - | - | - | - | - |
+
+  Alpha with q above 5 kPa reaches 24.1 deg (linear tangent) and 16.5-17.2 deg (the other two). These are lower
+  estimates of the real loads: the model's lift slope (1.8 /rad) is below the ~2.9 /rad Edberg gives supersonic, and
+  the linear polar does not hold at 12-18 deg. No real launcher is built for these three trajectories; the rest of
+  the batch is inside the guideline. The nominal no-wind flights carry near-zero lift because the first stage flies
+  alpha = 0; real design loads come from wind, which the model leaves out.
+
+- **T104. The drag model is realistic in size but low; max q sits above the flown Falcon 9 for a known reason.**
+  Production batch (b0b3e66), 2026-12-10. Recomputed from each archive (drag polar at the flown alpha, the simulator's
+  exponential atmosphere and ISA speed of sound); the recomputed drag loss equals the archived `dv_drag` in every case.
+  Scratch script `aero_check.py` (session scratchpad, not kept).
+
+  **Max q.** The flights other than the three C laws of T103 reach 39.5-57.0 kPa at 60-73 s, 12.2-16.0 km,
+  Mach 1.8-2.7, and pass Mach 1 at 42.5-43.7 s (q 30.7-33.1 kPa).
+
+  | Reference | Max q [kPa] | At | Mach |
+  |---|---|---|---|
+  | Flown Falcon 9 (Intelsat 35e, Inmarsat-5 F4, EchoStar 23; `Reference_Data/falcon9_webcast`, q recomputed with the simulator's atmosphere) | 27.9-31.2 | 80-84 s | 1.78-1.84 (Mach 1 at 59-62 s) |
+  | Saturn V (Edberg 9.2.2) | 35.9 | 76 s | - |
+  | Shuttle, throttled (Edberg) | ~33 | - | - |
+  | Pegasus (Edberg, called "high") | 66.9 | - | - |
+  | Edberg's guideline | - | 50-90 s | just past Mach 1 |
+
+  The timing is inside Edberg's band. The level is 1.3-1.9x the flown Falcon 9 because this vehicle carries no
+  payload and never throttles (the real flights carried 5.5-6.8 t and throttled through max q), so it is ~100-200 m/s
+  faster at the same altitude.
+
+  **Drag coefficient.** C_D0 = 0.2 constant in Mach is Edberg's guideline value (Ch. 3), which he notes is
+  "significantly higher in the transonic region where losses are largest"; the thesis already states the constant
+  (Thesis_Implementation.tex). Re-integrated along the same archived paths with Edberg's Titan II C_D(M) (Fig. 6.13:
+  0.29 below Mach 0.8, M - 0.51 to Mach 1.068, 0.091 + 0.5/M above) plus the model's induced term:
+
+  | Quantity | Model | Titan II C_D(M) |
+  |---|---|---|
+  | C_D at max q (normal flights) | 0.200 | 0.279-0.374 |
+  | Drag at max q (normal flights) | 83-120 kN | 156-171 kN |
+  | Drag loss, normal flights | 14.3-43.0 m/s | 23.2-48.0 m/s (x1.12-1.63; A gravity turn 21.5 -> 30.8, B apollo 14.3 -> 23.2, D1 42.9 -> 48.0) |
+  | Drag loss, three C laws of T103 | 97.9-125.4 m/s | 104.7-138.8 m/s (x1.08-1.11) |
+
+  At the C laws' max-q Mach (3.2-3.4) the Titan II value (0.24-0.25) is below the model's 0.26-0.32 with induced
+  drag, so their gap is smaller. Both columns sit at or below the low end of Edberg's 40-200 m/s typical drag loss,
+  as expected for a slender vehicle with a high mass per frontal area. The Titan II column is an estimate on fixed
+  paths, not a re-flight: a search with a Mach-dependent C_D would trade differently. Open: state the constant C_D as
+  giving a lower estimate of the drag loss (quote the x1.1-1.6), or adopt a Mach table, which changes the aero label
+  and stales every archive (re-fly everything).
