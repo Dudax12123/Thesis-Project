@@ -601,6 +601,8 @@ BASELINE_CH5 = {
     # atmosphere has no cut-off.
     "STAGE2_DRAG": True, "THRUST_2_MODE": "pressure",
     "STAGE1_LAW": "gravity_turn",
+    # CPR without the horizontal clamp (user, 2026-12-10); the b0b3e66 batch flew it with.
+    "CPR_HORIZONTAL_CLAMP": False,
     "INDIRECT_PMP_TRANSVERSALITY": "duration_stationarity",
     "INDIRECT_PMP_STAGE2_FRAME": "rotating_pseudo_forces",
     # A and B at 250x1000, C and D at 750x1500.

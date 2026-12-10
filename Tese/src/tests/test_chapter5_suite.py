@@ -121,7 +121,11 @@ class TestStage1Law:
         th = s1.pitch_command("cpr", gp, C1["cpr"], None)
         assert th(tk) == pytest.approx(gp)
         assert th(tk + 100.0) == pytest.approx(gp - 100.0 * C1["cpr"][0])
-        assert th(tk + 1e4) >= 0.0
+        # One rate for the whole stage: the ramp passes below the horizontal (2026-12-10) ...
+        assert th(tk + 1e4) == pytest.approx(gp - 1e4 * C1["cpr"][0])
+        # ... unless the former clamp is switched back on.
+        ch5(CPR_HORIZONTAL_CLAMP=True)
+        assert s1.pitch_command("cpr", gp, C1["cpr"], None)(tk + 1e4) == 0.0
         for law in ("linear_tangent", "bilinear_tangent"):
             th = s1.pitch_command(law, gp, C1[law], tm)
             assert th(tk) == pytest.approx(C1[law][0])

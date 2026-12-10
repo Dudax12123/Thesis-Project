@@ -958,3 +958,22 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   paths, not a re-flight: a search with a Mach-dependent C_D would trade differently. Open: state the constant C_D as
   giving a lower estimate of the drag loss (quote the x1.1-1.6), or adopt a Mach table, which changes the aero label
   and stales every archive (re-fly everything).
+
+- **T105. CPR holds one pitch rate for the whole burn: the horizontal clamp is removed (user, 2026-12-10).**
+  After the coordinator meeting: with the clamp, B_cpr's rate went to its 1 deg/s bound, the pitch reached the
+  horizontal 28.5 s after Stage-2 ignition and was held there for 243 of the 272 s burn, which is not a constant pitch
+  rate. Code (uncommitted at the time of writing): `Guidance/cpr_guidance.cpr_alpha(..., clamp_horizontal=False)`,
+  switch `CPR_HORIZONTAL_CLAMP` (config default False, `BASELINE_CH5` pins False; True restores the old law), passed by
+  `pso_coast_solver`, `rocket_ascent` (apogee check) and `stage1_law` (Case C). Decision vector and bounds unchanged:
+  the search still picks the rate, and with the burn length it sets the final pitch. After A's coast the ramp restarts
+  from the current gamma at the same rate, as before.
+  - **Stale archives, re-fly later (user: "we refly later"):** A_cpr, B_cpr and the five C_cpr seeds of b0b3e66, from
+    a new frozen worktree. The clamp acted on B_cpr for 243 s, on C_cpr for the last 3 s of Stage 1, on A_cpr only in
+    its 1.4 s final burn. Expected (not measured): B_cpr can now end pitched down, as B_linear_tangent (-12.9 deg) and
+    B_bilinear_tangent (-12.3 deg) do, so T91's miss of the 280 km circle should close; A_cpr and C_cpr should move
+    little. Batch times for reference: A_cpr 4.4 h, B_cpr 4.2 h, C_cpr 23.5 h, all sharing the machine.
+  - **Thesis, to agree before editing:** `Thesis_Guidance.tex` l. 153-162 (`eq:cpr`) has the clamp and the sentence
+    "the clamp holding the command at the local horizontal once the ramp reaches it". Proposed:
+    "The commanded pitch is ramped linearly from its value at engagement, at one constant rate for the whole burn",
+    `\theta_{cmd}(t) = \theta_{init} - \dot\theta (t - t_{start})`, "passing below the local horizontal when the rate
+    and the burn duration take it there". Chapter 5/6 text on B_cpr (T91) waits for the re-fly.

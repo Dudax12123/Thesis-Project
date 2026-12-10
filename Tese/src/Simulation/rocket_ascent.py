@@ -1515,7 +1515,8 @@ def rocket_dynamics(t, state):
                                            sim_params.TARGET_ORBITAL_ALTITUDE, None)
             cpr_theta_dot = cpr_theta_initial / max(t_go, 0.1)     # rad/s
         alpha = cpr_guidance_module.cpr_alpha(t, cpr_t_start,
-                                               cpr_theta_initial, cpr_theta_dot, gamma)
+                                               cpr_theta_initial, cpr_theta_dot, gamma,
+                                               clamp_horizontal=sim_params.CPR_HORIZONTAL_CLAMP)
         if sim_params.EVENTS_PRINT:
             print(f"\nCPR guidance start at t = {t:.2f} s")
             print(f"  mode = {sim_params.CPR_THETA_DOT_MODE}")
@@ -1807,7 +1808,8 @@ def rocket_dynamics(t, state):
     elif guidance_phase_active and sim_params.GUIDANCE_MODE == "cpr" and F_T > 0:
         # CPR per-step: command pitch angle ramp, derive alpha
         alpha = cpr_guidance_module.cpr_alpha(t, cpr_t_start,
-                                               np.pi / 2.0, cpr_theta_dot, gamma)
+                                               np.pi / 2.0, cpr_theta_dot, gamma,
+                                               clamp_horizontal=sim_params.CPR_HORIZONTAL_CLAMP)
 
     elif guidance_phase_active and sim_params.GUIDANCE_MODE == "exp_shooting" and F_T > 0:
         # Exponential pitch law: θ(t_rel) = a·exp(b·t_rel), α = θ − γ

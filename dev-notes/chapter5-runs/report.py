@@ -54,7 +54,10 @@ FINDINGS = {
     "B_gravity_turn": "Finding (T95): two variables for three insertion conditions; the search meets altitude "
                       "and speed and misses γ. Not an orbit. A circularisation burn is open (thesis coordinator).",
     "B_cpr": "Finding (T91): the law never pitches below the horizon, so the burn ends still climbing. "
-             "Orbit, but not the 280 km circle. A circularisation burn is open (thesis coordinator).",
+             "Orbit, but not the 280 km circle. A circularisation burn is open (thesis coordinator). "
+             "The pitch rate sits on its 1°/s bound: the pitch reaches the horizon 28.5 s after Stage-2 "
+             "ignition and the law's clamp holds it there for 243 of the 272 s burn. The clamp is removed from "
+             "the law since 2026-12-10 (T105); A_cpr, B_cpr and C_cpr are to be re-flown.",
     "A_apollo": "Flag (T100): 13.6 m low against its 10 m tolerance. No swarm particle met it and SLSQP stalled "
                 "at -16 m, so the swarm point is kept. Circular at 279.986 km; the trim closes it for 0.1 kg.",
 }
@@ -293,12 +296,54 @@ def draw_card(run):
     return path
 
 
-def draw_group(name, runs):
-    """The Archive/compare overlays for a group of runs; returns the figure paths."""
+# One colour per law on the whole page (user, 2026-12-10: the Case B overlays read against the
+# cards). The library's overlay cycle has six colours, so a seventh run took the first one's:
+# B_peg_new was drawn in B_gravity_turn's blue. These are the dataviz reference palette's slots
+# 1-7, which pass its line (adjacent-pair) checks. Case D is a model study on the gravity turn,
+# so its runs are the gravity turn's blue, one step darker (D1) and one lighter (D2).
+LAW_COLOURS = {"gravity_turn": "#257de0", "cpr": "#f47230", "linear_tangent": "#00b894",
+               "bilinear_tangent": "#f2a600", "exp_shooting": "#ee7fac", "apollo": "#008a17",
+               "peg_new": "#6a4ce2"}
+CASE_COLOURS = {"D1_rotation": "#0e3d7e", "D2_no_atmosphere": "#84b9f3"}
+
+
+def run_colour(run):
+    return CASE_COLOURS.get(run.case) or LAW_COLOURS[run.case.split("_", 1)[1]]
+
+
+class _ToInsertion:
+    """An archive seen up to its insertion, as the run card sees it. A and B archives carry
+    ~1000 s of orbit after insertion as a check; drawn on, it reads as flight, and the
+    C and D archives and the cards stop at insertion."""
+
+    _CHANNELS = ("time", "downrange_km", "alt_km", "v", "theta_deg", "gamma_deg", "alpha_deg",
+                 "q", "mach", "prop_kg")
+
+    def __init__(self, case):
+        self._case, self._end = case, case.insertion_index()
+
+    def __getattr__(self, name):
+        value = getattr(self._case, name)
+        return value[:self._end] if name in self._CHANNELS else value
+
+
+def group_label(run):
+    """The run's label, plus its orbit when it reaches one that is not the 280 km circle (B_cpr).
+    A run with no orbit at all is already tagged "suborbital" and hatched by the overlays."""
+    r = run.row
+    peri, apo = r.get("periapsis_km"), r.get("apoapsis_km")
+    if run.orbit_ok or peri is None or peri <= 0 or orbit_text(run).startswith("280 km circular"):
+        return run.label
+    return f"{run.label} ({peri:.0f} × {apo:.0f} km)"
+
+
+def draw_group(name, runs, by_law=True):
+    """The Archive/compare overlays for a group of runs; returns the figure paths. With *by_law*
+    each run takes its law's colour; the seeds of one case take the library's cycle instead."""
     out = OUT / "groups" / name
     if len(runs) < 2:
         return []
-    sig = tuple((r.key, r.mtime) for r in runs)
+    sig = (tuple((r.key, r.mtime) for r in runs), by_law)
     if _drawn.get(("group", name)) == sig:
         return sorted(out.glob("compare_*.png"))
     import matplotlib.pyplot as plt
@@ -306,9 +351,9 @@ def draw_group(name, runs):
     st = _style(out)
     for old in out.glob("compare_*.png"):
         old.unlink()
-    cases = compare.load_all([r.ref for r in runs])
-    labels = [r.label for r in runs]
-    colours = compare._colours(len(cases))
+    cases = [_ToInsertion(c) for c in compare.load_all([r.ref for r in runs])]
+    labels = [group_label(r) for r in runs]
+    colours = [run_colour(r) for r in runs] if by_law else compare._colours(len(cases))
     for fig in compare.FIGURES:
         try:
             fig(cases, labels, colours)
@@ -626,9 +671,9 @@ def build(watch_note=""):
         except Exception:
             log(f"suite {r.key} failed\n" + traceback.format_exc())
 
-    def group(name, members):
+    def group(name, members, by_law=True):
         try:
-            return draw_group(name, members)
+            return draw_group(name, members, by_law)
         except Exception:
             log(f"group {name} failed\n" + traceback.format_exc())
             return []
@@ -665,11 +710,12 @@ def build(watch_note=""):
 
     sections.append("<section><h2 id='case-a'>Case A: gravity-turn first stage, coast</h2>"
                     + (run_table(a_runs) if a_runs else "<p class='muted'>None finished yet.</p>")
-                    + figures_html(group("A", a_runs), "Overlays of the finished Case A laws.") + "</section>")
+                    + figures_html(group("A", a_runs), "Overlays of the Case A laws, each curve to its insertion. One colour per law on the whole page.") + "</section>")
     sections.append("<section><h2 id='case-b'>Case B: no coast</h2>"
                     + (run_table(b_runs) if b_runs else "<p class='muted'>None finished yet.</p>")
-                    + figures_html(group("B", b_runs), "Overlays of the finished Case B laws; "
-                                   "runs that do not reach an orbit are marked suborbital or hatched.") + "</section>")
+                    + figures_html(group("B", b_runs), "Overlays of the Case B laws, each curve to its insertion. "
+                                   "B_gravity_turn reaches no orbit (suborbital, hatched); B_cpr's legend "
+                                   "gives the orbit it reaches instead of the 280 km circle.") + "</section>")
 
     for title, cases, anchor in (("Case C: open-loop first stage, optimal-control second stage", C, "case-c"),
                                  ("Case D: model study on C_gravity_turn", D, "case-d")):
@@ -705,10 +751,11 @@ def build(watch_note=""):
                      "“Descends”: the flight drops more than 1 km below its MECO altitude after MECO (flag T99). "
                      "The ranking is not changed by it.</p>")
         if anchor == "case-c":
-            parts.append(figures_html(group("C_best", c_best), "Overlays of each C law's best seed."))
+            parts.append(figures_html(group("C_best", c_best), "Overlays of each C law's best seed, in its law's colour."))
         else:
             parts.append(figures_html(group("D_vs_C", d_best),
-                                      "D1 and D2 (best seeds) against C_gravity_turn (best seed)."))
+                                      "D1 and D2 (best seeds) against C_gravity_turn (best seed), in the gravity turn's blue: "
+                                      "D1 darker, D2 lighter. D1's speed is relative to the rotating Earth."))
         for c in cases:
             mine = [r for r in runs if r.case == c]
             if not mine:
@@ -716,7 +763,8 @@ def build(watch_note=""):
             best = {sums[c]["best"].key}
             parts.append(f"<details><summary>{c}: all seeds ({len(mine)} of 5)</summary>"
                          + run_table(mine, best=best)
-                         + figures_html(group(f"seeds_{c}", mine), f"The seeds of {c} overlaid.") + "</details>")
+                         + figures_html(group(f"seeds_{c}", mine, by_law=False),
+                                        f"The seeds of {c} overlaid.") + "</details>")
         parts.append("</section>")
         sections.append("".join(parts))
 

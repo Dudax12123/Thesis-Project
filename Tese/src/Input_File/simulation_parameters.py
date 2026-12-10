@@ -458,6 +458,11 @@ GUIDANCE_COEFFICIENTS_FIXED = True           # If True, coefficients are compute
                                               # If False (default), recomputed every GUIDANCE_UPDATE_RATE s.
 
 # -------------- 8d. Constant Pitch Rate (CPR) guidance --------------
+# Every architecture: CPR holds one pitch rate for the whole burn and may pitch
+# below the local horizontal (user, 2026-12-10). True restores the former clamp
+# at the horizontal, the law every CPR archive flown before that date used
+# (Chapter 5 batch b0b3e66, Chapter 6 matrix).
+CPR_HORIZONTAL_CLAMP = False
 # (Only used by COAST_METHOD="apogee_check". Under "pso_coast" the constant
 #  pitch rate is a PSO decision variable — see PSO_COAST_CPR_THETA_DOT_* in §11b —
 #  so these two are ignored there.)

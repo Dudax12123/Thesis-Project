@@ -6,7 +6,7 @@ the indirect-PMP architecture only, whose decision vector gains the law's consta
 c1 after gamma_p:
 
     gravity_turn      c1 = []                  (default: run_stage1 untouched)
-    cpr               c1 = [theta_dot]         theta = gamma_p - theta_dot*(t - t_k), >= 0
+    cpr               c1 = [theta_dot]         theta = gamma_p - theta_dot*(t - t_k)
     linear_tangent    c1 = [theta_i, theta_f]  tan(theta) linear in time
     bilinear_tangent  c1 = [theta_i, theta_f, eta]
     exp_shooting      c1 = [a, b]              theta = a*exp(b*(t - t_k))
@@ -108,7 +108,8 @@ def pitch_command(name, gamma_p, c1, t_meco):
         raise ValueError(f"{name} takes {len(LAWS[name])} constants, got {len(c1)}")
     # The guidance modules return alpha = theta - gamma; gamma = 0 leaves theta.
     if name == "cpr":
-        return lambda t: cpr.cpr_alpha(t, t_k, gamma_p, c1[0], 0.0)
+        clamp = bool(sim_params.CPR_HORIZONTAL_CLAMP)
+        return lambda t: cpr.cpr_alpha(t, t_k, gamma_p, c1[0], 0.0, clamp_horizontal=clamp)
     if name == "linear_tangent":
         return lambda t: lts.open_loop_alpha(t, t_k, t_meco, 0.0, *c1)
     if name == "bilinear_tangent":

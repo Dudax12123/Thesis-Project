@@ -562,7 +562,8 @@ def _compute_alpha_stage2(t, state, F_T, Isp, gs):
         elif mode == "cpr":
             alpha = cpr_guidance_module.cpr_alpha(
                 t, gs.cpr_t_start, gs.cpr_theta_initial,
-                gs.cpr_theta_dot, gamma)
+                gs.cpr_theta_dot, gamma,
+                clamp_horizontal=sim_params.CPR_HORIZONTAL_CLAMP)
 
         elif mode == "linear_tangent":
             if (not sim_params.GUIDANCE_COEFFICIENTS_FIXED
