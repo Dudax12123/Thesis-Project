@@ -859,3 +859,22 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   **Idea (user, 2026-12-09), not now:** a first stage flown by a guidance law needs no kick at all; it could start
   straight from the law's command, so the law's own pitch makes the turn and pays for it.
   D2 (gravity turn, no atmosphere, T99) keeps its re-fly plan.
+- **T102. To do later (user, 2026-12-10): a stall hand-off from the swarm to SQP, tailored to this batch.** The swarm
+  would stop as soon as it detects a stall and hand its champion to SLSQP, instead of running every generation. Not
+  implemented. Note that a generic stall rule ran in the Chapter 5 suite 2026-12-04 to 2026-12-06 and was removed
+  (T89: swarms stopped early); a new one would be set from the stall points this batch measured, per Ascent Case.
+  Measured on the 2026-12-10 batch (`hybrid_hist_*` of the 41 swarms that end feasible; the champion's propellant):
+
+  | Group | Generations | Last gain of 1 kg or more | Longest wait between 1 kg gains |
+  |---|---|---|---|
+  | A (6) | 1000 | 214-393 | 0-179 |
+  | B swarms (3) | 1000 | 174-307 | 0-97 |
+  | C, 5 laws (22) | 1500 | 637-1384 | 0-547 |
+  | D1 (5) | 1500 | 701-1248 | 4-653 |
+  | D2 (5) | 1500 | 741-1319 | 78-335 |
+
+  So in A and B the last 1 kg gain came by generation 393: the last 60 % of the generations added under 1 kg. A window of ~200 generations
+  without a 1 kg gain would have cut none of them early. In C and D the gains come late and in steps up to 653
+  generations apart, so a fixed window that never cuts early would save little there. The criterion should be set
+  per Case (or per budget), and SLSQP's gain after an earlier hand-off checked against this batch's finals.
+  If implemented, the thesis line that no convergence criterion stops the swarm early (T89) changes with it.

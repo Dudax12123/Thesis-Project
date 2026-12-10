@@ -68,8 +68,8 @@ classical vacuum optimum. The three other seeds sit in a second family at 87° (
    the objective it cannot follow), as both grazing seeds of the first batch did.
 3. ~~Re-fly C_gravity_turn too?~~ Dropped with the C re-fly: C keeps one range, [1.50, 1.57] rad, for all five
    laws.
-4. **D1.** Re-fly only if its seeds end on the bound tonight; it is C_gravity_turn with rotation, expected
-   interior.
+4. **D1.** Re-fly only if its seeds end on the bound. **Resolved 2026-12-10: not needed.** All five seeds converged
+   inside the box at gamma_p = 88.03 deg, 24 042.9 kg, spread 0.0 kg.
 
 ## 3. Pre-screen (minutes, before any swarm)
 
