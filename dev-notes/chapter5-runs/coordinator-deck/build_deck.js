@@ -77,6 +77,13 @@ function panel(slide, x, y, w, h, name) {
     x, y, w, h, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2 }, objectName: name,
   });
 }
+// Which laws a plotted case flies: a bold case line, then its First and Second Law.
+function lawsHead(slide, x, w, head, laws) {
+  text(slide, [
+    { text: head, options: { bold: true, color: C.text2, breakLine: true } },
+    { text: laws, options: { fontSize: SMALL, color: C.text1 } },
+  ], { x, y: 1.25, w, h: 0.75 });
+}
 // Same text style on every chart in the deck.
 const chartText = () => ({
   dataLabelColor: CHART_TEXT, dataLabelFontSize: 16, dataLabelFontFace: "+mn-lt",
@@ -324,6 +331,49 @@ pres.addSection({ title: "Results" });
   s.addNotes(Ck.map((c) => `${law(c)}: ${kg1(best(c).prop)} kg (seed ${best(c).seed}, spread ${D.seed_stats[c].spread} kg)`).join("; ") +
     `. C gravity turn ${kg1(cgt.prop)} kg against A bilinear tangent ${kg1(RUN.A_bilinear_tangent.prop)} kg: the bilinear tangent law matches the optimal-control second stage. ` +
     `D1 ${kg1(d1.prop)} kg (kick inside its range at ${d1.gamma_p_deg} deg). D2 seeds split into two families: ${kg1(d2.prop)} kg and ${kg1(d2level.prop)} kg for the best that stays high.`);
+}
+
+// 6b -- dynamic pressure, drag and lift (suite plots, Plots/new_metrics)
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results" });
+  s.addText("Loads: three C laws fly at 2.5× the dynamic pressure", { placeholder: "title" });
+  const w = 5.95, x2 = W - M - w;
+  lawsHead(s, M, w, "Case A (typical of A, B, D1)", "First Law: gravity turn · Second Law: PEG · coast");
+  lawsHead(s, x2, w, "Case C (best seed)", "First Law: linear tangent · Second Law: optimal control · coast");
+  image(s, "deck_aero_A_peg_new.png", M, 2.05, w, "Drag and lift over time, Case A PEG: drag peaks at 96 kN, lift under 1 kN");
+  image(s, "deck_aero_C_linear_tangent.png", x2, 2.05, w, "Drag and lift over time, Case C linear tangent: drag peaks at 527 kN, lift at 750 kN");
+  text(s, bullets([
+    "Max q: 40–57 kPa in every A, B and D1 flight, C gravity turn and C pitch rate",
+    "C linear tangent, bilinear tangent, exponential: 118–142 kPa, drag 331–527 kN, lift 430–750 kN",
+    "Same cause as Issue 2: pitch 16–28° below the velocity from the kick, flown in dense air",
+  ]), { x: M, y: 5.4, w: CW, h: 1.5 });
+  s.addNotes("Plots: the aerodynamic-forces plot of the twenty-plot suite (Plots/new_metrics), from each archive, cut where q falls to 1 % of its peak. " +
+    "Max q [kPa] / max drag [kN] / max |lift| [kN] / drag loss [m/s]: " +
+    "A 43.4-54.7 / 91-115 / 0-12 / 18-40; B 39.5-44.8 / 83-94 / under 1 / 14-19; " +
+    "C gravity turn 54.7 / 115 / 10 / 39; C pitch rate 48.2 / 104 / 55 / 26; " +
+    "C linear tangent 142.4 / 527 / 750 / 125; C bilinear tangent 118.0 / 331 / 430 / 98; C exponential 118.5 / 334 / 435 / 98; " +
+    "D1 57.0 / 120 / 11 / 43. D2 has no atmosphere. Max q falls at 60-79 s, 12-16 km. " +
+    "All plots and the full table are in the HTML report, section 'q, drag, lift'.");
+}
+
+// 6c -- rotating Earth: pseudo-forces and lateral loads (suite plots)
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results" });
+  s.addText("Rotating Earth (D1): pseudo-forces and lateral forces", { placeholder: "title" });
+  const w = 5.95, x2 = W - M - w;
+  lawsHead(s, M, CW, "Case D1 (best seed): C gravity turn with Earth rotation",
+           "First Law: gravity turn · Second Law: optimal control · coast");
+  image(s, "deck_pseudo_D1.png", M, 2.05, w, "Coriolis and centrifugal acceleration over time, D1 best seed");
+  image(s, "deck_crossforce_D1.png", x2, 2.05, w, "Lateral forces over time, D1 best seed");
+  text(s, bullets([
+    "Coriolis up to 0.85 m/s², centrifugal 0.03 m/s²: flown, in the plane of flight",
+    "Lateral Forces up to 23 kN (0.53 m/s²): the out-of-plane part the planar model leaves out",
+    "Diagnostic only: they do not change the trajectory. All 5 seeds identical",
+  ]), { x: M, y: 5.4, w: CW, h: 1.5 });
+  s.addNotes("Plots: the pseudo-force and cross-heading counter-force plots of the twenty-plot suite (Plots/new_metrics), D1 best seed (s42), drawn to insertion; the counter force is shown as 'Lateral Forces'. " +
+    "The flown pseudo-forces are those of the launch-site model (in-plane, due-east terms). The cross-heading channels are a diagnostic of the flight on its launch azimuth " +
+    "(51.6 deg target inclination, 28.5 deg latitude): the out-of-plane pseudo-force acceleration the planar model has no degree of freedom for, and the side force m|a| that would cancel it. " +
+    "Peak 23.1 kN near MECO; about 15 kN through the coast. The cross-heading acceleration plot is in the HTML report.");
 }
 
 // 7 -- what the SQP step adds

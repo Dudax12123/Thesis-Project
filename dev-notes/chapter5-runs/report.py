@@ -321,6 +321,139 @@ def draw_group(name, runs):
 
 
 # =========================================================================
+#  Loads: plots of the twenty-plot suite (Plots/new_metrics), from each archive
+# =========================================================================
+
+# The suite draws at 11 x 6 in; at its default 10 pt the labels are small on the page.
+SUITE_RC = {"font.size": 15, "axes.titlesize": 16, "axes.labelsize": 15,
+            "legend.fontsize": 13, "xtick.labelsize": 13, "ytick.labelsize": 13}
+AERO_FIGS = ("q", "aero")                          # every run flown with an atmosphere
+ROT_FIGS = ("pseudo", "cross_force", "cross_accel")  # runs flown with the pseudo-forces (D1)
+Q_END_FRACTION = 0.01                              # aero plots end where q falls below 1 % of its peak
+
+
+def suite_inputs(npz_path):
+    """The arrays the suite takes, read from an archive the way ``run_archive.py replay`` reads them."""
+    from Archive import run_record
+    with np.load(npz_path, allow_pickle=True) as z:
+        d = {"time": np.asarray(z["time"], float), "data": np.asarray(z["data"], float)}
+        for npz_key, kwarg in run_record.REPLAY_KEYS.items():
+            if npz_key in z.files:
+                d[kwarg] = np.asarray(z[npz_key])
+        if "suite_aliases" in z.files:
+            for entry in z["suite_aliases"]:
+                npz_key, _, target = str(entry).partition("=")
+                kwarg = run_record.REPLAY_KEYS.get(npz_key)
+                if kwarg is not None and target in z.files:
+                    d[kwarg] = np.asarray(z[target])
+        d.setdefault("thrust_data", np.asarray(z["thrust"]))
+        d.setdefault("time_thrust", d["time"])
+        d.setdefault("alpha_data", np.asarray(z["alpha"]))
+        d.setdefault("alpha_time_data", d["time"])
+        for k in ("t_guidance_start", "t_meco", "t_seco"):
+            d[k] = float(z[k]) if k in z.files else None
+    return d
+
+
+def _upto(t, t_end, *arrays):
+    keep = t <= t_end
+    return (t[keep],) + tuple(a[..., keep] for a in arrays)
+
+
+def draw_suite(run):
+    """Dynamic pressure and drag/lift for a run with an atmosphere; Coriolis/centrifugal and the
+    cross-heading loads for a run with the pseudo-forces. Returns ({name: path}, stats)."""
+    sig = (run.key, run.mtime)
+    cached = _drawn.get(("suite", run.key))
+    if cached and cached[0] == sig and all(p.exists() for p in cached[1].values()):
+        return cached[1], cached[2]
+    import matplotlib.pyplot as plt
+    from Plots import plot_state_utils as psu
+    from Plots.new_metrics.dynamic_pressure_over_time import plot_dynamic_pressure_over_time
+    from Plots.new_metrics.aero_forces_over_time import plot_aero_forces_over_time
+    from Plots.new_metrics.pseudo_forces_over_time import plot_pseudo_forces_over_time
+    from Plots.new_metrics.cross_heading_counter_force_over_time import plot_cross_heading_counter_force_over_time
+    from Plots.new_metrics.cross_heading_accel_over_time import plot_cross_heading_accel_over_time
+    from Auxiliary import atmosphere as atm
+    from Simulation import rocket_ascent as ra
+    from Input_File import simulation_parameters as sp
+
+    out = OUT / "suite" / run.key
+    out.mkdir(parents=True, exist_ok=True)
+    cfg = json.loads((run.npz_path.with_suffix(".manifest.json")).read_text(encoding="utf-8"))["config"]
+    d = suite_inputs(run.npz_path)
+    t, data = d["time"], d["data"]
+    t_seco = d["t_seco"] if d["t_seco"] is not None else float(t[-1])
+    alpha = psu.zero_alpha_when_unpowered(d["alpha_time_data"], d["alpha_data"],
+                                          d["time_thrust"], d["thrust_data"])
+    paths, stats = {}, {}
+    # The suite reads its event markers and the aero switches from module globals; set them to
+    # this run's, and put them back.
+    saved = (ra.time_guidance_start, ra.time_main_engine_cutoff, ra.TIME_TO_STOP_BURNING_SINGLE_BURN_FINAL,
+             sp.INCLUDE_DRAG, sp.INCLUDE_LIFT)
+    try:
+        ra.time_guidance_start, ra.time_main_engine_cutoff = d["t_guidance_start"], d["t_meco"]
+        ra.TIME_TO_STOP_BURNING_SINGLE_BURN_FINAL = t_seco
+        sp.INCLUDE_DRAG, sp.INCLUDE_LIFT = bool(cfg["INCLUDE_DRAG"]), bool(cfg["INCLUDE_LIFT"])
+        with plt.rc_context(SUITE_RC):
+            if sp.INCLUDE_DRAG:
+                tt, dd = _upto(t, t_seco, data)
+                ch = psu.extract_state_channels(dd)
+                q = psu.compute_dynamic_pressure(ch["v"], ch["alt"])
+                a = psu.interpolate_to_time(d["alpha_time_data"], alpha, tt)
+                F_L, F_D = atm.aero_forces(q, a, include_lift=sp.INCLUDE_LIFT)
+                i = int(np.argmax(q))
+                after = np.nonzero(q[i:] < Q_END_FRACTION * q[i])[0]
+                t_end = float(tt[i + after[0]]) if after.size else t_seco
+                stats.update(q_max=q[i] / 1e3, t_qmax=float(tt[i]), h_qmax=ch["alt"][i] / 1e3,
+                             drag_max=float(F_D.max()) / 1e3, lift_max=float(np.abs(F_L).max()) / 1e3,
+                             t_end=t_end)
+                # The suite cuts these two at SECO, since the forces vanish in vacuum. With a coast
+                # SECO is 400-3000 s away and the peak is a spike at the left edge, so cut where q
+                # has fallen to 1 % of its peak, and drop the SECO marker that would stretch the axis.
+                ra.TIME_TO_STOP_BURNING_SINGLE_BURN_FINAL = None
+                tw, dw = _upto(t, t_end, data)
+                paths["q"] = out / "q.png"
+                plot_dynamic_pressure_over_time(tw, dw, save_path=paths["q"])
+                plt.close("all")
+                paths["aero"] = out / "aero.png"
+                plot_aero_forces_over_time(tw, dw, alpha, d["alpha_time_data"], save_path=paths["aero"])
+                plt.close("all")
+                ra.TIME_TO_STOP_BURNING_SINGLE_BURN_FINAL = t_seco
+            if run.row.get("pseudo_forces_flown"):
+                tt, cor, cen, frc, acc = _upto(d["time_thrust"], t_seco, d["coriolis_mag_data"],
+                                               d["centrifugal_mag_data"], d["cross_heading_counter_force_data"],
+                                               d["cross_heading_accel_data"])
+                stats.update(cor_max=float(cor.max()), cen_max=float(cen.max()), cross_acc_max=float(acc.max()),
+                             cross_force_max=float(frc.max()) / 1e3)
+                paths["pseudo"] = out / "pseudo.png"
+                plot_pseudo_forces_over_time(t, d["time_thrust"], d["coriolis_mag_data"],
+                                             d["centrifugal_mag_data"], save_path=paths["pseudo"])
+                plt.close("all")
+                paths["cross_force"] = out / "cross_force.png"
+                # The suite's counter-force plot, renamed "Lateral Forces" (user, 2026-12-10).
+                fig = plot_cross_heading_counter_force_over_time(tt, frc)
+                ax = fig.axes[0]
+                ax.set_title("Lateral Forces Over Time")
+                for line in ax.get_lines():
+                    if line.get_label() == "Cross-Heading Counter Force":
+                        line.set_label("Lateral Forces")
+                ax.legend()
+                fig.savefig(paths["cross_force"], dpi=300, bbox_inches="tight")
+                plt.close("all")
+                paths["cross_accel"] = out / "cross_accel.png"
+                plot_cross_heading_accel_over_time(tt, acc, save_path=paths["cross_accel"])
+                plt.close("all")
+    finally:
+        (ra.time_guidance_start, ra.time_main_engine_cutoff, ra.TIME_TO_STOP_BURNING_SINGLE_BURN_FINAL,
+         sp.INCLUDE_DRAG, sp.INCLUDE_LIFT) = saved
+        plt.close("all")
+    _drawn[("suite", run.key)] = (sig, paths, stats)
+    log(f"suite {run.key}: {', '.join(paths) or 'nothing to draw'}")
+    return paths, stats
+
+
+# =========================================================================
 #  The page
 # =========================================================================
 
@@ -400,15 +533,98 @@ def seed_summary(case, runs):
                 dipping=[r for r in ok if r.dips], best_level=max(level, key=lambda r: r.prop) if level else None)
 
 
+def _suite_figs(suite, run, names):
+    paths = suite.get(run.key, ({}, {}))[0]
+    return [paths[n] for n in names if n in paths and paths[n].exists()]
+
+
+def loads_section(runs, sums, suite):
+    """Dynamic pressure, drag and lift: a table of the 21 flights, then every run's two plots."""
+    flights = ([r for r in runs if r.case in A + B]
+               + [sums[c]["best"] for c in C + D if sums.get(c)])
+    rows = []
+    for r in flights:
+        st_ = suite.get(r.key, ({}, {}))[1]
+        name = r.label if r.seed is None else f"{r.case} (best, s{r.seed})"
+        if "q_max" in st_:
+            rows.append(f"<tr><td>{html.escape(name)}</td><td class='num'>{st_['q_max']:.1f}</td>"
+                        f"<td class='num'>{st_['t_qmax']:.1f}</td><td class='num'>{st_['h_qmax']:.1f}</td>"
+                        f"<td class='num'>{st_['drag_max']:.1f}</td><td class='num'>{st_['lift_max']:.1f}</td>"
+                        f"<td class='num'>{r.row.get('dv_drag', float('nan')):.1f}</td></tr>")
+        else:
+            rows.append(f"<tr><td>{html.escape(name)}</td><td colspan='6' class='muted'>"
+                        "no atmosphere: no dynamic pressure, drag or lift</td></tr>")
+    parts = ["<section><h2 id='loads'>Dynamic pressure, drag and lift</h2>"
+             "<p class='muted'>The dynamic-pressure and aerodynamic-force plots of the twenty-plot suite "
+             "(<code>Plots/new_metrics</code>), drawn from each archive. Drag and lift are the drag polar at the "
+             "flown angle of attack. Each plot ends where q has fallen to 1 % of its peak; the suite would run on "
+             "to SECO, up to 3 000 s later. D2 flies without an atmosphere, so it has neither plot.</p>"
+             "<table><tr><th>Flight</th><th>Max q [kPa]</th><th>at t [s]</th><th>at altitude [km]</th>"
+             "<th>Max drag [kN]</th><th>Max |lift| [kN]</th><th>Drag loss [m/s]</th></tr>"
+             + "".join(rows) + "</table>"]
+    groups = [("Case A", [r for r in runs if r.case in A]), ("Case B", [r for r in runs if r.case in B])]
+    groups += [(c, [r for r in runs if r.case == c]) for c in C + D]
+    for title, members in groups:
+        members = [r for r in members if _suite_figs(suite, r, AERO_FIGS)]
+        if not members:
+            continue
+        body = "".join(figures_html(_suite_figs(suite, r, AERO_FIGS), html.escape(r.label)) for r in members)
+        parts.append(f"<details><summary>{title}: dynamic pressure and drag/lift, {len(members)} "
+                     f"run{'s' if len(members) > 1 else ''}</summary>{body}</details>")
+    parts.append("</section>")
+    return "".join(parts)
+
+
+def rotation_section(runs, sums, suite):
+    """D1: Coriolis and centrifugal magnitudes and the cross-heading (lateral) loads, per seed."""
+    mine = [r for r in runs if r.row.get("pseudo_forces_flown")]
+    if not mine:
+        return ""
+    best = sums.get("D1_rotation", {}) or {}
+    best_key = best["best"].key if best else None
+    mine.sort(key=lambda r: (r.key != best_key, r.key))
+    rows = []
+    for r in mine:
+        st_ = suite.get(r.key, ({}, {}))[1]
+        if "cor_max" not in st_:
+            continue
+        rows.append(f"<tr{' class=best' if r.key == best_key else ''}><td>{html.escape(r.label)}</td>"
+                    f"<td class='num'>{st_['cor_max']:.3f}</td><td class='num'>{st_['cen_max']:.3f}</td>"
+                    f"<td class='num'>{st_['cross_acc_max']:.3f}</td><td class='num'>{st_['cross_force_max']:.1f}</td></tr>")
+    parts = ["<section><h2 id='rotation'>Rotating Earth (D1): pseudo-forces and lateral forces</h2>"
+             "<p class='muted'>D1 flies C_gravity_turn's laws (gravity-turn First Law, optimal-control Second Law, "
+             "coast) with Earth rotation; it is the only Case flown with it. The pseudo-force plots of the "
+             "twenty-plot suite, drawn from each D1 archive to insertion. The flown pseudo-forces are those of the "
+             "launch-site model, in the plane of flight. The lateral-force and cross-heading acceleration plots are a "
+             "diagnostic of the flight on its launch azimuth (51.6° target inclination): the out-of-plane "
+             "pseudo-force acceleration the planar model has no degree of freedom for, and the lateral force m·|a| "
+             "that would cancel it. They do not change the trajectory.</p>"
+             "<table><tr><th>Seed</th><th>Max Coriolis [m/s²]</th><th>Max centrifugal [m/s²]</th>"
+             "<th>Max cross-heading accel. [m/s²]</th><th>Max lateral force [kN]</th></tr>"
+             + "".join(rows) + "</table>"]
+    for i, r in enumerate(mine):
+        figs = figures_html(_suite_figs(suite, r, ROT_FIGS), "")
+        tag = " (best seed)" if r.key == best_key else ""
+        parts.append(f"<details{' open' if i == 0 else ''}><summary>{html.escape(r.label)}{tag}: "
+                     f"Coriolis/centrifugal, lateral forces, cross-heading acceleration</summary>{figs}</details>")
+    parts.append("</section>")
+    return "".join(parts)
+
+
 def build(watch_note=""):
     runs = finished_runs()
     by = {r.key: r for r in runs}
     done_keys = set(by)
+    suite = {}
     for r in runs:
         try:
             draw_card(r)
         except Exception:
             log(f"card {r.key} failed\n" + traceback.format_exc())
+        try:
+            suite[r.key] = draw_suite(r)
+        except Exception:
+            log(f"suite {r.key} failed\n" + traceback.format_exc())
 
     def group(name, members):
         try:
@@ -504,6 +720,9 @@ def build(watch_note=""):
         parts.append("</section>")
         sections.append("".join(parts))
 
+    sections.append(loads_section(runs, sums, suite))
+    sections.append(rotation_section(runs, sums, suite))
+
     cards = []
     for r in runs:
         p = OUT / "cards" / f"{r.key}.png"
@@ -556,7 +775,7 @@ details { margin:8px 0; } summary { cursor:pointer; font-weight:600; }
 @media (max-width:600px) { .figs, .cards { grid-template-columns:1fr; } }
 </style></head><body><main>
 <header><h1>Chapter 5 results</h1><div class="muted">{{STATUS}}</div>{{FLYING}}
-<nav><a href="#case-a">Case A</a><a href="#case-b">Case B</a><a href="#case-c">Case C</a><a href="#case-d">Case D</a><a href="#cards">Run cards</a></nav></header>
+<nav><a href="#case-a">Case A</a><a href="#case-b">Case B</a><a href="#case-c">Case C</a><a href="#case-d">Case D</a><a href="#loads">q, drag, lift</a><a href="#rotation">Rotating Earth</a><a href="#cards">Run cards</a></nav></header>
 {{BODY}}
 </main></body></html>
 """
