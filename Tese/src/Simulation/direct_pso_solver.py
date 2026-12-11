@@ -129,7 +129,7 @@ def _apply_open_loop_extras(gs, extras, t_ignition, t_burn_end):
     gs.pso_exp_b = extras.get("exp_b")
     gs.pso_tan_theta0 = extras.get("tan_theta0")
     gs.pso_tan_thetaf = extras.get("tan_thetaf")
-    gs.pso_tan_mu = extras.get("tan_mu")
+    gs.pso_tan_eta = extras.get("tan_eta")
     gs.tan_t0 = t_ignition
     gs.tan_tf = t_burn_end
 

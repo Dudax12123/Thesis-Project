@@ -1,20 +1,26 @@
 """
 Linear Tangent Steering Law
 
-Classical linear tangent steering guidance where the tangent of the velocity 
-vector inclination varies linearly with time-to-go.
+The tangent of the commanded thrust pitch, theta = α + γ measured from the local
+horizontal, varies linearly with time-to-go:
 
-The steering law is: tan(α(t) + γ(t)) = a(t_f - t) + b
+    tan(α(t) + γ(t)) = a (t_f - t) + b
 
 where:
-- α(t) is the angle of attack
-- γ(t) is the current flight path angle
-- t_f is the target time (when guidance should end)
-- a, b are coefficients determined from boundary conditions
+- α(t) is the angle of attack and γ(t) the flight-path angle
+- t_f is the planned cutoff
+- a, b are the law's constants, fixed by the boundary conditions
+
+It is the propellant-optimal thrust direction of drag-free flight in a uniform
+gravity field over a flat Earth when the final downrange is free (thesis
+Section 3.4.1, Eq. lts; the bilinear law with c1' = 0).
 
 References:
-- Etkin, B. (1972). Dynamics of Atmospheric Flight
-- Hull, D. G. (1997). Optimal Control Theory for Applications
+- Walter, U. Astronautics, Sect. 6.4.6 "Terminal State Control"
+- Mahajan, B., and Condon, G. L. (2025). AAS 25-844, Eqs. (16)-(22)
+- Hull, D. G. (2011). Optimal Guidance for Quasi-planar Lunar Ascent,
+  J. Optim. Theory Appl. 151, 353-372
+- Perkins, F. M. (1966). Derivation of Linear-Tangent Steering Laws, AD0643209
 """
 
 import sys
@@ -29,13 +35,14 @@ from Auxiliary import constants as c
 # Open-loop form with optimiser-chosen constants (pso_coast, since 2026-09-11)
 # ---------------------------------------------------------------------------
 #
-# This is the form the bibliography gives the law. In the flat-Earth, constant-
-# gravity, no-drag problem the thrust direction that is optimal with the final
-# downrange free satisfies tan(theta) = a*t_go + b, and the two constants are
-# fixed by the TERMINAL boundary conditions of that problem (Perkins 1966, by
-# the Lagrange technique; Bryson & Ho; Chapter 4: "a separate numerical
-# optimisation ... determines the optimal gamma(t) and t_f; the linear or
-# bilinear tangent law then provides the steering history"). The law has no
+# This is the form the bibliography gives the law. Over a flat Earth, in a
+# uniform gravity field and without drag, the velocity costates vary linearly in
+# time, so the optimal thrust direction is the bilinear tangent law; with the
+# final downrange free its downrange multiplier vanishes and tan(theta) =
+# a*t_go + b (Walter Sect. 6.4.6; Mahajan & Condon eqs. 16-22; Hull 2011).
+# The constants are fixed by the boundary conditions, which a separate
+# numerical optimisation satisfies (Walter: the tangent law only supplies the
+# steering of the trajectory that optimisation finds). The law has no
 # targeting content of its own: whatever solves for its constants supplies it.
 # Here that is the swarm, exactly as the exponential law is treated.
 #
@@ -46,20 +53,31 @@ from Auxiliary import constants as c
 # alpha = 0 identically. It is kept only as the fallback for the architectures
 # that supply no constants (apogee_check, direct, segmented waypoints).
 #
-# Two conventions, both measured against the indirect-PMP optimum of the
-# archived results batch before being adopted:
+# Two conventions, both measured against the indirect-PMP optimum before being
+# adopted (2026-09-11) and checked again on the reference extremals (2026-12-11):
 #
 #   Time runs CONTINUOUSLY from the first Stage-2 ignition t0 to the planned
-#   final cutoff tf, through the coast. In the flat-Earth derivation the
-#   costates propagate through a coast exactly as through a burn
-#   (dlambda_vy/dt = -lambda_y in both), so tan(theta) is linear in absolute
-#   time, not in powered time. Fitting the PMP steering: absolute time 0.69-0.84
-#   deg rms, powered-only (re-epoched per arc) 4.4-8.1 deg rms.
+#   final cutoff tf, through the coast. Over a flat Earth the velocity costates
+#   propagate through a coast exactly as through a burn (dlambda_v/dt =
+#   -lambda_r in both), so tan(theta) is linear in absolute time, not in powered
+#   time; Walter Sect. 6.4.6 notes the law stays continuous when the thrust
+#   drops to zero. Over a spherical Earth the gravity gradient acts on the
+#   costates during the coast (Mahajan & Condon eq. 14), so this holds only for
+#   a coast short beside the orbital period. 2026-09-11, on the PMP optimum of
+#   the results batch of the time: absolute time 0.69-0.84 deg rms, powered-only
+#   (re-epoched per arc) 4.4-8.1 deg rms. 2026-12-11, on the three reference
+#   extremals (coasts 1 840-3 090 s), the first burn's pitch: linear law fitted
+#   to that burn alone 0.31-0.38 deg rms; continuous linear over both burns
+#   0.77-1.32 deg; continuous bilinear 0.24-0.27 deg (eta 0.75-0.81). With a
+#   long coast the linear law spreads its pitch change over the coast too, and
+#   the bilinear law's curvature is what puts it back inside the first burn
+#   (thesis Section 3.4.1).
 #
 #   Pitch is measured from the LOCAL horizontal, theta = alpha + gamma, as in
-#   Chapter 4's equation. The flat-Earth derivation measures it from a fixed
-#   horizontal; on the archived PMP optimum the two frames fit comparably
-#   (linear 0.84 vs 0.69 deg, bilinear 0.03 vs 0.17 deg), so the chapter's frame
+#   thesis Section 3.4.1 and as Hull 2011 flies the flat-body law over a
+#   spherical body. The flat-Earth derivation measures it from a fixed
+#   horizontal; on the PMP optimum of 2026-09-11 the two frames fit comparably
+#   (linear 0.84 vs 0.69 deg, bilinear 0.03 vs 0.17 deg), so the thesis's frame
 #   is kept.
 #
 # Parametrised by the pitch at the two ends of the span rather than by (a, b),
@@ -98,7 +116,7 @@ def open_loop_alpha(t, t0, tf, gamma, theta0, thetaf):
 
 
 def open_loop_coefficients(T, theta0, thetaf):
-    """Chapter-4 form ``[a, b]`` of tan(alpha + gamma) = a*t_go + b over a span T."""
+    """Thesis Eq. lts form ``[a, b]`` of tan(alpha + gamma) = a*t_go + b over a span T."""
     return [(np.tan(theta0) - np.tan(thetaf)) / T, float(np.tan(thetaf))]
 
 

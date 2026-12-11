@@ -3,7 +3,7 @@
 The bibliographic form: tan(theta) linear (or bilinear) in time, constants fixed
 by an outer solve -- here the swarm -- over the span from the first Stage-2
 ignition to the planned final cutoff, continuous through the coast, pitch from
-the local horizontal (theta = alpha + gamma, Chapter 4's frame).
+the local horizontal (theta = alpha + gamma, thesis Section 3.4.1).
 """
 import sys
 from pathlib import Path
@@ -46,7 +46,7 @@ class TestLinearForm:
         assert lts.open_loop_tan_pitch(1.2, TH0, THF) == pytest.approx(THF)
 
     def test_equals_chapter_form_in_t_go(self):
-        """tan(alpha + gamma) = a*t_go + b, t_go = tf - t (Chapter 4, Eq. lts)."""
+        """tan(alpha + gamma) = a*t_go + b, t_go = tf - t (thesis Eq. lts)."""
         T = TF - T0
         a, b = lts.open_loop_coefficients(T, TH0, THF)
         for tau in (0.0, 100.0, 275.0, T):
@@ -66,31 +66,31 @@ class TestBilinearForm:
             assert bts.open_loop_tan_pitch(s, TH0, THF, 0.5) == pytest.approx(
                 lts.open_loop_tan_pitch(s, TH0, THF))
 
-    @pytest.mark.parametrize("mu", [0.1, 0.3, 0.7, 0.9])
-    def test_endpoints(self, mu):
-        assert bts.open_loop_tan_pitch(0.0, TH0, THF, mu) == pytest.approx(TH0)
-        assert bts.open_loop_tan_pitch(1.0, TH0, THF, mu) == pytest.approx(THF)
+    @pytest.mark.parametrize("eta", [0.1, 0.3, 0.7, 0.9])
+    def test_endpoints(self, eta):
+        assert bts.open_loop_tan_pitch(0.0, TH0, THF, eta) == pytest.approx(TH0)
+        assert bts.open_loop_tan_pitch(1.0, TH0, THF, eta) == pytest.approx(THF)
 
-    @pytest.mark.parametrize("mu", [0.1, 0.25, 0.8, 0.9])
-    def test_mu_is_the_mid_span_fraction(self, mu):
-        y = np.tan(bts.open_loop_tan_pitch(0.5, TH0, THF, mu))
+    @pytest.mark.parametrize("eta", [0.1, 0.25, 0.8, 0.9])
+    def test_eta_is_the_mid_span_fraction(self, eta):
+        y = np.tan(bts.open_loop_tan_pitch(0.5, TH0, THF, eta))
         frac = (y - np.tan(TH0)) / (np.tan(THF) - np.tan(TH0))
-        assert frac == pytest.approx(mu)
+        assert frac == pytest.approx(eta)
 
     def test_denominator_never_vanishes_inside_bounds(self):
-        for mu in np.linspace(sim_params.PSO_COAST_BTS_MID_LB,
+        for eta in np.linspace(sim_params.PSO_COAST_BTS_MID_LB,
                               sim_params.PSO_COAST_BTS_MID_UB, 33):
-            k = bts.midpoint_to_kappa(mu)
+            k = bts.midpoint_to_kappa(eta)
             assert np.all(1.0 + k * np.linspace(0.0, 1.0, 101) > 0.0)
 
-    @pytest.mark.parametrize("mu", [0.2, 0.5, 0.85])
-    def test_equals_chapter_form_in_t_go(self, mu):
-        """tan(alpha + gamma) = (c1 t_go + c2)/(c1' t_go + c2') (Chapter 4, Eq. bts)."""
+    @pytest.mark.parametrize("eta", [0.2, 0.5, 0.85])
+    def test_equals_chapter_form_in_t_go(self, eta):
+        """tan(alpha + gamma) = (c1 t_go + c2)/(c1' t_go + c2') (thesis Eq. bts)."""
         T = TF - T0
-        c1, c2, c1p, c2p = bts.open_loop_coefficients(T, TH0, THF, mu)
+        c1, c2, c1p, c2p = bts.open_loop_coefficients(T, TH0, THF, eta)
         assert c2p == 1.0
         for tau in (0.0, 80.0, 300.0, T):
-            pitch = bts.open_loop_tan_pitch(1.0 - tau / T, TH0, THF, mu)
+            pitch = bts.open_loop_tan_pitch(1.0 - tau / T, TH0, THF, eta)
             assert np.tan(pitch) == pytest.approx((c1 * tau + c2) / (c1p * tau + c2p))
 
 
@@ -98,10 +98,10 @@ class TestBilinearForm:
 # The pso_coast dispatcher
 # ---------------------------------------------------------------------------
 
-def _gs(mode, mu=None):
+def _gs(mode, eta=None):
     gs = pcs.GuidanceState()
     gs.mode_override = mode
-    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_mu = TH0, THF, mu
+    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_eta = TH0, THF, eta
     gs.tan_t0, gs.tan_tf = T0, TF
     return gs
 
@@ -116,7 +116,7 @@ class TestDispatcher:
         assert gs.tgo_log == []
 
     def test_bilinear_flies_the_law(self):
-        gs = _gs("bilinear_tangent", mu=0.7)
+        gs = _gs("bilinear_tangent", eta=0.7)
         t = 420.0
         alpha = pcs._compute_alpha_stage2(t, STATE, r.F_THRUST_2, r.ISP_2, gs)
         assert alpha == pytest.approx(
@@ -164,7 +164,7 @@ class TestDecisionVector:
         assert (lb[6], ub[6]) == (sim_params.PSO_COAST_BTS_MID_LB,
                                   sim_params.PSO_COAST_BTS_MID_UB)
         *_, extras = pcs._unpack_coast_x([300.0, 80.0, 50.0, 1.55, TH0, THF, 0.6])
-        assert extras == {"tan_theta0": TH0, "tan_thetaf": THF, "tan_mu": 0.6}
+        assert extras == {"tan_theta0": TH0, "tan_thetaf": THF, "tan_eta": 0.6}
 
     def test_other_modes_unchanged(self, monkeypatch):
         monkeypatch.setattr(sim_params, "GUIDANCE_MODE", "gravity_turn")

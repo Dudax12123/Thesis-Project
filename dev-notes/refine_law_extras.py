@@ -1,7 +1,7 @@
 """The references' refinement (dev-notes/pmp_swarm_polish.py) applied to a pso_coast law case.
 
 Copy of ea-review-r33/scripts/refine_law_s2aero.py (2026-10-30) that carries the law's extra
-decision variables (cpr theta_dot; tangent theta0/thetaf/mu; exp_shooting a, b) unchanged from the
+decision variables (cpr theta_dot; tangent theta0/thetaf/eta; exp_shooting a, b) unchanged from the
 start archive, so every pso_coast law can be refined, not only gravity_turn / peg_new / apollo.
 
 Same recipe, same settings, with the costates removed:
@@ -74,7 +74,7 @@ def fly(x):
         dtc, dtr, cs, gp, cpr_theta_dot=extras.get("cpr_theta_dot"),
         exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
         tan_theta0=extras.get("tan_theta0"), tan_thetaf=extras.get("tan_thetaf"),
-        tan_mu=extras.get("tan_mu"))
+        tan_eta=extras.get("tan_eta"))
 
 
 def x_from(u, gp):

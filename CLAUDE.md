@@ -342,7 +342,7 @@ Two consequences:
 **The tangent laws are open-loop under `pso_coast` since 2026-09-11**, in the form the
 bibliography gives them: `tan θ` linear (`linear_tangent`) or a ratio of linear functions
 (`bilinear_tangent`) in time, with the constants chosen by the swarm (`θ0`, `θf`, plus the
-mid-span fraction `μ` for bilinear, appended to the decision vector) rather than derived from the
+mid-span fraction `η` for bilinear, appended to the decision vector) rather than derived from the
 current γ. The old closed-loop form matched `tan θ = tan γ_now` with the terminal pitch pinned at
 zero, which leaves nothing to target and returns α ≡ 0 on refresh; it survives only as the
 fallback for architectures that supply no constants (`apogee_check`, `direct`, segmented). Two

@@ -922,17 +922,18 @@ PSO_COAST_EXP_A_UB = 1.6
 PSO_COAST_EXP_B_LB = -0.05   # exp_shooting b (pitch decay rate [1/s])
 PSO_COAST_EXP_B_UB = 0.005
 #   linear_tangent   -> + theta0, thetaf       (open-loop tangent law, tan θ linear
-#   bilinear_tangent -> + theta0, thetaf, mu    in time; bilinear adds curvature)
+#   bilinear_tangent -> + theta0, thetaf, eta   in time; bilinear adds curvature)
 # θ = α + γ is the commanded pitch from the local horizontal at the first
 # Stage-2 ignition (theta0) and at the planned final cutoff (thetaf); the law
 # runs in continuous time between them, THROUGH the coast, and is not re-epoched
-# per arc. mu is the fraction of the change in tan θ completed at mid-span
-# (0.5 = linear). See Guidance/linear_tangent_steering.py for the derivation and
-# the measurements behind both conventions. Under pso_coast these replace the
-# closed-loop t_go form entirely, so GUIDANCE_COEFFICIENTS_FIXED,
-# GUIDANCE_UPDATE_RATE, TGO_ESTIMATOR and GUIDANCE_TGO_USE_PSO_PLAN no longer
-# reach either tangent law there (they still do under apogee_check / direct /
-# segmented, which keep the closed-loop fallback).
+# per arc. eta is the fraction of the change in tan θ completed at mid-span
+# (0.5 = linear; thesis Eq. tangent_openloop). See
+# Guidance/linear_tangent_steering.py for the derivation and the measurements
+# behind both conventions. Under pso_coast these replace the closed-loop t_go
+# form entirely, so GUIDANCE_COEFFICIENTS_FIXED, GUIDANCE_UPDATE_RATE,
+# TGO_ESTIMATOR and GUIDANCE_TGO_USE_PSO_PLAN no longer reach either tangent law
+# there (they still do under apogee_check / segmented, and under direct unless
+# DIRECT_OPEN_LOOP_CONSTANTS, which keep the closed-loop fallback).
 # Bounds from the archived batch, pitch from the local horizontal: at ignition
 # +0.2..+26.3 deg (steep kicks reach ~63 deg), at cutoff -14.9..+6.9 deg; the
 # PMP optimum runs +26.3 -> -14.9 deg. Margins of ~20 deg either side.
@@ -940,8 +941,12 @@ PSO_COAST_TAN_THETA0_LB_DEG = -20.0   # [deg] pitch at first Stage-2 ignition
 PSO_COAST_TAN_THETA0_UB_DEG = 70.0
 PSO_COAST_TAN_THETAF_LB_DEG = -40.0   # [deg] pitch at planned final cutoff
 PSO_COAST_TAN_THETAF_UB_DEG = 30.0
-PSO_COAST_BTS_MID_LB = 0.1            # bilinear mid-span fraction mu (0.5 = linear)
-PSO_COAST_BTS_MID_UB = 0.9
+PSO_COAST_BTS_MID_LB = 0.1            # bilinear mid-span fraction eta (0.5 = linear)
+PSO_COAST_BTS_MID_UB = 0.9            # The Chapter 6 matrix (BASELINE) flies this default.
+                                      # The Chapter 5 suite (BASELINE_CH5) and thesis Table
+                                      # search_bounds use 0.97 (k = 31, 2026-12-05): with
+                                      # a long coast arc 1 makes nearly the whole pitch
+                                      # change (A_bilinear_tangent: eta = 0.94).
 
 # -------------- Local refinement of a pso_coast result --------------
 # COAST_REFINE -- after the swarm, a Nelder-Mead on the same objective from the swarm's
@@ -1019,7 +1024,7 @@ DIRECT_LAW_TERMINATED_CUTOFF = False
 #   True  : for linear_tangent, bilinear_tangent, cpr and exp_shooting the law's own
 #           constants join the decision vector, exactly as under pso_coast (same
 #           PSO_COAST_* bounds): linear_tangent [theta0, thetaf], bilinear_tangent
-#           [theta0, thetaf, mu], cpr [theta_dot], exp_shooting [a, b]. The tangent
+#           [theta0, thetaf, eta], cpr [theta_dot], exp_shooting [a, b]. The tangent
 #           span runs from ignition to the burn end. Needs DIRECT_OPTIMIZER = "pso"
 #           (a grid cannot carry 3-5 variables). INERT for every other law.
 DIRECT_OPEN_LOOP_CONSTANTS = False

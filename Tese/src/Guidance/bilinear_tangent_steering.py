@@ -1,23 +1,32 @@
 """
 Bilinear Tangent Steering Law
 
-Advanced steering guidance where the tangent of the velocity vector inclination
-varies as a ratio of two linear functions of time-to-go.
+The tangent of the commanded thrust pitch, theta = α + γ measured from the local
+horizontal, is a ratio of two linear functions of time-to-go:
 
-The steering law is: tan(α(t) + γ(t)) = [c1*(t_f - t) + c2] / [c1'*(t_f - t) + c2']
+    tan(α(t) + γ(t)) = [c1 (t_f - t) + c2] / [c1' (t_f - t) + c2']
 
 where:
-- α(t) is the angle of attack
-- γ(t) is the current flight path angle
-- t_f is the target time (when guidance should end)
-- c1, c2, c1', c2' are coefficients determined from boundary conditions
+- α(t) is the angle of attack and γ(t) the flight-path angle
+- t_f is the planned cutoff
+- c1, c2, c1', c2' are the law's constants, fixed by the boundary conditions
 
-This formulation provides more flexibility than linear tangent steering by allowing
-control over both the value and rate of change at boundary conditions.
+It is the propellant-optimal thrust direction of drag-free flight in a uniform
+gravity field over a flat Earth. c1' is proportional to the downrange costate:
+with the final downrange free it vanishes and the law is the linear tangent law
+(thesis Section 3.4.1, Eqs. bts and lts). This mission's downrange is free, so
+the law is flown for the curvature its third constant adds: running in
+continuous time through a long coast, it lets the pitch change fall within the
+first burn (see linear_tangent_steering for the measurements).
 
 References:
-- Hull, D. G. (1997). Optimal Control Theory for Applications
-- Lu, P. (1993). Inverse Dynamics Approach to Trajectory Optimization
+- Walter, U. Astronautics, Sect. 6.4.6 "Terminal State Control"
+- Mahajan, B., and Condon, G. L. (2025). AAS 25-844, Eqs. (21)-(22)
+- Hull, D. G. (2011). Optimal Guidance for Quasi-planar Lunar Ascent,
+  J. Optim. Theory Appl. 151, 353-372
+- Federici, L., Zavoli, A., Colasurdo, G., Mancini, L., and Neri, A. (2019).
+  Integrated Optimization of Ascent Trajectory and SRM Design of Multistage
+  Launch Vehicles, AAS 19-424 (arXiv 1910.03268), Sect. 2.4.4
 """
 
 import sys
@@ -34,14 +43,16 @@ from Auxiliary import constants as c
 #
 # The bibliographic form of the law: the flat-Earth optimal thrust direction
 # with the final downrange constrained, tan(theta) = (c1 t_go + c2)/(c1' t_go
-# + c2'), its constants fixed by the terminal boundary conditions. Federici,
-# Zavoli & Colasurdo (arXiv 1910.03268) fly it with the three free constants
-# expressed through the initial and final angles and a curvature measure,
-# chosen by the optimiser; that is what is done here. See
-# linear_tangent_steering for the two conventions (continuous time from first
-# ignition to planned final cutoff; pitch from the local horizontal) and the
-# measurements behind them. On the archived indirect-PMP optimum this form, in
-# these conventions, fits the optimal steering to 0.03 deg rms.
+# + c2'), its constants fixed by the terminal boundary conditions. Federici et
+# al. (AAS 19-424, Sect. 2.4.4, Eqs. 17-18) fly it on a third stage with the
+# three constants expressed through the initial and final flight-path angles
+# and a curvature exponent chosen by the optimiser (zero gives the linear law);
+# here the end angles are pitch angles and the curvature measure is the
+# mid-span fraction eta. See linear_tangent_steering for the two conventions
+# (continuous time from first ignition to planned final cutoff; pitch from the
+# local horizontal) and the measurements behind them: on the PMP optimum of
+# 2026-09-11 this form fitted the optimal steering to 0.03 deg rms, and on the
+# reference extremals of 2026-12-11 it fits their first burn to 0.24-0.27 deg.
 #
 # It replaces, for pso_coast, the legacy routine below, whose initial condition
 # was a 0.7/0.3 blend of the current and a geometric target flight-path angle
@@ -56,30 +67,30 @@ from Auxiliary import constants as c
 #
 # a ratio of two linear functions of time, i.e. exactly the bilinear law. The
 # curvature k is set through the fraction of the total change in tan(theta)
-# completed at mid-span, mu = s(1/2) in (0, 1): k = (2 mu - 1)/(1 - mu). mu = 1/2
-# gives k = 0 and the linear tangent law, which is therefore nested at the
-# centre of the bounds rather than at an edge, and 1 + k sigma > 0 on [0, 1]
-# for every mu in (0, 1).
+# completed at mid-span, eta = s(1/2) in (0, 1): k = (2 eta - 1)/(1 - eta) (thesis
+# Eq. tangent_openloop). eta = 1/2 gives k = 0 and the linear tangent law, which
+# is therefore nested inside the bounds rather than at an edge, and
+# 1 + k sigma > 0 on [0, 1] for every eta in (0, 1).
 
-def midpoint_to_kappa(mu):
-    """Curvature k of the bilinear shape from its mid-span fraction ``mu``."""
-    mu = float(mu)
-    return (2.0 * mu - 1.0) / (1.0 - mu)
+def midpoint_to_kappa(eta):
+    """Curvature k of the bilinear shape from its mid-span fraction ``eta``."""
+    eta = float(eta)
+    return (2.0 * eta - 1.0) / (1.0 - eta)
 
 
-def open_loop_tan_pitch(sigma, theta0, thetaf, mu):
+def open_loop_tan_pitch(sigma, theta0, thetaf, eta):
     """Commanded pitch from the local horizontal at normalised time ``sigma``.
 
     ``sigma`` is clamped to [0, 1]: past the planned cutoff the law holds its
     terminal value.
     """
     sigma = min(max(float(sigma), 0.0), 1.0)
-    k = midpoint_to_kappa(mu)
+    k = midpoint_to_kappa(eta)
     shape = (1.0 + k) * sigma / (1.0 + k * sigma)
     return float(np.arctan(np.tan(theta0) + (np.tan(thetaf) - np.tan(theta0)) * shape))
 
 
-def open_loop_alpha(t, t0, tf, gamma, theta0, thetaf, mu):
+def open_loop_alpha(t, t0, tf, gamma, theta0, thetaf, eta):
     """Angle of attack of the open-loop bilinear tangent law.
 
     Parameters
@@ -90,16 +101,16 @@ def open_loop_alpha(t, t0, tf, gamma, theta0, thetaf, mu):
     gamma  : float  current flight-path angle [rad]
     theta0 : float  commanded pitch at t0 [rad]
     thetaf : float  commanded pitch at tf [rad]
-    mu     : float  mid-span fraction of the change in tan(theta), (0, 1)
+    eta    : float  mid-span fraction of the change in tan(theta), (0, 1)
     """
     sigma = (t - t0) / (tf - t0) if tf > t0 else 0.0
-    return open_loop_tan_pitch(sigma, theta0, thetaf, mu) - gamma
+    return open_loop_tan_pitch(sigma, theta0, thetaf, eta) - gamma
 
 
-def open_loop_coefficients(T, theta0, thetaf, mu):
-    """Chapter-4 form ``[c1, c2, c1', c2']`` of
+def open_loop_coefficients(T, theta0, thetaf, eta):
+    """Thesis Eq. bts form ``[c1, c2, c1', c2']`` of
     tan(alpha + gamma) = (c1 t_go + c2)/(c1' t_go + c2') over a span T, c2' = 1."""
-    k = midpoint_to_kappa(mu)
+    k = midpoint_to_kappa(eta)
     p, pf = np.tan(theta0), np.tan(thetaf)
     delta = pf - p
     c2 = float(pf)

@@ -1049,4 +1049,9 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   - **Resolved 2026-12-11 (user):** (1)-(3) applied as agreed, Overleaf `620454c`: flat Earth / uniform gravity,
     c1' = 0 cited to Ulrich + mahajan2025peg + hull2011, and a new paragraph on continuous time and the bilinear law's
     role. (4) goes to the results discussion (user: feasibility of these laws in the first stage). The Ch 6 point is
-    dropped: Chapter 6 will be rewritten. Code-doc items still open.
+    dropped: Chapter 6 will be rewritten. Code-doc items done 2026-12-11 (uncommitted): both module
+    docstrings rewritten with the checked sources (Walter, Mahajan & Condon, Hull 2011, Perkins; Federici et al.
+    corrected to AAS 19-424, five authors, flight-path end angles); mu -> eta everywhere (`pso_tan_eta`,
+    extras key `tan_eta`, `run_pso_coast_trajectory(tan_eta=)`, tests, two dev-notes scripts; archives store only
+    the decision vector, so nothing archived changes); the 0.9 default is kept, since the Ch 6 BASELINE flies it,
+    and documented beside BASELINE_CH5's 0.97. 443 passed, 22 skipped.

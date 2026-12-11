@@ -483,7 +483,7 @@ class Case:
                 dtc, dtr, cs, gp, cpr_theta_dot=extras.get("cpr_theta_dot"),
                 exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
                 tan_theta0=extras.get("tan_theta0"), tan_thetaf=extras.get("tan_thetaf"),
-                tan_mu=extras.get("tan_mu"))
+                tan_eta=extras.get("tan_eta"))
             return float(pcs.compute_coast_objective(result)), result
         if self.arch == "direct":
             result = dps.run_pso_direct_trajectory(*x)

@@ -211,7 +211,7 @@ class GuidanceState:
     # the coast, so none of these is touched by restart_for_new_burn.
     pso_tan_theta0: Optional[float] = None
     pso_tan_thetaf: Optional[float] = None
-    pso_tan_mu: Optional[float] = None
+    pso_tan_eta: Optional[float] = None
     tan_t0: Optional[float] = None
     tan_tf: Optional[float] = None
 
@@ -562,7 +562,7 @@ def _compute_alpha_stage2(t, state, F_T, Isp, gs):
             else:
                 alpha = bts_guidance.open_loop_alpha(
                     t, gs.tan_t0, gs.tan_tf, gamma,
-                    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_mu)
+                    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_eta)
 
         elif mode == "gravity_turn":
             alpha = (0.0 if gs.gt_hold_theta is None else
@@ -901,7 +901,7 @@ def _gt_hold_pitch(state_at_ign, gt_kick2):
 
 def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
                               cpr_theta_dot=None, exp_a=None, exp_b=None,
-                              tan_theta0=None, tan_thetaf=None, tan_mu=None,
+                              tan_theta0=None, tan_thetaf=None, tan_eta=None,
                               gt_kick2=None, verbose=False):
     """
     Simulate a thrust–coast–thrust Stage-2 trajectory for one PSO particle.
@@ -980,7 +980,7 @@ def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
     gs.pso_exp_b = exp_b
     # linear/bilinear tangent: open-loop constants over first ignition ->
     # planned final cutoff (coast included when the arcs below include one).
-    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_mu = tan_theta0, tan_thetaf, tan_mu
+    gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_eta = tan_theta0, tan_thetaf, tan_eta
     gs.tan_t0 = t_ignition
     gs.tan_tf = t_ignition + T_burn_total + (delta_tc if delta_tc > 0.01 else 0.0)
     gs.gt_hold_theta = _gt_hold_pitch(state_at_ign, gt_kick2)
@@ -1163,7 +1163,7 @@ def _fly_coast_x(x):
         exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
         tan_theta0=extras.get("tan_theta0"),
         tan_thetaf=extras.get("tan_thetaf"),
-        tan_mu=extras.get("tan_mu"),
+        tan_eta=extras.get("tan_eta"),
         gt_kick2=extras.get("gt_kick2"))
 
 
@@ -1245,7 +1245,7 @@ def _unpack_coast_x(x):
         extras["tan_theta0"] = float(x[4])
         extras["tan_thetaf"] = float(x[5])
         if mode == "bilinear_tangent" and len(x) >= 7:
-            extras["tan_mu"] = float(x[6])
+            extras["tan_eta"] = float(x[6])
     return delta_tc, delta_tr_pct, coast_start_pct, gamma_p, extras
 
 
@@ -1540,7 +1540,7 @@ def run_pso_coast_full(optimal_params, verbose=True):
     # law the swarm scored.
     gs_full.pso_tan_theta0 = _extras.get("tan_theta0")
     gs_full.pso_tan_thetaf = _extras.get("tan_thetaf")
-    gs_full.pso_tan_mu     = _extras.get("tan_mu")
+    gs_full.pso_tan_eta    = _extras.get("tan_eta")
     gs_full.tan_t0 = t_ignition
     gs_full.tan_tf = t_ignition + T_burn_total + (delta_tc if delta_tc > 0.01 else 0.0)
     gs_full.gt_hold_theta = _gt_hold_pitch(state_at_ign, _extras.get("gt_kick2"))
@@ -1777,6 +1777,6 @@ def _print_coast_solution(x, J_prime):
     if "tan_theta0" in extras:
         print(f"  tangent θ0, θf   = {np.rad2deg(extras['tan_theta0']):+.3f}°, "
               f"{np.rad2deg(extras['tan_thetaf']):+.3f}°  (pitch from local horizontal)")
-        if "tan_mu" in extras:
-            print(f"  bilinear mid-span fraction μ = {extras['tan_mu']:.4f}  (0.5 = linear)")
+        if "tan_eta" in extras:
+            print(f"  bilinear mid-span fraction η = {extras['tan_eta']:.4f}  (0.5 = linear)")
     print(f"  J'               = {J_prime:.4f}")

@@ -655,7 +655,7 @@ BASELINE_CH5 = {
     "SLSQP_MAX_ITER": 1000,
     # Bilinear mid-span fraction up to 0.97 (k = 31; user, 2026-12-05). With a long coast
     # the mid-span falls in it and arc 1 makes nearly the whole pitch change: at 0.9 the
-    # A_bilinear_tangent polish sat on the bound, at 0.97 it converges at mu = 0.941 (+2 kg).
+    # A_bilinear_tangent polish sat on the bound, at 0.97 it converges at eta = 0.941 (+2 kg).
     "PSO_COAST_BTS_MID_UB": 0.97,
     # CPR pitch rate down to 0.001 deg/s (user, 2026-12-06; the config default, which the
     # Chapter 6 matrix flies, stays 0.02). A_cpr's polish ended on 0.02 deg/s; with
