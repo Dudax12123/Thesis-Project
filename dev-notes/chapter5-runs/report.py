@@ -3,12 +3,18 @@
     report.py            build once from the archives finished so far
     report.py --watch    rebuild whenever a run finishes; exits after the launcher has gone
 
-Output: Tese/src/Output_Plots/chapter5_report/chapter5_results.html, with its figures beside it.
-CH5_BATCH=1 rebuilds the first batch's report, in the ..._batch1_20261210 folders (see BATCHES).
-(cards/ and groups/). Every figure comes from the project's plot library: the run card
+Output: Tese/src/Output_Plots/chapter5_report/chapter5_results.html, with its figures beside it
+(cards/ and groups/). CH5_BATCH=1 rebuilds the first batch's report, in the ..._batch1_20261210
+folders (see BATCHES). Every figure comes from the project's plot library: the run card
 (Plots/results_figures/run_card) for each run, and the Archive/compare overlays (trajectory,
 angles, losses, propellant, swarm convergence) for each group: Case A, Case B, the best seed of
-each C law, Case D against C_gravity_turn, and the seeds of every C and D case.
+each C law, D1 and D2 against C_gravity_turn, D3 against B_gravity_turn (batch 2), and the
+seeds of every C and D case.
+
+Batch 2 (2026-12-11) differs in its decision vectors: the kick's lower bound is 1.45 rad; a
+steered first stage (C) flies no kick, so its gamma_p is pinned at pi/2 and C_cpr gains its
+initial pitch theta_0; D2 has its own box; D3 is B_gravity_turn's direct swarm plus delta_2,
+the second pitch-over at Stage-2 ignition.
 
 The plot code is imported from the frozen worktree the batch runs from, so it is the code
 that flew the runs. The page reloads itself every five minutes.
@@ -60,37 +66,82 @@ LAWS = ["gravity_turn", "cpr", "linear_tangent", "bilinear_tangent", "exp_shooti
 A = ["A_" + l for l in LAWS + ["apollo", "peg_new"]]
 B = ["B_" + l for l in LAWS + ["apollo", "peg_new"]]
 C = ["C_" + l for l in LAWS]
-D = ["D1_rotation", "D2_no_atmosphere"]
+D_MODEL = ["D1_rotation", "D2_no_atmosphere"]       # the model study on C_gravity_turn
+D3 = "D3_stage2_pitchover"                           # batch 2: B_gravity_turn plus a second pitch-over
+D = D_MODEL + ([D3] if BATCH == "2" else [])
 SEEDS = [1, 2, 3, 4, 42]
-GRID = {"B_gravity_turn": [(1.5, 1.57), (50.0, 100.0)], "B_apollo": [(1.5, 1.57), (50.0, 100.0)],
-        "B_peg_new": [(1.5, 1.57)]}
+N_RUNS = len(A) + len(B) + len(SEEDS) * (len(C) + len(D))   # 49 in batch 1, 54 in batch 2
+# The grid's kick range (DIRECT_GRID_GAMMA_P_BOUNDS): 1.45 rad from batch 2, where the kick is held.
+_GP = (1.5, 1.57) if BATCH == "1" else (1.45, 1.57)
+GRID = {"B_gravity_turn": [_GP, (50.0, 100.0)], "B_apollo": [_GP, (50.0, 100.0)], "B_peg_new": [_GP]}
 CONST = {"gravity_turn": [], "cpr": ["rate"], "linear_tangent": ["θi", "θf"],
          "bilinear_tangent": ["θi", "θf", "η"], "exp_shooting": ["a", "b"], "apollo": [], "peg_new": []}
+# Case C's first-stage constants. From batch 2 a steered first stage flies no kick (gamma_p pinned
+# at pi/2), and cpr gains its initial pitch: c1 = [theta_0, theta_dot].
+CONST_C = dict(CONST, cpr=["θ0", "rate"]) if BATCH == "2" else CONST
+# Trajectories per swarm: A, B and D3 (direct, coast) at 250 x 1000; C, D1 and D2 (PMP) at 750 x 1500.
 SWARM_TRAJ = {"AB": 250 * 1001, "CD": 750 * 1501}
-FINDINGS = {
-    "B_gravity_turn": "Finding (T95): two variables for three insertion conditions; the search meets altitude "
-                      "and speed and misses γ. Not an orbit. A circularisation burn is open (thesis coordinator).",
-    "B_cpr": "Finding (T91): the law never pitches below the horizon, so the burn ends still climbing. "
-             "Orbit, but not the 280 km circle. A circularisation burn is open (thesis coordinator). "
-             "The pitch rate sits on its 1°/s bound: the pitch reaches the horizon 28.5 s after Stage-2 "
-             "ignition and the law's clamp holds it there for 243 of the 272 s burn. The clamp is removed from "
-             "the law since 2026-12-10 (T105); A_cpr, B_cpr and C_cpr are to be re-flown.",
-    "A_apollo": "Flag (T100): 13.6 m low against its 10 m tolerance. No swarm particle met it and SLSQP stalled "
-                "at -16 m, so the swarm point is kept. Circular at 279.986 km; the trim closes it for 0.1 kg.",
-}
-BOUND_NOTE = "{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101). {why}"
-_PITCH_FIRST = ("Finding: the law commands its own pitch from the kick on, well below the velocity, so the thrust "
-                "starts 16–28° below it; a lower γp would do part of that turn inside the instantaneous kick, which "
-                "costs nothing. Reported as is; Case C is not re-flown.")
-BOUND_WHY = {
-    "C_linear_tangent": _PITCH_FIRST,
-    "C_bilinear_tangent": _PITCH_FIRST,
-    "C_exp_shooting": _PITCH_FIRST,
-    "C_cpr": ("Finding: the law starts its pitch at γp and wants a bigger kick to start its pitch-over sooner, a turn "
-              "the instantaneous kick gives for free. Reported as is; Case C is not re-flown."),
-    "D2_no_atmosphere": ("Without drag the gravity turn wants a flatter take-off (T99). D2 re-fly planned with a "
-                         "wider kick range, not run."),
-}
+if BATCH == "1":
+    FINDINGS = {
+        "B_gravity_turn": "Finding (T95): two variables for three insertion conditions; the search meets altitude "
+                          "and speed and misses γ. Not an orbit. A circularisation burn is open (thesis coordinator).",
+        "B_cpr": "Finding (T91): the law never pitches below the horizon, so the burn ends still climbing. "
+                 "Orbit, but not the 280 km circle. A circularisation burn is open (thesis coordinator). "
+                 "The pitch rate sits on its 1°/s bound: the pitch reaches the horizon 28.5 s after Stage-2 "
+                 "ignition and the law's clamp holds it there for 243 of the 272 s burn. The clamp is removed from "
+                 "the law since 2026-12-10 (T105); A_cpr, B_cpr and C_cpr are to be re-flown.",
+        "A_apollo": "Flag (T100): 13.6 m low against its 10 m tolerance. No swarm particle met it and SLSQP stalled "
+                    "at -16 m, so the swarm point is kept. Circular at 279.986 km; the trim closes it for 0.1 kg.",
+    }
+else:
+    FINDINGS = {
+        "B_gravity_turn": "Finding (T95): with α = 0 in Stage 2 the turn rate vanishes as the speed nears circular, "
+                          "so the kick alone sets where the gravity turn levels off: near 200 km (199.8 km, "
+                          "measured 2026-12-10). At 280 km it reaches circular speed still climbing. Not an orbit. "
+                          "D3 adds a second pitch-over at Stage-2 ignition (Case D).",
+    }
+# A seed whose kick ends on a bound of its box. Batch 1: the lower bound only, for the reasons below.
+if BATCH == "1":
+    BOUND_SIDES = ("lower",)
+    BOUND_NOTE = "{case}: seeds {seeds} end on the kick's lower bound, γp = 1.5 rad = 85.94° (flag T101). {why}"
+    _PITCH_FIRST = ("Finding: the law commands its own pitch from the kick on, well below the velocity, so the thrust "
+                    "starts 16–28° below it; a lower γp would do part of that turn inside the instantaneous kick, "
+                    "which costs nothing. Reported as is; Case C is not re-flown.")
+    BOUND_WHY = {
+        ("C_linear_tangent", "lower"): _PITCH_FIRST,
+        ("C_bilinear_tangent", "lower"): _PITCH_FIRST,
+        ("C_exp_shooting", "lower"): _PITCH_FIRST,
+        ("C_cpr", "lower"): ("Finding: the law starts its pitch at γp and wants a bigger kick to start its pitch-over "
+                             "sooner, a turn the instantaneous kick gives for free. Reported as is; Case C is not "
+                             "re-flown."),
+        ("D2_no_atmosphere", "lower"): ("Without drag the gravity turn wants a flatter take-off (T99). D2 re-fly "
+                                        "planned with a wider kick range, not run."),
+    }
+else:
+    BOUND_SIDES = ("lower", "upper")
+    BOUND_NOTE = "{case}: seeds {seeds} end on the kick's {side} bound, γp = {val:.3f} rad = {deg:.2f}°. {why}"
+    BOUND_WHY = {
+        ("D2_no_atmosphere", "upper"): ("Set on purpose (batch-2 plan): D2's upper limit, 1.45 rad held, shuts out "
+                                        "the short-coast family (1.4596 rad held) that held three of batch 1's five "
+                                        "seeds. Its lower limit, 1.35 rad, sits just under the held pitch below "
+                                        "which Stage 1 hits the ground in vacuum (about 1.358 rad)."),
+    }
+D3_NOTE = ("D3 is B_gravity_turn with a second pitch-over at Stage-2 ignition: the thrust is held at the flight-path "
+           "angle at ignition plus δ2 (δ2 from −45° to 0°) until the flight path turns onto it, then α = 0. Stage 2 "
+           "pushes at about 1 g at 3.2 km/s, so the path closes on the held pitch with a time constant of 185–330 s "
+           "against a 273 s burn: a large pitch-down is held for the whole burn, a constant-pitch burn rather than a "
+           "gravity turn. Measured beforehand: δ2 ≈ −30.5° levels at 280 km with 17 937 kg left (flag T95).")
+if BATCH == "1":
+    SIZES = ("(A, B)", "(C, D)")
+    B_CAPTION = ("Overlays of the Case B laws, each curve to its insertion. B_gravity_turn reaches no orbit "
+                 "(suborbital, hatched); B_cpr's legend gives the orbit it reaches instead of the 280 km circle.")
+    D_TITLE = "Case D: model study on C_gravity_turn"
+else:
+    SIZES = ("(A, B, D3)", "(C, D1, D2)")
+    B_CAPTION = ("Overlays of the Case B laws, each curve to its insertion. A run that reaches no orbit is "
+                 "hatched as suborbital (B_gravity_turn, T95); one that reaches another orbit than the 280 km "
+                 "circle gives it in its legend.")
+    D_TITLE = "Case D: model study on C_gravity_turn (D1, D2) and a second pitch-over on B_gravity_turn (D3)"
 DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). Expected "
             "without an atmosphere: no drag loss trades against flying low (user, 2026-12-09). No minimum altitude; "
             "the crash event at 0 m is the only guard.")
@@ -167,19 +218,30 @@ class Run:
                 names = ["coast", "burn%", "coast start%", "γp"] + CONST[c[2:]]
             elif c[0] == "B":
                 names = ["γp", "burn%"] + CONST[c[2:]]
+            elif c == D3:
+                names = ["γp", "burn%", "δ2"]          # B_gravity_turn's direct swarm plus delta_2
+            elif c[0] == "C":
+                names = ["λr", "λv", "λγ", "coast", "burn%", "coast start%", "γp"] + CONST_C[c[2:]]
             else:
-                law = c[2:] if c[0] == "C" else "gravity_turn"
-                names = ["λr", "λv", "λγ", "coast", "burn%", "coast start%", "γp"] + CONST[law]
+                names = ["λr", "λv", "λγ", "coast", "burn%", "coast start%", "γp"] + CONST["gravity_turn"]
         names = (names + [f"x{i}" for i in range(len(names), len(self.x))])[:len(self.x)]
         return names, b
 
     def value(self, name):
         return float(self.x[self.names.index(name)]) if name in self.names else None
 
+    def pinned(self, name):
+        """True when the search held *name* fixed (lb == ub): a steered first stage's gamma_p
+        from batch 2, which flies no kick."""
+        if name not in self.names:
+            return False
+        i = self.names.index(name)
+        return i < len(self.bounds) and self.bounds[i][0] == self.bounds[i][1]
+
     def on_bound(self):
         out = []
         for n, v, (lo, hi) in zip(self.names, self.x, self.bounds):
-            if n.startswith("λ"):
+            if n.startswith("λ") or lo == hi:          # a pinned variable is never on a bound
                 continue
             tol = 1e-4 * (hi - lo)
             if abs(v - lo) <= tol:
@@ -262,7 +324,7 @@ def running_jobs(done_keys):
         key = job[:-len("_swarm")] if job.endswith("_swarm") else job
         if key in done_keys:
             continue
-        cd = job.endswith("_swarm")
+        cd = job.endswith("_swarm") and not job.startswith(D3)   # D3 is a direct swarm, A and B's size
         total = SWARM_TRAJ["CD" if cd else "AB"]
         n = _count(LAUNCH / f"{job}.log")
         hours = (datetime.datetime.now() - datetime.datetime.fromisoformat(t0)).total_seconds() / 3600
@@ -317,11 +379,12 @@ def draw_card(run):
 # cards). The library's overlay cycle has six colours, so a seventh run took the first one's:
 # B_peg_new was drawn in B_gravity_turn's blue. These are the dataviz reference palette's slots
 # 1-7, which pass its line (adjacent-pair) checks. Case D is a model study on the gravity turn,
-# so its runs are the gravity turn's blue, one step darker (D1) and one lighter (D2).
+# so its runs are the gravity turn's blue, one step darker (D1) and one lighter (D2). D3 is drawn
+# against B_gravity_turn alone, in slot 8 (red), which passes against the blue (2026-12-11).
 LAW_COLOURS = {"gravity_turn": "#257de0", "cpr": "#f47230", "linear_tangent": "#00b894",
                "bilinear_tangent": "#f2a600", "exp_shooting": "#ee7fac", "apollo": "#008a17",
                "peg_new": "#6a4ce2"}
-CASE_COLOURS = {"D1_rotation": "#0e3d7e", "D2_no_atmosphere": "#84b9f3"}
+CASE_COLOURS = {"D1_rotation": "#0e3d7e", "D2_no_atmosphere": "#84b9f3", D3: "#ec4647"}
 
 
 def run_colour(run):
@@ -528,6 +591,8 @@ def orbit_text(run):
     peri, apo = r.get("periapsis_km"), r.get("apoapsis_km")
     if run.orbit_ok:
         return "280 km circular"
+    if r.get("insertion_fpa_deg") is None:         # a search whose every trajectory crashed
+        return "<b>crashed</b>" if r.get("crashed") else "<b>no insertion</b>"
     if peri is None or peri <= 0:
         return f"<b>not an orbit</b> (γ {r['insertion_fpa_deg']:+.2f}°, periapsis {peri:.0f} km)"
     dh = (r["insertion_alt_km"] - 280.0) * 1e3
@@ -547,29 +612,36 @@ def search_cells(run):
 
 
 def run_table(runs, best=None):
+    # D3's second pitch-over gets its own column, in the tables that hold a D3 run only.
+    has_d2 = any(r.value("δ2") is not None for r in runs)
     head = ("<tr><th>Run</th><th>Propellant left [kg]</th><th>Swarm point [kg]</th><th>SLSQP gain [kg]</th>"
-            "<th>Search end</th><th>Coast [s]</th><th>γ<sub>p</sub> [°]</th><th>MECO alt [km]</th>"
+            "<th>Search end</th><th>Coast [s]</th><th>γ<sub>p</sub> [°]</th>"
+            + ("<th>δ<sub>2</sub> [°]</th>" if has_d2 else "") +
+            "<th>MECO alt [km]</th>"
             "<th>Lowest after MECO [km]</th><th>Orbit</th><th>On a bound</th><th>Run time [h]</th></tr>")
     body = []
     for r in runs:
         sw, gain, ex = search_cells(r)
         coast = r.value("coast")
         gp = r.value("γp")
+        d2 = r.value("δ2")
         cls = ' class="best"' if best and r.key in best else ""
         note = FINDINGS.get(r.case)
         low = ("-" if r.h_low is None else
                f"<b>{r.h_low:.1f}</b> (descends)" if r.dips else f"{r.h_low:.1f}")
+        gp_cell = ("no kick" if r.pinned("γp") else "-" if gp is None else f"{math.degrees(gp):.3f}")
+        d2_cell = (f"<td class='num'>{'-' if d2 is None else f'{math.degrees(d2):.2f}'}</td>" if has_d2 else "")
         body.append(
             f"<tr{cls}><td><a href='#card-{r.key}'>{html.escape(r.label)}</a></td>"
             f"<td class='num'><b>{kg(r.prop)}</b></td><td class='num'>{sw}</td><td class='num'>{gain}</td>"
             f"<td>{html.escape(ex)}</td><td class='num'>{'-' if coast is None else f'{coast:,.0f}'.replace(',', ' ')}</td>"
-            f"<td class='num'>{'-' if gp is None else f'{math.degrees(gp):.3f}'}</td>"
+            f"<td class='num'>{gp_cell}</td>{d2_cell}"
             f"<td class='num'>{'-' if r.h_meco is None else f'{r.h_meco:.1f}'}</td>"
             f"<td class='num{' warn' if r.dips else ''}'>{low}</td><td>{orbit_text(r)}</td>"
             f"<td>{html.escape(', '.join(r.on_bound()) or '-')}</td>"
             f"<td class='num'>{(r.row.get('wall_clock_s') or 0) / 3600:.1f}</td></tr>")
         if note:
-            body.append(f"<tr class='note'><td colspan='12'>{html.escape(note)}</td></tr>")
+            body.append(f"<tr class='note'><td colspan='{13 if has_d2 else 12}'>{html.escape(note)}</td></tr>")
     return f"<table>{head}{''.join(body)}</table>"
 
 
@@ -601,7 +673,8 @@ def _suite_figs(suite, run, names):
 
 
 def loads_section(runs, sums, suite):
-    """Dynamic pressure, drag and lift: a table of the 21 flights, then every run's two plots."""
+    """Dynamic pressure, drag and lift: a table of every flight (best seed of C and D), then every
+    run's two plots."""
     flights = ([r for r in runs if r.case in A + B]
                + [sums[c]["best"] for c in C + D if sums.get(c)])
     rows = []
@@ -699,7 +772,10 @@ def build(watch_note=""):
     b_runs = [by[c] for c in B if c in by]
     sums = {c: seed_summary(c, runs) for c in C + D}
     c_best = [sums[c]["best"] for c in C if sums[c]]
-    d_best = [sums[c]["best"] for c in ["C_gravity_turn"] + D if sums[c]]
+    d_best = [sums[c]["best"] for c in ["C_gravity_turn"] + D_MODEL if sums[c]]
+    # D3 against the flight it modifies (batch 2).
+    d3_vs_b = ([by["B_gravity_turn"]] if "B_gravity_turn" in by else []) + \
+              ([sums[D3]["best"]] if sums.get(D3) else [])
 
     sections = []
     prog = running_jobs(done_keys)
@@ -719,7 +795,7 @@ def build(watch_note=""):
             f"<td class='num'>{h:.1f}</td></tr>" for k, n, tot, h in prog)
         flying_table = (
             "<section><details id='flying'><summary>Still flying, per job</summary><p class='muted'>Trajectories "
-            "flown, counted in each job's log; a swarm is done at 250 250 (A, B) or 1 125 750 (C, D) "
+            f"flown, counted in each job's log; a swarm is done at 250 250 {SIZES[0]} or 1 125 750 {SIZES[1]} "
             "trajectories, then its SLSQP run starts.</p><table><tr><th>Job</th><th>Trajectories</th>"
             f"<th>Swarm done</th><th>Hours</th></tr>{rows}</table></details></section>")
     else:
@@ -730,12 +806,10 @@ def build(watch_note=""):
                     + figures_html(group("A", a_runs), "Overlays of the Case A laws, each curve to its insertion. One colour per law on the whole page.") + "</section>")
     sections.append("<section><h2 id='case-b'>Case B: no coast</h2>"
                     + (run_table(b_runs) if b_runs else "<p class='muted'>None finished yet.</p>")
-                    + figures_html(group("B", b_runs), "Overlays of the Case B laws, each curve to its insertion. "
-                                   "B_gravity_turn reaches no orbit (suborbital, hatched); B_cpr's legend "
-                                   "gives the orbit it reaches instead of the 280 km circle.") + "</section>")
+                    + figures_html(group("B", b_runs), B_CAPTION) + "</section>")
 
     for title, cases, anchor in (("Case C: open-loop first stage, optimal-control second stage", C, "case-c"),
-                                 ("Case D: model study on C_gravity_turn", D, "case-d")):
+                                 (D_TITLE, D, "case-d")):
         parts = [f"<section><h2 id='{anchor}'>{title}</h2>"]
         srows = []
         for c in cases:
@@ -752,12 +826,16 @@ def build(watch_note=""):
                     seeds = ", ".join(f"{r.label.split()[-1]} to {r.h_low:.1f} km" for r in s["dipping"])
                     srows.append(f"<tr class='note'><td colspan='8'>{html.escape(DIP_NOTE.format(case=c, seeds=seeds))}"
                                  "</td></tr>")
-                kicked = [r for r in runs if r.case == c and "γp at lower" in r.on_bound()]
-                if kicked:
+                for side in BOUND_SIDES:
+                    kicked = [r for r in runs if r.case == c and f"γp at {side}" in r.on_bound()]
+                    if not kicked:
+                        continue
                     seeds = ", ".join(r.label.split()[-1] for r in kicked)
-                    srows.append(f"<tr class='note'><td colspan='8'>"
-                                 f"{html.escape(BOUND_NOTE.format(case=c, seeds=seeds, why=BOUND_WHY.get(c, '')))}"
-                                 "</td></tr>")
+                    lo, hi = kicked[0].bounds[kicked[0].names.index("γp")]
+                    val = lo if side == "lower" else hi
+                    note = BOUND_NOTE.format(case=c, seeds=seeds, side=side, val=val, deg=math.degrees(val),
+                                             why=BOUND_WHY.get((c, side), ""))
+                    srows.append(f"<tr class='note'><td colspan='8'>{html.escape(note)}</td></tr>")
             else:
                 srows.append(f"<tr><td>{c}</td><td class='num'>0 of 5</td><td colspan='6' class='muted'>"
                              "still flying</td></tr>")
@@ -773,6 +851,11 @@ def build(watch_note=""):
             parts.append(figures_html(group("D_vs_C", d_best),
                                       "D1 and D2 (best seeds) against C_gravity_turn (best seed), in the gravity turn's blue: "
                                       "D1 darker, D2 lighter. D1's speed is relative to the rotating Earth."))
+            if D3 in D:
+                parts.append(f"<h3>D3: a second pitch-over on B_gravity_turn</h3><p>{html.escape(D3_NOTE)}</p>"
+                             + figures_html(group("D3_vs_B", d3_vs_b),
+                                            "D3 (best seed, red) against B_gravity_turn (blue), each curve to its "
+                                            "insertion. B_gravity_turn reaches no orbit (suborbital, hatched)."))
         for c in cases:
             mine = [r for r in runs if r.case == c]
             if not mine:
@@ -801,7 +884,7 @@ def build(watch_note=""):
                     f"<div class='cards'>{''.join(cards)}</div></section>")
     sections.append(flying_table)
 
-    status = (f"{len(runs)} of 49 runs finished · updated {now()} · "
+    status = (f"{len(runs)} of {N_RUNS} runs finished · updated {now()} · "
               f"{'batch running' if launcher_alive() else 'launcher not running'}{watch_note}")
     page = (TEMPLATE.replace("{{STATUS}}", status).replace("{{FLYING}}", flying)
             .replace("{{BODY}}", "\n".join(sections)))
