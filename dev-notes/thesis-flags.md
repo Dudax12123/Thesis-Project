@@ -1017,3 +1017,36 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
     "The commanded pitch is ramped linearly from its value at engagement, at one constant rate for the whole burn",
     `\theta_{cmd}(t) = \theta_{init} - \dot\theta (t - t_{start})`, "passing below the local horizontal when the rate
     and the burn duration take it there". Chapter 5/6 text on B_cpr (T91) waits for the re-fly.
+
+- **T106. Tangent laws (§3.4.1) verified against code and sources; four points to agree (2026-12-11, Overleaf `a59106b`).**
+  - **Sound:** the derivation (Walter §6.4.6 pp. 160-162; Mahajan & Condon eqs. 16-22; Hull 2011 §1-4), Eq.
+    `tangent_openloop` (any bilinear without a pole on the span; eta <-> k bijective on (0,1) <-> (-1, inf); eta = 1/2 is
+    the linear law), and the code that flies it (`open_loop_alpha`, both dispatchers, span = first ignition -> planned
+    final cutoff, matches the arc timing). 25/25 tests in `test_tangent_open_loop.py` pass.
+  - **(1) Bilinear with free downrange.** Theory gives c1' = 0 (the downrange multiplier vanishes), so the bilinear's
+    third constant has no job in the derivation. In the simulator it takes one from the continuous-time convention:
+    Case B (one burn, no coast) eta* = 0.530, bilinear - linear = +0.6 kg; Case A (coast 2 239-2 558 s) eta* = 0.940,
+    +63.4 kg (batch b0b3e66, polished). Linear in Case A flies its first burn at 10.6 -> 8.4 deg, because that burn is
+    sigma in [0, 0.105] of a 2 502 s span. Fitted to the references' second stage (Ch 6 s2aero set): first burn alone,
+    linear 0.31-0.38 deg rms; continuous linear over both burns 0.77-1.32 deg; continuous bilinear 0.24-0.27 deg with
+    eta 0.75-0.81. §3.4.1 never says why the bilinear law is flown when downrange is free.
+  - **(2) Continuous time through the coast is unjustified in §3.4.1.** Basis: flat-Earth costates are linear in time
+    with the engine on or off (Walter p. 162; Mahajan eq. 16). Over a spherical Earth the gravity gradient (Mahajan
+    eq. 14) acts on them through the coast, so it holds only for a coast short beside the ~5 680 s period; Case A
+    coasts 40-45 % of it. Ch 5 already says it for the eta bound ("with a long coast almost all the pitch change falls
+    in the first burn").
+  - **(3) Citations.** Edberg (p. 371) does not state c1' = 0 (T44 remainder); `mahajan2025peg` eq. 21-22 and
+    `hull2011optimal_quasiplanar_lunar_ascent` (in the bib, uncited) do. "constant gravitational acceleration" should
+    read uniform field / flat Earth. "In many ascent problems" should say this problem: its downrange is free.
+  - **(4) Case C flies the tangent laws in Stage 1** (kick -> planned MECO, through the atmosphere), outside the
+    derivation; nomenclature `theta_i, theta_f` names only the Stage-2 meaning. Walter p. 162 limits the law to high
+    altitudes.
+  - **Ch 6 (s2aero set):** "the bilinear form ... finishes 0.55 t ahead of it, as the wider family allows" contradicts
+    the next paragraph's "within 0.55 t ..., which a single-seed search does not resolve"; polished Ch 5 data say 63 kg.
+  - **Code docs only:** module docstrings of `linear_/bilinear_tangent_steering.py` call theta the "velocity vector
+    inclination", cite Etkin/Lu/Hull 1997 (not used), say "Chapter 4"; the mid-span fraction is `mu` in pso_coast and
+    `eta` in `stage1_law`/thesis; config default `PSO_COAST_BTS_MID_UB = 0.9` vs 0.97 flown (`run_results_matrix`).
+  - **Resolved 2026-12-11 (user):** (1)-(3) applied as agreed, Overleaf `620454c`: flat Earth / uniform gravity,
+    c1' = 0 cited to Ulrich + mahajan2025peg + hull2011, and a new paragraph on continuous time and the bilinear law's
+    role. (4) goes to the results discussion (user: feasibility of these laws in the first stage). The Ch 6 point is
+    dropped: Chapter 6 will be rewritten. Code-doc items still open.
