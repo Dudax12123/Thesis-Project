@@ -35,10 +35,10 @@ def ch5(monkeypatch):
 
 
 class TestSuite:
-    def test_twenty_one_flights(self):
+    def test_twenty_two_flights(self):
         n = lambda p: sum(k.startswith(p) for k in CASES)
-        assert len(CASES) == 21
-        assert (n("A_"), n("B_"), n("C_"), n("D")) == (7, 7, 5, 2)
+        assert len(CASES) == 22
+        assert (n("A_"), n("B_"), n("C_"), n("D")) == (7, 7, 5, 3)
 
     @pytest.mark.parametrize("name", sorted(CASES))
     def test_settings_exist(self, name):
@@ -89,12 +89,24 @@ class TestSuite:
 
     def test_kick_belongs_to_the_gravity_turn(self):
         """Every gravity turn opens with a pitch-and-hold; a steered first stage flies no
-        kick; B_gravity_turn carries its Stage-2 kick delta2, so it is swarmed (2026-12-10)."""
+        kick (2026-12-10). A second pitch-over at Stage-2 ignition is D3's alone, so
+        B_gravity_turn keeps two variables and its grid + Brent search (2026-12-11)."""
         b = rrm.BASELINE_CH5
         assert b["GRAVITY_TURN_KICK"] == "pitch_hold" and b["STAGE1_STEERED_KICK"] is False
         assert sp.GRAVITY_TURN_KICK == "instantaneous" and sp.STAGE1_STEERED_KICK is True
-        o = CASES["B_gravity_turn"]["overrides"]
+        assert sp.GT_STAGE2_PITCH_HOLD is False and "GT_STAGE2_PITCH_HOLD" not in b
+        assert CASES["B_gravity_turn"]["overrides"]["DIRECT_OPTIMIZER"] == "grid_brent"
+        assert [k for k, c in CASES.items()
+                if c["overrides"].get("GT_STAGE2_PITCH_HOLD")] == ["D3_stage2_pitchover"]
+        o = CASES["D3_stage2_pitchover"]["overrides"]
+        assert o["GUIDANCE_MODE"] == "gravity_turn" and o["COAST_METHOD"] == "direct"
         assert o["DIRECT_OPTIMIZER"] == "pso" and o["DIRECT_OPEN_LOOP_CONSTANTS"] is True
+        assert o["GT_STAGE2_KICK_BOUNDS_DEG"] == [-45.0, 0.0]
+        # D3 differs from B_gravity_turn in the second pitch-over and its search alone.
+        ob = CASES["B_gravity_turn"]["overrides"]
+        assert {k: v for k, v in o.items() if k in ob} == {
+            "GUIDANCE_MODE": "gravity_turn", "COAST_METHOD": "direct",
+            "DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
         # One gamma_p box in every Case, the grid's included.
         assert (b["PSO_LB"][6] == b["PSO_COAST_LB"][3] == b["PSO_DIRECT_LB"][0]
                 == b["DIRECT_GRID_GAMMA_P_BOUNDS"][0])
@@ -246,7 +258,7 @@ class TestCoastRefine:
         pcs = pytest.importorskip("Simulation.pso_coast_solver")
         ch5(GUIDANCE_MODE="gravity_turn", COAST_REFINE_MAX_EVALS=40)
         lb, ub = pcs.CoastPSOProblem().get_bounds()
-        x0 = [1200.0, 79.0, 98.5, 1.51, -0.02]      # + the Stage-2 kick delta2 [rad]
+        x0 = [1200.0, 79.0, 98.5, 1.51]
         f0 = pcs.CoastPSOProblem().fitness(x0)[0]
         x, f = pcs._refine_local(x0, f0, lb, ub, verbose=False)
         assert f <= f0

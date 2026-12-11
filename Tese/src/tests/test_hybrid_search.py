@@ -89,7 +89,9 @@ class TestMonitor:
         mon = hy.Monitor(1)
         for gen in range(6):
             mon.record([gen], 1.0, _m(100.0, dh=50.0))    # flat but missing the orbit
-        assert not mon.stalled() and mon.stopped_at is None
+        assert mon.stalled() is None and mon.stopped_at is None
+        flag = hy.pso_exit([0.5], _m(100.0, dh=50.0), [0.0], [1.0], mon)
+        assert flag['stalled'] is None and flag['label'] == "INFEASIBLE", flag['label']
 
     def test_a_stall_stops_nothing(self, cfg):
         # The stall is a label: the monitor records every generation past it.

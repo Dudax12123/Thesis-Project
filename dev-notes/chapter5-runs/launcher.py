@@ -7,7 +7,8 @@
     --seeds 1,2,3,4,42          seeds of the C and D swarms
     --lm-refine                 also run the separate C/D refinement after each swarm
 
-Jobs: every A and B case once; every C and D case as one swarm per seed. Each swarm ends in the
+Jobs: every A and B case once; every C and D case as one swarm per seed (D3, a direct swarm,
+reads PSO_DIRECT_SEED). Each swarm ends in the
 in-run SLSQP polish; with --lm-refine a C or D swarm is also followed by the Levenberg-Marquardt
 refinement (first pass, retried once with --max-nfev 1200) and the half-step pass. A finished job
 (its manifest exists) is skipped, so the batch can be restarted. At most 8 jobs have a P-core
@@ -53,7 +54,9 @@ STATE = ROOT / "_launch"
 
 LAWS = ["gravity_turn", "cpr", "linear_tangent", "bilinear_tangent", "exp_shooting"]
 AB = [p + "_" + l for p in "AB" for l in LAWS + ["apollo", "peg_new"]]
-CD = ["C_" + l for l in LAWS] + ["D1_rotation", "D2_no_atmosphere"]
+CD = ["C_" + l for l in LAWS] + ["D1_rotation", "D2_no_atmosphere", "D3_stage2_pitchover"]
+# The Levenberg-Marquardt refinement takes indirect_pmp cases only; D3 is a direct swarm.
+PMP = [c for c in CD if c != "D3_stage2_pitchover"]
 WANT = [s for s in ARGS.only.split(",") if s]
 if WANT:
     AB = [c for c in AB if any(s in c for s in WANT)]
@@ -105,9 +108,12 @@ def single(case):
 def swarm(case, seed):
     d = ROOT / "_swarms" / case / f"seed_{seed}"
     return Job(f"{case}_s{seed}_swarm", 100 - SEEDS.index(seed),
-               harness(case) + ["--set", f"PSO_SEED={seed}", "--out", str(d)],
+               # PSO_SEED seeds the PMP swarm, PSO_DIRECT_SEED D3's direct one.
+               harness(case) + ["--set", f"PSO_SEED={seed}", "--set", f"PSO_DIRECT_SEED={seed}",
+                                "--out", str(d)],
                lambda: manifest(d, case),
-               lambda a: [refine(case, seed, a, "first")] if a and ARGS.lm_refine else [])
+               lambda a: ([refine(case, seed, a, "first")]
+                          if a and ARGS.lm_refine and case in PMP else []))
 
 
 def refine(case, seed, start, stage):

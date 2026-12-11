@@ -1,5 +1,9 @@
 # The kick belongs to the gravity turn: plan (2026-12-10; implemented the same day, not flown)
 
+> **2026-12-11: the run plan is now `batch2-plan-2026-12-11.md`.** The Stage-2 pitch-over is no
+> longer flown in A and B: it is `GT_STAGE2_PITCH_HOLD`, Case D3's alone, with δ2 in [−45°, 0°].
+> B_gravity_turn is back on grid + Brent. The measurements below still hold.
+
 > **Implemented 2026-12-10 (uncommitted at writing), user decision:** every gravity turn opens with a
 > pitch-and-hold, in both stages; a steered first stage flies no kick and each law decides its initial
 > pitch. Settings `GRAVITY_TURN_KICK` (`"pitch_hold"`) and `STAGE1_STEERED_KICK` (`False`), both on in

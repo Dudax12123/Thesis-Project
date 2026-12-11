@@ -604,9 +604,10 @@ BASELINE_CH5 = {
     # CPR without the horizontal clamp (user, 2026-12-10); the b0b3e66 batch flew it with.
     "CPR_HORIZONTAL_CLAMP": False,
     # The kick belongs to the gravity turn (user, 2026-12-10; the b0b3e66 batch flew the
-    # gamma jump for every first stage). Every gravity turn opens with a pitch-and-hold:
-    # Stage 1 at gamma_p, and a gravity-turn second stage (A and B) at gamma_ign + delta2.
-    # A steered first stage (C) flies no kick: each law decides its initial pitch.
+    # gamma jump for every first stage). Every gravity-turn first stage opens with a
+    # pitch-and-hold at gamma_p. A steered first stage (C) flies no kick: each law decides
+    # its initial pitch. A second pitch-over at Stage-2 ignition (GT_STAGE2_PITCH_HOLD) is
+    # D3's alone (user, 2026-12-11): A and B keep the gravity turn with one pitch-over.
     "GRAVITY_TURN_KICK": "pitch_hold",
     "STAGE1_STEERED_KICK": False,
     # gamma_p's lower bound 1.45 rad (not 1.50) in every Case: held, the same flight needs a
@@ -664,8 +665,8 @@ BASELINE_CH5 = {
 
 
 def build_chapter5():
-    """The 21 flights of Section 5.4: seven second-stage laws in A, seven in B, five
-    first-stage laws in C, two models in D."""
+    """The 22 flights of Section 5.4: seven second-stage laws in A, seven in B, five
+    first-stage laws in C, three variants in D (two models, one second pitch-over)."""
     cases = []
 
     def add(name, factor, **overrides):
@@ -683,9 +684,7 @@ def build_chapter5():
         tol = {"FEAS_DH_M": 10.0} if law in CLOSED_LOOP_LAWS else {}
         add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **tol)
     for law in laws:
-        # The gravity turn's constant is its Stage-2 kick delta2 (GRAVITY_TURN_KICK =
-        # "pitch_hold"): [gamma_p, burn, delta2], a swarm like the open-loop laws.
-        if law in OPEN_LOOP_LAWS or law == "gravity_turn":    # [gamma_p, burn, c2]: swarm
+        if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
             search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
             if law == "exp_shooting":
                 # Without a coast the last burn must end below the horizon. A's box
@@ -717,11 +716,22 @@ def build_chapter5():
     add("D2_no_atmosphere", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False,
         PSO_LB=[-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.35],
         PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.45])
+    # D3 is B_gravity_turn with a second pitch-over at Stage-2 ignition (user, 2026-12-11).
+    # Without a coast the gravity turn cannot level off at 280 km: with alpha = 0 its path
+    # stops turning as the speed nears circular, and the kick alone sets where that is
+    # (level insertion at 199.8 km). A Stage-2 pitch-and-hold at gamma_ign + delta2 lets
+    # it: measured 2026-12-11, delta2 = -30.5 deg levels at 280 km (17 937 kg), and the
+    # hold is never released (time constant v/a_T 185-330 s against a 273 s burn), so the
+    # second stage flies a constant pitch of -0.6 deg. -10 deg reached 205 km, hence -45.
+    # Swarmed: three variables [gamma_p, burn, delta2] at B's budget, one swarm per seed.
+    add("D3_stage2_pitchover", "case_D", GUIDANCE_MODE="gravity_turn", COAST_METHOD="direct",
+        DIRECT_OPTIMIZER="pso", DIRECT_OPEN_LOOP_CONSTANTS=True,
+        GT_STAGE2_PITCH_HOLD=True, GT_STAGE2_KICK_BOUNDS_DEG=[-45.0, 0.0])
     return cases
 
 
 SUITES = {"results_matrix": "the 22 cases of build_matrix",
-          "chapter5": "the 21 flights of Section 5.4, at their own budgets"}
+          "chapter5": "the 22 flights of Section 5.4, at their own budgets"}
 SUITE = "results_matrix"
 
 

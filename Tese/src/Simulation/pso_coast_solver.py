@@ -215,7 +215,7 @@ class GuidanceState:
     tan_t0: Optional[float] = None
     tan_tf: Optional[float] = None
 
-    # gravity_turn's Stage-2 pitch-and-hold (GRAVITY_TURN_KICK = "pitch_hold"): the held
+    # gravity_turn's Stage-2 pitch-and-hold (GT_STAGE2_PITCH_HOLD): the held
     # pitch gamma_ign + delta2 [rad], set by the solver at the first Stage-2 ignition
     # (outside the ODE). Cleared by restart_for_new_burn: a burn after a coast opens
     # with no kick. None leaves the gravity turn at alpha = 0, as before.
@@ -884,18 +884,18 @@ def solve_guided_arc(fun, gs, t_span, y0, t_eval=None, **kwargs):
 def _gt_hold_pitch(state_at_ign, gt_kick2):
     """The Stage-2 hold pitch gamma_ign + delta2 [rad] of a gravity turn, or None.
 
-    Refuses a gravity-turn flight under GRAVITY_TURN_KICK = "pitch_hold" that was handed
-    no delta2 (a decision vector without it would silently fly the old law), and a delta2
-    under any other setting."""
+    Refuses a gravity-turn flight under GT_STAGE2_PITCH_HOLD that was handed no delta2
+    (a decision vector without it would silently fly the plain law), and a delta2 under
+    any other setting."""
     is_gt = sim_params.GUIDANCE_MODE == "gravity_turn"
     if gt_kick2 is None:
         if is_gt and gt_stage2_hold():
-            raise ValueError("GRAVITY_TURN_KICK='pitch_hold': the gravity turn's Stage-2 "
-                             "kick delta2 is missing from the decision vector")
+            raise ValueError("GT_STAGE2_PITCH_HOLD: the gravity turn's Stage-2 kick "
+                             "delta2 is missing from the decision vector")
         return None
     if not (is_gt and gt_stage2_hold()):
         raise ValueError("a Stage-2 kick delta2 is flown only by the gravity turn under "
-                         "GRAVITY_TURN_KICK='pitch_hold'")
+                         "GT_STAGE2_PITCH_HOLD = True")
     return float(state_at_ign[3]) + float(gt_kick2)
 
 
@@ -1190,11 +1190,18 @@ def breakdown_coast_objective(result):
 
 def gt_stage2_hold():
     """True when a gravity-turn second stage opens with the pitch-and-hold kick
-    (GRAVITY_TURN_KICK = "pitch_hold"): its delta2 is then in the decision vector."""
+    (GT_STAGE2_PITCH_HOLD): its delta2 is then in the decision vector. Only beside the
+    first stage's (GRAVITY_TURN_KICK = "pitch_hold")."""
     mode = getattr(sim_params, "GRAVITY_TURN_KICK", "instantaneous")
     if mode not in ("instantaneous", "pitch_hold"):
         raise ValueError(f"GRAVITY_TURN_KICK must be 'instantaneous' or 'pitch_hold', got {mode!r}")
-    return mode == "pitch_hold"
+    on = getattr(sim_params, "GT_STAGE2_PITCH_HOLD", False)
+    if not isinstance(on, (bool, np.bool_)):
+        raise ValueError(f"GT_STAGE2_PITCH_HOLD must be True or False, got {on!r}")
+    if on and mode != "pitch_hold":
+        raise ValueError("GT_STAGE2_PITCH_HOLD needs GRAVITY_TURN_KICK='pitch_hold': the "
+                         "second pitch-over is flown only after the first stage's")
+    return bool(on)
 
 
 def _coast_bounds():

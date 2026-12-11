@@ -93,7 +93,7 @@ _OPEN_LOOP_MODES = ("linear_tangent", "bilinear_tangent", "cpr", "exp_shooting")
 def open_loop_constants():
     """True when the law's own constants are in the decision vector
     (DIRECT_OPEN_LOOP_CONSTANTS, open-loop laws only; the gravity turn's are its
-    Stage-2 kick delta2, under GRAVITY_TURN_KICK = "pitch_hold")."""
+    Stage-2 kick delta2, under GT_STAGE2_PITCH_HOLD)."""
     mode = sim_params.GUIDANCE_MODE
     return (bool(getattr(sim_params, "DIRECT_OPEN_LOOP_CONSTANTS", False))
             and (mode in _OPEN_LOOP_MODES
@@ -681,7 +681,7 @@ def run_direct_optimization(verbose=True):
     hybrid.LAST = None
     if (sim_params.GUIDANCE_MODE == "gravity_turn" and gt_stage2_hold()
             and not open_loop_constants()):
-        raise ValueError("GRAVITY_TURN_KICK='pitch_hold': the gravity turn's Stage-2 kick "
+        raise ValueError("GT_STAGE2_PITCH_HOLD: the gravity turn's Stage-2 kick "
                          "delta2 is a law constant, so set DIRECT_OPEN_LOOP_CONSTANTS = True "
                          "(and DIRECT_OPTIMIZER = 'pso')")
     if open_loop_constants() and method != "pso":

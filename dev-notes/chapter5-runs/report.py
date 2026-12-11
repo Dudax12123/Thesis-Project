@@ -33,12 +33,12 @@ _SRC = MAIN / "Tese" / "src"
 # Two batches (2026-12-11). The first is kept as flown, under its own name; the second is
 # flown into the plain names. CH5_BATCH picks one (default: the second). Each batch reads
 # the plot code from the frozen worktree that flew it.
-# Batch 2's worktree does not exist until launch: point "code" at it then.
+# Batch 2 flies from its own frozen worktree (2026-12-11).
 BATCHES = {
     "1": {"code": Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final"),
           "root": _SRC / "Output" / "chapter5_batch1_20261210",
           "out": _SRC / "Output_Plots" / "chapter5_report_batch1_20261210"},
-    "2": {"code": MAIN,
+    "2": {"code": Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2"),
           "root": _SRC / "Output" / "chapter5",
           "out": _SRC / "Output_Plots" / "chapter5_report"},
 }

@@ -114,11 +114,14 @@ class Monitor:
     def stalled(self):
         """Champion feasible over the last `window` generations, its propellant up by
         less than tol_kg over them. A diagnostic of the last generation (the exit
-        flag's STALLED / STILL_IMPROVING); it stops nothing."""
-        if len(self.rows) <= self.window:
-            return False
+        flag's STALLED / STILL_IMPROVING); it stops nothing. None when the champion missed
+        the orbit somewhere in the window: the test is on propellant, which says nothing
+        about an infeasible swarm (2026-12-11: B_gravity_turn, its champion missing the
+        orbit and unchanged over 500 generations, was labelled STILL_IMPROVING)."""
         tail = self.rows[-(self.window + 1):]
-        if not all(r[6] for r in tail):
+        if not tail or not all(r[6] for r in tail):
+            return None
+        if len(self.rows) <= self.window:
             return False
         return (tail[-1][2] - tail[0][2]) < self.tol_kg
 
@@ -233,7 +236,8 @@ def pso_exit(x, metrics, lb, ub, mon=None):
         flag['generations'] = int(mon.rows[-1][0])
         flag['stopped_at'] = mon.stopped_at
         flag['crash_frac_last'] = float(mon.rows[-1][7])
-        flag['stalled'] = bool(mon.stalled())
+        stalled = mon.stalled()
+        flag['stalled'] = None if stalled is None else bool(stalled)
     words = ["FEASIBLE" if flag['feasible'] else "INFEASIBLE"]
     if flag['stalled'] is not None:
         words.append("STALLED" if flag['stalled'] else "STILL_IMPROVING")

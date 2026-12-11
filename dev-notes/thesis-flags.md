@@ -807,6 +807,16 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
     200.0 / 201.5 / 205.0 / 213.2 km, costing 9 / 56 / 161 / 420 kg. Solving for 280 km stalls at 269.5 km with
     gamma = +2.6 deg. Both pitch-overs set how steep the climb is; the level point is set by the Stage-2
     acceleration over the last part of the burn, which neither changes.
+  - **Wider pitch-down, and the decision (2026-12-11).** The full B_gravity_turn swarm with delta2 in [-10, 0] deg
+    (Output/chapter5_kick_test/) ended on -10 deg: 280.0 km, gamma +2.86 deg, 613 x -53 km, 19 137.8 kg. Scanned
+    further: delta2 = -20 / -30 / -30.55 / -40 deg levels at 227 / 276 / **280.0** / 343 km, with 19 393 / 18 030 /
+    **17 937** / 16 241 kg. At -30.55 deg the held pitch is -0.6 deg (gamma 29.9 deg at ignition) and it is never
+    released: the velocity turns onto it at a_T sin(alpha)/v plus gravity's (g - v^2/r)/v, both small at ~1 g and
+    3.2 km/s, the gap closing with a time constant v/a_T of 185-330 s against a 273 s burn. So the "second pitch-over"
+    is a constant-pitch, near-horizontal second stage, not a gravity turn. (Stage 1 releases in ~4 s: 40 m/s, 1.5 g.)
+    **User decision:** A and B keep the gravity turn with one pitch-over; B_gravity_turn's miss is reported and
+    justified as above; the second pitch-over is a new Case D3 (GT_STAGE2_PITCH_HOLD, delta2 in [-45, 0] deg, 5
+    seeds), the proposed fix. Plan: dev-notes/chapter5-runs/batch2-plan-2026-12-11.md.
 - **T96. Chapter 6 is compiled again (user's Overleaf commit 62602ac) while it still describes the old run set.**
   Its `ssec:optimizer_settings` / `tab:pso_settings` (Thesis_Results.tex ~l. 175–230) and its references to the
   Levenberg–Marquardt refinement (`ssec:pmp_polish`, l. 247, 324, 348, 856) contradict Chapter 4 once the SQP

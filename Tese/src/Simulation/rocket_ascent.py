@@ -2745,9 +2745,10 @@ def run(initial_kick_angle, azimuth_override=None):
     if _hold_kick and sim_params.GUIDANCE_MODE == "cpr":
         raise ValueError("GRAVITY_TURN_KICK='pitch_hold' with the legacy CPR of run(): "
                          "that law flies no gravity-turn kick")
-    if _hold_kick and sim_params.GUIDANCE_MODE == "gravity_turn":
-        raise ValueError("GRAVITY_TURN_KICK='pitch_hold': run()'s gravity-turn second "
-                         "stage has no Stage-2 pitch-and-hold (pso_coast and direct do)")
+    if (sim_params.GUIDANCE_MODE == "gravity_turn"
+            and getattr(sim_params, "GT_STAGE2_PITCH_HOLD", False)):
+        raise ValueError("GT_STAGE2_PITCH_HOLD: run()'s gravity-turn second stage has no "
+                         "Stage-2 pitch-and-hold (pso_coast and direct do)")
     stage1 = _fly_stage1(initial_state_1, time_1,
                          use_kick_helper=_instantaneous_kick or _hold_kick)
 

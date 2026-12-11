@@ -5,9 +5,10 @@ Nothing here has been flown at production budget.
 **Two batches (2026-12-11).** The first (49 runs, 2026-12-08 -> 12-10, b0b3e66, instantaneous kick,
 CPR clamp) is kept as flown in `Output/chapter5_batch1_20261210/`, its report frozen in
 `Output_Plots/chapter5_report_batch1_20261210/` (a README in each says how it differs). The second batch
-(pitch-and-hold kick, no kick for the steered C laws, CPR without the clamp, B_gravity_turn swarmed with
-delta2, D2's own ranges) flies into the plain names, `Output/chapter5/` and `Output_Plots/chapter5_report/`.
-`report.py` picks one with `CH5_BATCH` (default 2); the coordinator deck's scripts set 1. Not launched yet.
+(22 flights, 54 jobs: pitch-and-hold kick, no kick for the steered C laws, CPR without the clamp, D2's own
+ranges, and a new D3 = B_gravity_turn with a second pitch-over at Stage-2 ignition) flies into the plain
+names, `Output/chapter5/` and `Output_Plots/chapter5_report/`. `report.py` picks one with `CH5_BATCH`
+(default 2); the coordinator deck's scripts set 1. Not launched yet: plan in `batch2-plan-2026-12-11.md`.
 
 ## The 21 flights
 
@@ -67,22 +68,22 @@ About 31 to 45 h for the whole batch on 8 P-cores and 16 E-cores, laptop on AC. 
 
 ## Launch
 
-1. Commit, then freeze a checkout:
+1. Commit, then freeze a checkout (batch 1 flew from `Thesis-Project-runs-ch5-final`, b0b3e66):
 
 ```powershell
-git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final HEAD
+git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2 HEAD
 ```
 
 2. Dry run from the worktree (prints every command):
 
 ```powershell
-C:\Users\eduar\miniforge3\envs\pygmo-env\python.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final\dev-notes\chapter5-runs\launcher.py
+C:\Users\eduar\miniforge3\envs\pygmo-env\python.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2\dev-notes\chapter5-runs\launcher.py
 ```
 
 3. Production, windowless and detached:
 
 ```powershell
-Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='C:\Users\eduar\miniforge3\envs\pygmo-env\pythonw.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final\dev-notes\chapter5-runs\launcher.py --go'}
+Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='C:\Users\eduar\miniforge3\envs\pygmo-env\pythonw.exe C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2\dev-notes\chapter5-runs\launcher.py --go'}
 ```
 
 4. Stop:

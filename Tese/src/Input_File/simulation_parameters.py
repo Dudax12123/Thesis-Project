@@ -256,15 +256,20 @@ KICK_PROFILE_MODE = "triangular"   # Options: "triangular", "instantaneous"
 #                     hold at 86.72 deg = jump to 88.51 deg). The pitch-over is paid
 #                     through alpha; the jump rotates the velocity for free (1 m/s at
 #                     1.5 deg and 39 m/s, 30 m/s at 45 deg).
-#                     A gravity-turn SECOND stage (pso_coast, direct) then opens with a
-#                     pitch-and-hold too, at gamma_ign + delta2: delta2 joins the decision
-#                     vector after the law's other variables, in GT_STAGE2_KICK_BOUNDS_DEG.
-#                     Never at a burn after a coast. Instantaneous is not offered there: at
-#                     3.3 km/s the jump would be worth 57 m/s per degree.
 # Stage 1: every architecture through ra.run_stage1, and run() (any KICK_PROFILE_MODE).
 # The segmented solver and run()'s legacy CPR, which fly no gravity-turn kick, raise.
 GRAVITY_TURN_KICK = "instantaneous"   # Options: "instantaneous", "pitch_hold"
-GT_STAGE2_KICK_BOUNDS_DEG = [-10.0, 0.0]   # delta2: Stage-2 hold pitch minus gamma at ignition [deg]
+# A second pitch-over at Stage-2 ignition (2026-12-11; Chapter 5's Case D3 only, user). With
+# GRAVITY_TURN_KICK = "pitch_hold", a gravity-turn second stage (pso_coast, direct) opens
+# with a pitch-and-hold at gamma_ign + delta2: delta2 joins the decision vector after the
+# law's other variables, in GT_STAGE2_KICK_BOUNDS_DEG. Never at a burn after a coast. No
+# instantaneous form: at 3.3 km/s the jump would be worth 57 m/s per degree. At ~1 g and
+# 3.2 km/s the velocity turns onto the held pitch with a time constant v/a_T of 185-330 s,
+# longer than the burn, so any delta2 that matters is never released: the second stage
+# flies a constant pitch (B_gravity_turn, measured 2026-12-11: level at 280 km needs
+# delta2 = -30.5 deg, a pitch of -0.6 deg held for the whole 273 s burn).
+GT_STAGE2_PITCH_HOLD = False
+GT_STAGE2_KICK_BOUNDS_DEG = [-45.0, 0.0]   # delta2: Stage-2 hold pitch minus gamma at ignition [deg]
 
 # Initial kick angle used for single (non-optimised) runs. The apogee_check
 # brute search over the kick angle uses ALPHA_LOWEST/ALPHA_HIGHEST — see §10.
@@ -1093,6 +1098,7 @@ FEAS_DG_DEG = 1e-3         # |flight-path angle| [deg]
 #
 # STALLED / STILL_IMPROVING in the exit flag: was the champion feasible over the last
 # SWARM_STALL_WINDOW generations with its propellant up by less than SWARM_STALL_KG?
+# Neither word when the champion missed the orbit in that window (2026-12-11).
 # A diagnostic only. (The stall hand-off that ended the swarm on it, SWARM_STALL_HANDOFF,
 # was removed 2026-12-06.)
 SWARM_STALL_WINDOW  = 200        # [generations]

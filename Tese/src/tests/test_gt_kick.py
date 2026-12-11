@@ -3,9 +3,11 @@
 
 "pitch_hold": the gravity turn opens with a pitch-over in which the thrust is held at the
 pitch theta_k until the velocity has turned onto it, then flies alpha = 0. Stage 1 holds at
-gamma_p (so gamma_p keeps its meaning: the flight-path angle at the end of the pitch-over);
-a gravity-turn second stage (pso_coast, direct) holds at gamma_ign + delta2, delta2 in the
-decision vector. "instantaneous" is the gamma jump every archive before 2026-12-10 flew.
+gamma_p (so gamma_p keeps its meaning: the flight-path angle at the end of the pitch-over).
+"instantaneous" is the gamma jump every archive before 2026-12-10 flew.
+
+GT_STAGE2_PITCH_HOLD (2026-12-11, Chapter 5's D3 only): a gravity-turn second stage
+(pso_coast, direct) also holds, at gamma_ign + delta2, delta2 in the decision vector.
 """
 
 import sys
@@ -31,11 +33,15 @@ CASES = {k["name"]: k for k in rrm.build_chapter5()}
 GP_JUMP, GP_HOLD = 1.5447175, 1.5134723
 # B_gravity_turn's archived optimum (b0b3e66, gamma jump): re-flies to 280.0 km, +3.05 deg.
 X_B_ARCHIVED = (1.5467491821, 79.2380826456)
+# D3's level insertion at 280 km (2026-12-11): the Stage-2 hold at -30.546 deg is never
+# released, so the second stage flies a pitch of -0.6 deg throughout.
+X_D3_LEVEL = (1.526758, 80.643887, np.deg2rad(-30.546))
 
 
 @pytest.fixture
 def ch5(monkeypatch):
     def apply(case, **kw):
+        monkeypatch.undo()          # each call starts from the defaults: no setting leaks
         over = {**rrm.BASELINE_CH5, **CASES[case]["overrides"], "EVENTS_PRINT": False,
                 "INTERRUPTS_PRINT": False, **kw}
         for k, v in over.items():
@@ -68,6 +74,14 @@ class TestLaw:
         with pytest.raises(ValueError, match="GRAVITY_TURN_KICK"):
             ra.run_stage1(GP_HOLD - np.pi / 2)
         with pytest.raises(ValueError, match="GRAVITY_TURN_KICK"):
+            pcs.gt_stage2_hold()
+
+    def test_second_pitch_over_needs_the_first(self, ch5):
+        ch5("D3_stage2_pitchover", GRAVITY_TURN_KICK="instantaneous")
+        with pytest.raises(ValueError, match="GT_STAGE2_PITCH_HOLD"):
+            pcs.gt_stage2_hold()
+        ch5("D3_stage2_pitchover", GT_STAGE2_PITCH_HOLD=1)
+        with pytest.raises(ValueError, match="GT_STAGE2_PITCH_HOLD"):
             pcs.gt_stage2_hold()
 
 
@@ -119,10 +133,12 @@ class TestStage1:
         assert ra.run_stage1(lb - np.pi / 2)[5]
 
     def test_legacy_run_refuses(self, ch5):
-        for law in ("gravity_turn", "cpr"):
-            ch5("B_gravity_turn", GUIDANCE_MODE=law, COAST_METHOD="apogee_check")
-            with pytest.raises(ValueError, match="pitch_hold"):
-                ra.run(GP_HOLD - np.pi / 2)
+        ch5("B_gravity_turn", GUIDANCE_MODE="cpr", COAST_METHOD="apogee_check")
+        with pytest.raises(ValueError, match="pitch_hold"):
+            ra.run(GP_HOLD - np.pi / 2)
+        ch5("D3_stage2_pitchover", COAST_METHOD="apogee_check")
+        with pytest.raises(ValueError, match="GT_STAGE2_PITCH_HOLD"):
+            ra.run(GP_HOLD - np.pi / 2)
 
     def test_segmented_refuses(self, ch5):
         from Simulation import segmented_guidance_solver as sgs
@@ -133,27 +149,34 @@ class TestStage1:
 
 class TestStage2:
     def test_vector_layouts(self, ch5):
-        ch5("A_gravity_turn")
+        ch5("A_gravity_turn")                       # one pitch-over: no delta2
+        assert len(pcs._coast_bounds()[0]) == 4
+        ch5("A_gravity_turn", GT_STAGE2_PITCH_HOLD=True)
         lb, ub = pcs._coast_bounds()
         assert len(lb) == len(ub) == 5
         assert (lb[4], ub[4]) == pytest.approx(tuple(np.deg2rad(sp.GT_STAGE2_KICK_BOUNDS_DEG)))
         assert pcs._unpack_coast_x([1.0, 2.0, 3.0, 1.5, -0.1])[4] == {"gt_kick2": -0.1}
-        ch5("A_gravity_turn", GRAVITY_TURN_KICK="instantaneous")
-        assert len(pcs._coast_bounds()[0]) == 4
         ch5("B_gravity_turn")
-        assert len(dps._decision_bounds()[0]) == 3
+        assert len(dps._decision_bounds()[0]) == 2
+        ch5("D3_stage2_pitchover")
+        lb, ub = dps._decision_bounds()
+        assert len(lb) == 3 and (lb[2], ub[2]) == pytest.approx((np.deg2rad(-45.0), 0.0))
         ch5("B_linear_tangent")                     # other laws: no delta2
         n_lt = len(dps._decision_bounds()[0])
-        ch5("B_linear_tangent", GRAVITY_TURN_KICK="instantaneous")
+        ch5("B_linear_tangent", GT_STAGE2_PITCH_HOLD=True)
         assert len(dps._decision_bounds()[0]) == n_lt
 
     def test_missing_or_misplaced_delta2_raises(self, ch5):
-        ch5("B_gravity_turn")
+        ch5("D3_stage2_pitchover")
         with pytest.raises(ValueError, match="delta2"):
             dps.run_pso_direct_trajectory(GP_HOLD, 79.0)
-        ch5("B_gravity_turn", DIRECT_OPTIMIZER="grid_brent", DIRECT_OPEN_LOOP_CONSTANTS=False)
+        ch5("D3_stage2_pitchover", DIRECT_OPTIMIZER="grid_brent",
+            DIRECT_OPEN_LOOP_CONSTANTS=False)
         with pytest.raises(ValueError, match="delta2"):
             dps.run_direct_optimization(verbose=False)
+        ch5("B_gravity_turn")
+        with pytest.raises(ValueError, match="delta2"):
+            pcs._gt_hold_pitch(np.zeros(5), -0.05)
         ch5("B_apollo")
         with pytest.raises(ValueError, match="delta2"):
             pcs._gt_hold_pitch(np.zeros(5), -0.05)
@@ -168,9 +191,19 @@ class TestStage2:
     def test_the_hold_steers(self, ch5):
         """delta2 = 0 is the plain gravity turn (B's level insertion at ~200 km); a
         pitch-down changes the flight."""
-        ch5("B_gravity_turn")
+        ch5("D3_stage2_pitchover")
         s0 = dps.run_pso_direct_trajectory(GP_HOLD, 79.0, 0.0)["state_final"]
         s6 = dps.run_pso_direct_trajectory(GP_HOLD, 79.0, np.deg2rad(-6.0))["state_final"]
         assert _alt_km(s0) == pytest.approx(199.83, abs=0.05)
         assert abs(np.degrees(s0[3])) < 0.01
         assert _alt_km(s6) < _alt_km(s0) - 5.0
+
+    def test_level_at_280_km(self, ch5):
+        """D3's finding (2026-12-11): delta2 = -30.5 deg levels the gravity turn at 280 km,
+        with the hold never released (a constant pitch of -0.6 deg)."""
+        ch5("D3_stage2_pitchover")
+        s = dps.run_pso_direct_trajectory(*X_D3_LEVEL)["state_final"]
+        assert _alt_km(s) == pytest.approx(280.0, abs=0.05)
+        assert abs(np.degrees(s[3])) < 0.01
+        assert s[2] == pytest.approx(np.sqrt(c.MU_EARTH / s[1]), abs=0.5)
+        assert s[4] == pytest.approx(21837.3, abs=1.0)
