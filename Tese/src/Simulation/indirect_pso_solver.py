@@ -155,8 +155,9 @@ def polish_bounds():
     """Bounds of the polish's variables [a, b, delta_tc, ..., c1]: a spans two turns so
     the start never sits on a wrap."""
     c1_lb, c1_ub = stage1_law.bounds()
-    return ([-2 * np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]) + c1_lb,
-            [2 * np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]) + c1_ub)
+    lb, ub = stage1_law.pso_bounds()     # gamma_p pinned when no kick is flown
+    return ([-2 * np.pi, -0.5 * np.pi] + lb[3:] + c1_lb,
+            [2 * np.pi, 0.5 * np.pi] + ub[3:] + c1_ub)
 
 
 def _strip_to_pmp_state(state, lat_fallback_rad):
@@ -993,10 +994,11 @@ class IndirectTPBVPProblem:
 
     def get_bounds(self):
         c1_lb, c1_ub = stage1_law.bounds()
+        lb, ub = stage1_law.pso_bounds()     # gamma_p pinned when no kick is flown
         if _costate_angles():
-            return ([-np.pi, -0.5 * np.pi] + list(sim_params.PSO_LB[3:]) + c1_lb,
-                    [np.pi, 0.5 * np.pi] + list(sim_params.PSO_UB[3:]) + c1_ub)
-        return (list(sim_params.PSO_LB) + c1_lb, list(sim_params.PSO_UB) + c1_ub)
+            return ([-np.pi, -0.5 * np.pi] + lb[3:] + c1_lb,
+                    [np.pi, 0.5 * np.pi] + ub[3:] + c1_ub)
+        return (lb + c1_lb, ub + c1_ub)
 
     def get_nobj(self):
         return 1

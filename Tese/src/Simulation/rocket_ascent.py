@@ -55,6 +55,11 @@ _PSEUDO_FORCES_THIS_RUN = True
 # (so a chosen guidance law can fly DURING Stage 1). None for every existing run,
 # so single-law / non-segmented behaviour is completely unchanged.
 _SEGMENTED_ALPHA_HOOK = None
+# Pitch held by the gravity turn's pitch-and-hold kick (GRAVITY_TURN_KICK = "pitch_hold")
+# [rad]: gamma_p, set by _run_stage1a_with_kick at the kick (outside the ODE) and read by
+# rocket_dynamics. None when the kick is the gamma jump, before the kick, and for a steered
+# Stage 1. Reset by run() and run_stage1().
+_STAGE1_HOLD_PITCH = None
 main_engine_cutoff = False
 second_engine_ignition = False
 stage_2_burnt = False
@@ -1497,6 +1502,13 @@ def rocket_dynamics(t, state):
         # for every existing run, so single-law behaviour is byte-identical.
         alpha = _SEGMENTED_ALPHA_HOOK(t, state, F_T, Isp)
 
+    elif (_STAGE1_HOLD_PITCH is not None and kick_performed and F_T > 0
+          and not second_engine_ignition):
+        # The gravity turn's pitch-and-hold kick (GRAVITY_TURN_KICK = "pitch_hold"):
+        # stateless, it releases itself when gamma reaches the held pitch.
+        alpha = gravity_turn_guidance.pitch_hold_alpha(_STAGE1_HOLD_PITCH, gamma,
+                                                        state[2], state[1])
+
     elif (kick_performed and sim_params.GUIDANCE_MODE == "cpr"
           and not _IN_PSO_STAGE1
           and not guidance_phase_active and F_T > 0):
@@ -2078,6 +2090,16 @@ def pitch_program_linear(t, initial_kick_angle):
             return initial_kick_angle * (1.0 - angle_rate)
 
 
+def _gravity_turn_pitch_hold():
+    """True when this Stage-1 kick is the gravity turn's pitch-and-hold: GRAVITY_TURN_KICK
+    is "pitch_hold" and no steering hook flies Stage 1 (a steered first stage keeps the
+    gamma jump it is handed; stage1_law hands it 0 under STAGE1_STEERED_KICK = False)."""
+    mode = getattr(sim_params, "GRAVITY_TURN_KICK", "instantaneous")
+    if mode not in ("instantaneous", "pitch_hold"):
+        raise ValueError(f"GRAVITY_TURN_KICK must be 'instantaneous' or 'pitch_hold', got {mode!r}")
+    return mode == "pitch_hold" and _SEGMENTED_ALPHA_HOOK is None
+
+
 def _run_stage1a_with_kick(init_time, time_horizon, state_init, base_events):
     """Run Stage 1A in two ODE segments around the instantaneous kick.
 
@@ -2092,6 +2114,7 @@ def _run_stage1a_with_kick(init_time, time_horizon, state_init, base_events):
     the kick channel is consumed inside this helper.
     """
     global time_kick_start, kick_performed, _stage1_kick_handled_by_gamma_jump
+    global _STAGE1_HOLD_PITCH
 
     extended_events = list(base_events) + [interrupt_kick_time]
     kick_idx = len(extended_events) - 1
@@ -2109,16 +2132,25 @@ def _run_stage1a_with_kick(init_time, time_horizon, state_init, base_events):
             sol_seg1.y_events = sol_seg1.y_events[:kick_idx]
             return sol_seg1
 
-        # --- Apply the instantaneous γ jump ---
+        # --- Apply the instantaneous γ jump, or start the pitch-and-hold ---
         t_kick = float(sol_seg1.t[-1])
         state_post = sol_seg1.y[:, -1].copy()
-        state_post[3] += current_kick_angle  # state[3] = γ (flight-path angle)
+        if _gravity_turn_pitch_hold():
+            # No jump: rocket_dynamics holds the thrust at gamma_p until the velocity
+            # turns onto it (Guidance/gravity_turn.pitch_hold_alpha).
+            _STAGE1_HOLD_PITCH = state_post[3] + current_kick_angle
+        else:
+            state_post[3] += current_kick_angle  # state[3] = γ (flight-path angle)
 
         time_kick_start = t_kick
         kick_performed = True
         if sim_params.EVENTS_PRINT:
-            print(f"\nInstantaneous pitch-over at t = {t_kick:.4f}s "
-                  f"(Δγ = {np.rad2deg(current_kick_angle):+.4f}°)")
+            if _STAGE1_HOLD_PITCH is not None:
+                print(f"\nPitch-and-hold kick at t = {t_kick:.4f}s "
+                      f"(pitch {np.rad2deg(_STAGE1_HOLD_PITCH):.4f}°)")
+            else:
+                print(f"\nInstantaneous pitch-over at t = {t_kick:.4f}s "
+                      f"(Δγ = {np.rad2deg(current_kick_angle):+.4f}°)")
 
         # --- Resume Stage 1A from the post-kick state ---
         remaining = time_horizon - (t_kick - init_time)
@@ -2543,6 +2575,7 @@ def run(initial_kick_angle, azimuth_override=None):
         Total propellant used in 2nd stage [kg]
     """
     global time_kick_start, kick_performed, _stage1_kick_handled_by_gamma_jump
+    global _STAGE1_HOLD_PITCH
     global main_engine_cutoff
     global second_engine_ignition, stage_2_burnt, time_main_engine_cutoff
     global second_stage_cutoff, flag_falling_single_burn, current_kick_angle
@@ -2586,6 +2619,7 @@ def run(initial_kick_angle, azimuth_override=None):
     time_kick_start = None
     kick_performed = False
     _stage1_kick_handled_by_gamma_jump = False
+    _STAGE1_HOLD_PITCH = None
     main_engine_cutoff = False
     second_engine_ignition = False
     stage_2_burnt = False
@@ -2705,8 +2739,17 @@ def run(initial_kick_angle, azimuth_override=None):
     # the instantaneous gamma jump.
     _instantaneous_kick = (
         getattr(sim_params, 'KICK_PROFILE_MODE', 'triangular') != 'triangular')
+    # GRAVITY_TURN_KICK = "pitch_hold" replaces the kick profile: the helper flies it.
+    # Legacy CPR flies no gravity-turn kick (it starts its ramp at the kick time).
+    _hold_kick = _gravity_turn_pitch_hold()
+    if _hold_kick and sim_params.GUIDANCE_MODE == "cpr":
+        raise ValueError("GRAVITY_TURN_KICK='pitch_hold' with the legacy CPR of run(): "
+                         "that law flies no gravity-turn kick")
+    if _hold_kick and sim_params.GUIDANCE_MODE == "gravity_turn":
+        raise ValueError("GRAVITY_TURN_KICK='pitch_hold': run()'s gravity-turn second "
+                         "stage has no Stage-2 pitch-and-hold (pso_coast and direct do)")
     stage1 = _fly_stage1(initial_state_1, time_1,
-                         use_kick_helper=_instantaneous_kick)
+                         use_kick_helper=_instantaneous_kick or _hold_kick)
 
     if stage1.crashed:
         CRASH_DETECTED = True
@@ -3115,6 +3158,7 @@ def run_stage1(initial_kick_angle):
         True if a ground collision was detected during Stage 1.
     """
     global time_kick_start, kick_performed, _stage1_kick_handled_by_gamma_jump
+    global _STAGE1_HOLD_PITCH
     global main_engine_cutoff
     global second_engine_ignition, stage_2_burnt, time_main_engine_cutoff
     global second_stage_cutoff, flag_falling_single_burn, current_kick_angle
@@ -3151,6 +3195,7 @@ def run_stage1(initial_kick_angle):
     time_kick_start = None
     kick_performed = False
     _stage1_kick_handled_by_gamma_jump = False
+    _STAGE1_HOLD_PITCH = None
     main_engine_cutoff = False
     second_engine_ignition = False
     stage_2_burnt = False

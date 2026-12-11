@@ -65,3 +65,32 @@ def gravity_turn_initialization(initial_state, target_altitude):
         Empty dictionary (no parameters needed for gravity turn)
     """
     return {}
+
+
+# Earth's gravitational parameter [m^3/s^2], as Auxiliary/constants.MU_EARTH. Kept local so
+# this module stays a pure function of its arguments.
+_MU_EARTH = 3.986004418e14
+
+
+def pitch_hold_alpha(theta_hold, gamma, v, r, mu=_MU_EARTH):
+    """Angle of attack of the pitch-and-hold kick [rad] (GRAVITY_TURN_KICK = "pitch_hold").
+
+    The thrust is held at pitch ``theta_hold`` while the velocity is above it; once the
+    flight-path angle has turned down onto it, alpha = 0 and the gravity turn flies on:
+
+        alpha = min(theta_hold - gamma, 0)      while v < sqrt(mu / r)
+        alpha = 0                               otherwise
+
+    The form is stateless, so the release needs no event and nothing is latched out of
+    the ODE right-hand side. It equals "hold, then release for good" because, with
+    alpha = 0, gamma keeps falling below circular speed: gamma_dot = -(g/v - v/r) cos(gamma)
+    < 0 (the planar Coriolis term is two orders smaller at the speeds of a kick). At or
+    above circular speed gamma can rise again, and the hold must not come back: hence
+    the speed condition. A hold above the velocity (theta_hold > gamma) never releases,
+    so only a pitch-down is a kick: the command is then 0.
+
+    Parameters: theta_hold, gamma [rad]; v [m/s]; r [m] from the Earth's centre.
+    """
+    if v >= np.sqrt(mu / r):
+        return 0.0
+    return min(float(theta_hold) - float(gamma), 0.0)

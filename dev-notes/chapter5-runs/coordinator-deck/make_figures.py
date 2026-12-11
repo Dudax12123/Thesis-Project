@@ -4,7 +4,7 @@ Every figure goes through the project's plot library (Plots/results_figures: _st
 archive loader), at a slide-sized font. Numbers come from the archives through the
 report's own Run class, so the deck and the report read the same values.
 
-    python make_figures.py        -> Output_Plots/chapter5_report/deck/*.png + deck_data.json
+    python make_figures.py        -> Output_Plots/chapter5_report_batch1_20261210/deck/*.png + deck_data.json
 """
 import importlib.util
 import json
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+os.environ["CH5_BATCH"] = "1"                 # the deck is about the first batch (2026-12-10)
 spec = importlib.util.spec_from_file_location("report", HERE.parent / "report.py")
 rep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rep)                 # puts the frozen worktree's Tese/src on sys.path

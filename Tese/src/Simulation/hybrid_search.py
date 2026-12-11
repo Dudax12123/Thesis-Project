@@ -215,9 +215,13 @@ REPLAYED_FROM = None
 # ---------------------------------------------------------------------------
 
 def _on_bound(x, lb, ub, rel=1e-3):
+    """Indices of x on a bound of its box. A pinned variable (lb == ub, e.g. a steered
+    first stage's gamma_p under STAGE1_STEERED_KICK = False) is never reported."""
     lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
-    z = (np.asarray(x, dtype=float) - lb) / (ub - lb)
-    return [int(i) for i in np.flatnonzero((z < rel) | (z > 1.0 - rel))]
+    span = ub - lb
+    free = span > 0
+    z = (np.asarray(x, dtype=float) - lb) / np.where(free, span, 1.0)
+    return [int(i) for i in np.flatnonzero(((z < rel) | (z > 1.0 - rel)) & free)]
 
 
 def pso_exit(x, metrics, lb, ub, mon=None):
@@ -297,6 +301,9 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     to_x = to_x or (lambda y: [float(v) for v in y])
     lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
     span = ub - lb
+    # A pinned variable (lb == ub) stays at lb: its scaled coordinate is boxed to [0, 0],
+    # takes no derivative probes, and lb + span*z maps every z back to lb.
+    free = span > 0
     tol = np.array(tolerances())
     ftol, c_scale = stop_rule()
     eps = float(sim_params.SLSQP_EPS)
@@ -377,6 +384,8 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
             f0, c0 = obj(z), ceq(z)
             g, a = np.zeros(len(z)), np.zeros((3, len(z)))
             for i in range(len(z)):
+                if not free[i]:
+                    continue                # pinned: a zero column
                 probes = []
                 for step in (eps, -eps):
                     zs = z.copy()
@@ -416,9 +425,10 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
             raise StopIteration     # scipy ends the run with status 99
 
     t0 = time.time()
-    z0 = np.clip((np.asarray(to_local(x0), dtype=float) - lb) / span, 0.0, 1.0)
+    z0 = np.clip((np.asarray(to_local(x0), dtype=float) - lb) / np.where(free, span, 1.0),
+                 0.0, 1.0) * free
     res = minimize(obj, z0, method="SLSQP", jac=lambda z: jacobians(z)[0],
-                   bounds=[(0.0, 1.0)] * len(z0),
+                   bounds=[(0.0, 1.0) if f else (0.0, 0.0) for f in free],
                    constraints=[{'type': 'eq', 'fun': ceq,
                                  'jac': lambda z: jacobians(z)[1]}],
                    callback=callback,
@@ -451,7 +461,7 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     # Not worse than the swarm: by burn time when the swarm point was feasible; any
     # feasible point beats an infeasible swarm point.
     kept = ok_feas and (not feasible(m0) or m1['J_nd'] <= m0['J_nd'] + 1e-12)
-    bound = _on_bound(z1, np.zeros(len(z0)), np.ones(len(z0)), rel=1e-6)
+    bound = _on_bound(z1, np.zeros(len(z0)), free.astype(float), rel=1e-6)
     on_b = "_ON_BOUND" + str(bound) if bound else ""
     # SLSQP's iterations; the history has a row per accepted point, the swarm's first.
     n_iter = int(getattr(res, 'nit', max(len(hist) - 1, 0)))

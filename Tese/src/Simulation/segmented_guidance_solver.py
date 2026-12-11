@@ -1014,6 +1014,10 @@ def run_segmented(verbose=True):
     """
     from Simulation.stage1_law import require_gravity_turn
     require_gravity_turn("the segmented mode")
+    if getattr(sim_params, "GRAVITY_TURN_KICK", "instantaneous") != "instantaneous":
+        # Its Stage-1 laws fly through the steering hook, which keeps the gamma jump.
+        raise ValueError("GRAVITY_TURN_KICK='pitch_hold' is not implemented for the "
+                         "segmented mode")
     validate_schedule()
     # A segment that reuses the stored indirect-PMP control needs the reference's
     # α history; otherwise the lighter state-only reference is enough.

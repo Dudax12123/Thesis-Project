@@ -12,7 +12,13 @@ c1 after gamma_p:
     exp_shooting      c1 = [a, b]              theta = a*exp(b*(t - t_k))
 
 The kick is the same instantaneous jump of gamma to gamma_p for every law, so gamma_p
-stays a decision variable. Time runs from the kick t_k = TIME_TO_START_KICK. The tangent
+stays a decision variable. Time runs from the kick t_k = TIME_TO_START_KICK.
+
+STAGE1_STEERED_KICK = False (2026-12-10): the kick belongs to the gravity turn. A steered
+law flies no kick -- the vehicle rises vertically to t_k and the law steers from there
+with its own command -- so gamma_p is pinned to pi/2 in the search (pso_bounds) and cpr
+takes its initial pitch as a constant, c1 = [theta_0, theta_dot]. A gravity-turn first
+stage keeps its kick, a jump or a pitch-and-hold (GRAVITY_TURN_KICK). The tangent
 span ends at the planned MECO (planned_meco_time), past which theta_f is held. From MECO
 to second-stage ignition the engine is off and alpha = 0, as for every other case.
 
@@ -49,6 +55,10 @@ _NOMINAL_KICK = 1.55 - np.pi / 2.0
 _MECO_CACHE = {}
 
 
+# cpr's constants when the law decides its own initial pitch (STAGE1_STEERED_KICK = False).
+_CPR_OWN_PITCH = ("theta_0", "theta_dot")
+
+
 def law():
     """The validated STAGE1_LAW setting."""
     name = getattr(sim_params, "STAGE1_LAW", "gravity_turn")
@@ -57,8 +67,34 @@ def law():
     return name
 
 
+def kick_flown():
+    """False when a steered first stage flies no kick (STAGE1_STEERED_KICK = False). The
+    gravity turn always flies its kick."""
+    flag = getattr(sim_params, "STAGE1_STEERED_KICK", True)
+    if not isinstance(flag, bool):
+        raise ValueError(f"STAGE1_STEERED_KICK must be True or False, got {flag!r}")
+    return law() == "gravity_turn" or flag
+
+
+def constant_names(name=None):
+    """The names of a law's constants c1, in decision-vector order."""
+    name = law() if name is None else name
+    if name == "cpr" and not getattr(sim_params, "STAGE1_STEERED_KICK", True):
+        return _CPR_OWN_PITCH
+    return LAWS[name]
+
+
 def n_constants():
-    return len(LAWS[law()])
+    return len(constant_names())
+
+
+def pso_bounds():
+    """(lb, ub) of the indirect solver's 7 base variables, sim_params.PSO_LB/UB, with
+    gamma_p (index 6) pinned to pi/2 when no kick is flown (kick_flown())."""
+    lb, ub = [float(v) for v in sim_params.PSO_LB], [float(v) for v in sim_params.PSO_UB]
+    if not kick_flown():
+        lb[6] = ub[6] = float(np.pi / 2.0)
+    return lb, ub
 
 
 def require_gravity_turn(architecture):
@@ -72,6 +108,7 @@ def require_gravity_turn(architecture):
 def bounds():
     """(lb, ub) of c1 [rad, rad/s, 1/s, -]."""
     box = {
+        "theta_0": np.deg2rad(sim_params.STAGE1_CPR_THETA_0_BOUNDS_DEG),
         "theta_dot": np.deg2rad(sim_params.STAGE1_CPR_THETA_DOT_BOUNDS_DEG),
         "theta_i": np.deg2rad(sim_params.STAGE1_TAN_THETA_I_BOUNDS_DEG),
         "theta_f": np.deg2rad(sim_params.STAGE1_TAN_THETA_F_BOUNDS_DEG),
@@ -79,7 +116,7 @@ def bounds():
         "a": sim_params.STAGE1_EXP_A_BOUNDS,
         "b": sim_params.STAGE1_EXP_B_BOUNDS,
     }
-    names = LAWS[law()]
+    names = constant_names()
     return [float(box[k][0]) for k in names], [float(box[k][1]) for k in names]
 
 
@@ -104,12 +141,15 @@ def pitch_command(name, gamma_p, c1, t_meco):
     """theta(t) [rad] of the law, as a pure function of time."""
     t_k = float(sim_params.TIME_TO_START_KICK)
     c1 = [float(v) for v in c1]
-    if len(c1) != len(LAWS[name]):
-        raise ValueError(f"{name} takes {len(LAWS[name])} constants, got {len(c1)}")
+    names = constant_names(name)
+    if len(c1) != len(names):
+        raise ValueError(f"{name} takes {len(names)} constants, got {len(c1)}")
     # The guidance modules return alpha = theta - gamma; gamma = 0 leaves theta.
     if name == "cpr":
         clamp = bool(sim_params.CPR_HORIZONTAL_CLAMP)
-        return lambda t: cpr.cpr_alpha(t, t_k, gamma_p, c1[0], 0.0, clamp_horizontal=clamp)
+        # Its own initial pitch when it flies no kick; else the kick's gamma_p.
+        theta_0, theta_dot = (c1 if names == _CPR_OWN_PITCH else (gamma_p, c1[0]))
+        return lambda t: cpr.cpr_alpha(t, t_k, theta_0, theta_dot, 0.0, clamp_horizontal=clamp)
     if name == "linear_tangent":
         return lambda t: lts.open_loop_alpha(t, t_k, t_meco, 0.0, *c1)
     if name == "bilinear_tangent":
@@ -120,9 +160,10 @@ def pitch_command(name, gamma_p, c1, t_meco):
 
 
 def run_stage1(gamma_p, c1=()):
-    """ra.run_stage1 at kick gamma_p - pi/2, steered by STAGE1_LAW with constants c1."""
+    """ra.run_stage1 at kick gamma_p - pi/2, steered by STAGE1_LAW with constants c1.
+    A steered law under STAGE1_STEERED_KICK = False flies no kick, whatever gamma_p is."""
     name = law()
-    kick = gamma_p - np.pi / 2.0
+    kick = gamma_p - np.pi / 2.0 if kick_flown() else 0.0
     if name == "gravity_turn":
         if len(c1):
             raise ValueError("a gravity-turn first stage has no constants")

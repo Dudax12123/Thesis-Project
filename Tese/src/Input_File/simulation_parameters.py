@@ -244,6 +244,28 @@ DURATION_INITIAL_KICK = 45.                     # duration of the triangular alp
 #                      kick_angle = gamma_p - pi/2 computed internally.
 KICK_PROFILE_MODE = "triangular"   # Options: "triangular", "instantaneous"
 
+# The gravity turn's kick (2026-12-10). The kick belongs to the gravity turn: it is
+# flown wherever the gravity turn steers, and only there (a steered first stage: see
+# STAGE1_STEERED_KICK).
+#   "instantaneous" : the gamma jump to gamma_p at TIME_TO_START_KICK (as before).
+#   "pitch_hold"    : from TIME_TO_START_KICK the thrust is held at pitch gamma_p until
+#                     the velocity turns onto it, then alpha = 0 (Guidance/gravity_turn.py,
+#                     pitch_hold_alpha). gamma_p keeps its meaning, the flight-path angle
+#                     at the end of the pitch-over, but is reached ~4 s later and faster,
+#                     so the same flight needs a value ~1.8 deg lower (B_gravity_turn:
+#                     hold at 86.72 deg = jump to 88.51 deg). The pitch-over is paid
+#                     through alpha; the jump rotates the velocity for free (1 m/s at
+#                     1.5 deg and 39 m/s, 30 m/s at 45 deg).
+#                     A gravity-turn SECOND stage (pso_coast, direct) then opens with a
+#                     pitch-and-hold too, at gamma_ign + delta2: delta2 joins the decision
+#                     vector after the law's other variables, in GT_STAGE2_KICK_BOUNDS_DEG.
+#                     Never at a burn after a coast. Instantaneous is not offered there: at
+#                     3.3 km/s the jump would be worth 57 m/s per degree.
+# Stage 1: every architecture through ra.run_stage1, and run() (any KICK_PROFILE_MODE).
+# The segmented solver and run()'s legacy CPR, which fly no gravity-turn kick, raise.
+GRAVITY_TURN_KICK = "instantaneous"   # Options: "instantaneous", "pitch_hold"
+GT_STAGE2_KICK_BOUNDS_DEG = [-10.0, 0.0]   # delta2: Stage-2 hold pitch minus gamma at ignition [deg]
+
 # Initial kick angle used for single (non-optimised) runs. The apogee_check
 # brute search over the kick angle uses ALPHA_LOWEST/ALPHA_HIGHEST — see §10.
 INITIAL_KICK_ANGLE = - np.deg2rad(3.0)          # Initial kick angle [rad]
@@ -662,6 +684,14 @@ PSO_UB = [ 1.0,   1.0,   1.0, 3500.0, 100.0, 100.0,  1.57]   # upper bounds
 # -16..46 deg; bilinear with theta_i <= 89 deg: theta_f 11-39 deg, eta 0.986-0.992;
 # exponential a 1.57-1.73, b -0.022..-0.004.
 STAGE1_LAW = "gravity_turn"
+# A steered first stage and the kick (2026-12-10). True: the gamma_p jump, as before.
+# False: no kick -- the vehicle rises vertically to TIME_TO_START_KICK and the law steers
+# from there with its own command, so each law decides its initial pitch. gamma_p is
+# pinned to pi/2 in the search, and cpr gains its initial pitch theta_0 as a constant
+# (c1 = [theta_0, theta_dot]; the tangent laws' theta_i and exponential's a already are).
+# A gravity-turn first stage keeps its kick (GRAVITY_TURN_KICK).
+STAGE1_STEERED_KICK = True
+STAGE1_CPR_THETA_0_BOUNDS_DEG = [45.0, 89.0]     # cpr pitch at TIME_TO_START_KICK [deg]
 STAGE1_CPR_THETA_DOT_BOUNDS_DEG = [0.02, 1.0]     # [deg/s]
 STAGE1_TAN_THETA_I_BOUNDS_DEG   = [45.0, 89.0]    # pitch at the kick [deg]
 STAGE1_TAN_THETA_F_BOUNDS_DEG   = [-20.0, 70.0]   # pitch at the planned MECO [deg]

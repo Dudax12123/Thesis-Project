@@ -2,6 +2,13 @@
 
 Nothing here has been flown at production budget.
 
+**Two batches (2026-12-11).** The first (49 runs, 2026-12-08 -> 12-10, b0b3e66, instantaneous kick,
+CPR clamp) is kept as flown in `Output/chapter5_batch1_20261210/`, its report frozen in
+`Output_Plots/chapter5_report_batch1_20261210/` (a README in each says how it differs). The second batch
+(pitch-and-hold kick, no kick for the steered C laws, CPR without the clamp, B_gravity_turn swarmed with
+delta2, D2's own ranges) flies into the plain names, `Output/chapter5/` and `Output_Plots/chapter5_report/`.
+`report.py` picks one with `CH5_BATCH` (default 2); the coordinator deck's scripts set 1. Not launched yet.
+
 ## The 21 flights
 
 `run_results_matrix.py --suite chapter5` (`build_chapter5`, `BASELINE_CH5`). All: 280 km circular, no rotation

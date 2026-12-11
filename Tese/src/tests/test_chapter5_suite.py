@@ -15,8 +15,9 @@ import Simulation.rocket_ascent as ra
 import Simulation.stage1_law as s1
 
 CASES = {c["name"]: c for c in rrm.build_chapter5()}
-# Inside the bounds, and every one of them flies to MECO.
-C1 = {"cpr": [np.deg2rad(0.45)],
+# Inside the bounds, and every one of them flies to MECO. Under BASELINE_CH5 a steered
+# first stage flies no kick, so cpr takes its own initial pitch: [theta_0, theta_dot].
+C1 = {"cpr": [np.deg2rad(88.0), np.deg2rad(0.45)],
       "linear_tangent": [np.deg2rad(70.0), np.deg2rad(20.0)],
       "bilinear_tangent": [np.deg2rad(88.0), np.deg2rad(25.0), 0.98],
       "exp_shooting": [1.6, -0.01]}
@@ -61,6 +62,16 @@ class TestSuite:
         assert b["PSO_LB"][5] == b["PSO_COAST_LB"][2] == 5.0       # nor one at ignition
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
+    def test_d2_has_its_own_kick_and_coast_ranges(self):
+        """D2 alone widens the kick down to the vacuum crash edge, cuts its top below the
+        87-deg short-coast family and raises the coast bound (2026-12-11)."""
+        b, o = rrm.BASELINE_CH5, CASES["D2_no_atmosphere"]["overrides"]
+        assert (o["PSO_LB"][6], o["PSO_UB"][6], o["PSO_UB"][3]) == (1.35, 1.45, 4000.0)
+        assert o["PSO_LB"][:6] == b["PSO_LB"][:6]
+        assert o["PSO_UB"][:3] + o["PSO_UB"][4:6] == b["PSO_UB"][:3] + b["PSO_UB"][4:6]
+        assert [k for k, c in CASES.items()
+                if {"PSO_LB", "PSO_UB"} & set(c["overrides"])] == ["D2_no_atmosphere"]
+
     def test_closed_loop_altitude_tolerance(self):
         """10 m for A's closed-loop laws only; every other flight keeps the config's 1 m."""
         loose = sorted(k for k, c in CASES.items() if "FEAS_DH_M" in c["overrides"])
@@ -75,6 +86,18 @@ class TestSuite:
         assert rrm.BASELINE_CH5["PSO_COAST_CPR_THETA_DOT_LB_DEG"] == 0.001
         assert "PSO_COAST_CPR_THETA_DOT_LB_DEG" not in rrm.BASELINE
         assert sp.PSO_COAST_CPR_THETA_DOT_LB_DEG == 0.02
+
+    def test_kick_belongs_to_the_gravity_turn(self):
+        """Every gravity turn opens with a pitch-and-hold; a steered first stage flies no
+        kick; B_gravity_turn carries its Stage-2 kick delta2, so it is swarmed (2026-12-10)."""
+        b = rrm.BASELINE_CH5
+        assert b["GRAVITY_TURN_KICK"] == "pitch_hold" and b["STAGE1_STEERED_KICK"] is False
+        assert sp.GRAVITY_TURN_KICK == "instantaneous" and sp.STAGE1_STEERED_KICK is True
+        o = CASES["B_gravity_turn"]["overrides"]
+        assert o["DIRECT_OPTIMIZER"] == "pso" and o["DIRECT_OPEN_LOOP_CONSTANTS"] is True
+        # One gamma_p box in every Case, the grid's included.
+        assert (b["PSO_LB"][6] == b["PSO_COAST_LB"][3] == b["PSO_DIRECT_LB"][0]
+                == b["DIRECT_GRID_GAMMA_P_BOUNDS"][0])
 
     def test_set_suite(self, monkeypatch):
         monkeypatch.setattr(rrm, "SUITE", rrm.SUITE)
@@ -118,14 +141,22 @@ class TestStage1Law:
     def test_pitch_commands(self, ch5):
         ch5()
         tk, tm, gp = sp.TIME_TO_START_KICK, 146.0, 1.545
+        th0, rate = C1["cpr"]
+        # No kick: cpr starts from its own pitch theta_0, whatever gamma_p is.
         th = s1.pitch_command("cpr", gp, C1["cpr"], None)
-        assert th(tk) == pytest.approx(gp)
-        assert th(tk + 100.0) == pytest.approx(gp - 100.0 * C1["cpr"][0])
+        assert th(tk) == pytest.approx(th0)
+        assert th(tk + 100.0) == pytest.approx(th0 - 100.0 * rate)
         # One rate for the whole stage: the ramp passes below the horizontal (2026-12-10) ...
-        assert th(tk + 1e4) == pytest.approx(gp - 1e4 * C1["cpr"][0])
+        assert th(tk + 1e4) == pytest.approx(th0 - 1e4 * rate)
         # ... unless the former clamp is switched back on.
         ch5(CPR_HORIZONTAL_CLAMP=True)
         assert s1.pitch_command("cpr", gp, C1["cpr"], None)(tk + 1e4) == 0.0
+        # With the kick (STAGE1_STEERED_KICK = True, the b0b3e66 batch) it starts at gamma_p.
+        ch5(STAGE1_STEERED_KICK=True)
+        th = s1.pitch_command("cpr", gp, [rate], None)
+        assert th(tk) == pytest.approx(gp)
+        assert th(tk + 100.0) == pytest.approx(gp - 100.0 * rate)
+        ch5()
         for law in ("linear_tangent", "bilinear_tangent"):
             th = s1.pitch_command(law, gp, C1[law], tm)
             assert th(tk) == pytest.approx(C1[law][0])
@@ -141,8 +172,13 @@ class TestStage1Law:
     def test_problem_dimension(self, ch5, law):
         ch5(STAGE1_LAW=law)
         lb, ub = ips.IndirectTPBVPProblem().get_bounds()
-        assert len(lb) == len(ub) == 7 + len(s1.LAWS[law])
-        assert all(a < b for a, b in zip(lb, ub))
+        assert len(lb) == len(ub) == 7 + len(s1.constant_names(law))
+        # gamma_p (index 6) is pinned at pi/2 for a steered law: it flies no kick.
+        for i, (a, b) in enumerate(zip(lb, ub)):
+            if i == 6 and law != "gravity_turn":
+                assert a == b == pytest.approx(np.pi / 2)
+            else:
+                assert a < b
         # The test constants sit inside the box the swarm searches.
         for v, a, b in zip(C1.get(law, []), lb[7:], ub[7:]):
             assert a <= v <= b
@@ -151,6 +187,8 @@ class TestStage1Law:
         ch5(STAGE1_LAW="cpr")
         with pytest.raises(ValueError):
             s1.run_stage1(1.545, [])
+        with pytest.raises(ValueError):          # theta_0 missing
+            s1.run_stage1(1.545, C1["cpr"][1:])
         ch5(STAGE1_LAW="gravity_turn")
         with pytest.raises(ValueError):
             s1.run_stage1(1.545, [0.1])
@@ -158,12 +196,28 @@ class TestStage1Law:
     @pytest.mark.parametrize("law", sorted(C1))
     def test_full_matches_search_trajectory(self, ch5, law):
         ch5(STAGE1_LAW=law, GUIDANCE_MODE="indirect_pmp")
-        x = [-1e-5, -0.01, -0.99995, 500.0, 75.0, 98.0, 1.545, *C1[law]]
+        x = [-1e-5, -0.01, -0.99995, 500.0, 75.0, 98.0, np.pi / 2, *C1[law]]
         res = ips.run_indirect_trajectory(*x)
         assert not res["crashed"]
         out = ips.run_indirect_full(x, verbose=False)
         assert np.allclose(out[-1]["state_final_propagated"], res["state_final_propagated"])
         assert ips.IndirectTPBVPProblem().fitness(x)[0] < ips.CRASH_PENALTY
+
+    @pytest.mark.parametrize("law", sorted(C1))
+    def test_steered_law_flies_no_kick(self, ch5, law):
+        ch5(STAGE1_LAW=law)
+        a, b = s1.run_stage1(1.50, C1[law]), s1.run_stage1(np.pi / 2, C1[law])
+        assert np.array_equal(a[3], b[3]) and np.array_equal(a[4], b[4])
+        t, y = a[3], a[4]
+        tk = sp.TIME_TO_START_KICK
+        assert np.all(np.abs(y[3][t < tk - 1e-9] - np.pi / 2) < 1e-12)   # vertical to t_k
+        lb, ub = s1.pso_bounds()
+        assert lb[6] == ub[6] == np.pi / 2
+        # The b0b3e66 setting kicks it: gamma_p changes the flight.
+        ch5(STAGE1_LAW=law, STAGE1_STEERED_KICK=True)
+        c1 = C1[law][1:] if law == "cpr" else C1[law]
+        a, b = s1.run_stage1(1.50, c1), s1.run_stage1(1.545, c1)
+        assert not np.array_equal(a[4], b[4])
 
     def test_overflow_costs_the_particle(self, ch5, monkeypatch):
         ch5(GUIDANCE_MODE="indirect_pmp")
@@ -192,7 +246,7 @@ class TestCoastRefine:
         pcs = pytest.importorskip("Simulation.pso_coast_solver")
         ch5(GUIDANCE_MODE="gravity_turn", COAST_REFINE_MAX_EVALS=40)
         lb, ub = pcs.CoastPSOProblem().get_bounds()
-        x0 = [1200.0, 79.0, 98.5, 1.54]
+        x0 = [1200.0, 79.0, 98.5, 1.51, -0.02]      # + the Stage-2 kick delta2 [rad]
         f0 = pcs.CoastPSOProblem().fitness(x0)[0]
         x, f = pcs._refine_local(x0, f0, lb, ub, verbose=False)
         assert f <= f0
@@ -209,7 +263,9 @@ class TestFairingInStage2:
 
     def test_low_staging_sheds_at_the_crossing(self, ch5):
         pcs = pytest.importorskip("Simulation.pso_coast_solver")
-        ch5(GUIDANCE_MODE="linear_tangent", COAST_METHOD="pso_coast")
+        # X_LOW was found with the gamma jump; the mechanism does not depend on the kick.
+        ch5(GUIDANCE_MODE="linear_tangent", COAST_METHOD="pso_coast",
+            GRAVITY_TURN_KICK="instantaneous")
         res = pcs._fly_coast_x(self.X_LOW)
         assert not res["crashed"]
         assert ra.fairing_jettisoned

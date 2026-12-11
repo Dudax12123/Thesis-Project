@@ -126,6 +126,16 @@ class TestExitFlags:
                                      verbose=False)
         assert flag['label'] == "CONVERGED" and flag['kept'] and flag['mode'] == 0
         assert np.allclose(x, [0.5, 0.5, 0.3, 0.7], atol=1e-4)
+        # A pinned variable (lb == ub: a steered first stage's gamma_p) stays put and is
+        # never reported on its bound.
+        def flight5(x):
+            assert x[4] == 0.9
+            return flight(x[:4])
+        x, m, flag = hy.slsqp_polish(flight5, x0 + [0.9], [0.0] * 4 + [0.9],
+                                     [2.0] * 4 + [0.9], flight5(x0 + [0.9]), verbose=False)
+        assert flag['label'] == "CONVERGED" and flag['kept']
+        assert np.allclose(x[:4], [0.5, 0.5, 0.3, 0.7], atol=1e-4) and x[4] == 0.9
+        assert hy._on_bound([1.0, 0.9], [0.0, 0.9], [2.0, 0.9]) == []
         h = flag['history']             # the accepted iterates, the swarm point first
         assert h['iter'][0] == 0 and h['prop'][0] == pytest.approx(flight(x0)['prop'])
         assert h['iter'][-1] <= flag['iterations'] and np.all(np.diff(h['iter']) > 0)
@@ -371,8 +381,8 @@ X_FLOWN = {"A_gravity_turn": [2999.999999999998, 78.5410934293258, 99.7554858769
 @pytest.mark.parametrize("case", sorted(X_FLOWN))
 def test_kilograms_per_unit_burn_fraction(ch5, case):
     # stop_rule converts SLSQP_STOP_KG with KG_PER_J = M_PROP_2: the propellant left is
-    # M_PROP_2 * (1 - J_nd) in all three solvers.
-    ch5(case, 4, 1)
+    # M_PROP_2 * (1 - J_nd) in all three solvers. X_FLOWN was flown with the gamma jump.
+    ch5(case, 4, 1, GRAVITY_TURN_KICK="instantaneous", STAGE1_STEERED_KICK=True)
     import Simulation.pso_coast_solver as pcs
     import Simulation.direct_pso_solver as dps
     flight = {"A": pcs.coast_flight_metrics, "B": dps.direct_flight_metrics,

@@ -603,6 +603,18 @@ BASELINE_CH5 = {
     "STAGE1_LAW": "gravity_turn",
     # CPR without the horizontal clamp (user, 2026-12-10); the b0b3e66 batch flew it with.
     "CPR_HORIZONTAL_CLAMP": False,
+    # The kick belongs to the gravity turn (user, 2026-12-10; the b0b3e66 batch flew the
+    # gamma jump for every first stage). Every gravity turn opens with a pitch-and-hold:
+    # Stage 1 at gamma_p, and a gravity-turn second stage (A and B) at gamma_ign + delta2.
+    # A steered first stage (C) flies no kick: each law decides its initial pitch.
+    "GRAVITY_TURN_KICK": "pitch_hold",
+    "STAGE1_STEERED_KICK": False,
+    # gamma_p's lower bound 1.45 rad (not 1.50) in every Case: held, the same flight needs a
+    # lower value than jumped, the more so the larger the kick (B_gravity_turn: 1.5135 held
+    # = 1.5447 jumped). Stage 1 separates underground below ~1.517 jumped and ~1.46 held
+    # (measured 2026-12-10), so 1.45 reaches as far past that edge as 1.50 did.
+    "PSO_DIRECT_LB": [1.45, 50.0],
+    "DIRECT_GRID_GAMMA_P_BOUNDS": (1.45, 1.57),
     "INDIRECT_PMP_TRANSVERSALITY": "duration_stationarity",
     "INDIRECT_PMP_STAGE2_FRAME": "rotating_pseudo_forces",
     # A and B at 250x1000, C and D at 750x1500.
@@ -617,9 +629,9 @@ BASELINE_CH5 = {
     # starts at ignition, is a corner where SLSQP sees a stationary point: A_linear_tangent
     # stopped at 0 s / 18 913 kg, and with the 10 s floor alone at 10 s with arc 1 at 0 %
     # (18 875 kg). With both floors its polish climbs to a 2297 s coast, 20 546 kg.
-    "PSO_COAST_LB": [10.0, 0.0, 5.0, 1.50],
+    "PSO_COAST_LB": [10.0, 0.0, 5.0, 1.45],
     "PSO_COAST_UB": [3000.0, 100.0, 100.0, 1.57],
-    "PSO_LB": [-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.50],
+    "PSO_LB": [-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.45],
     "PSO_UB": [1.0, 1.0, 1.0, 3000.0, 100.0, 100.0, 1.57],
     "PSO_DIRECT_W_FPA": 3.0,                 # Section 5.4.4
     # One swarm, run to its last generation, then one SLSQP run from its champion (user,
@@ -671,7 +683,9 @@ def build_chapter5():
         tol = {"FEAS_DH_M": 10.0} if law in CLOSED_LOOP_LAWS else {}
         add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **tol)
     for law in laws:
-        if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
+        # The gravity turn's constant is its Stage-2 kick delta2 (GRAVITY_TURN_KICK =
+        # "pitch_hold"): [gamma_p, burn, delta2], a swarm like the open-loop laws.
+        if law in OPEN_LOOP_LAWS or law == "gravity_turn":    # [gamma_p, burn, c2]: swarm
             search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
             if law == "exp_shooting":
                 # Without a coast the last burn must end below the horizon. A's box
@@ -691,7 +705,18 @@ def build_chapter5():
     # no-atmosphere switch: drag, lift, back-pressure and fairing all go.
     add("D1_rotation", "case_D", GUIDANCE_MODE="indirect_pmp", ENABLE_EARTH_ROTATION=True,
         INCLUDE_PSEUDO_FORCES=True, COMPUTE_CROSS_HEADING_COUNTER_FORCE=True)
-    add("D2_no_atmosphere", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False)
+    # D2 has its own kick and coast ranges (user, 2026-12-09/11): without drag nothing
+    # trades against a flat, low climb, so the kick may start the ascent flatter. With the
+    # pitch-and-hold kick, Stage 1 separates underground below gamma_p ~ 1.358 rad in
+    # vacuum (measured 2026-12-11: 1.355 crashes, 1.360 separates at 2.1 km, -8.8 deg);
+    # the lower bound sits just under that edge, so the swarm finds the edge itself. The
+    # upper bound, 1.45 rad held, shuts out the short-coast family near 87 deg jumped
+    # (1.4596 held) that trapped three of the first batch's five seeds 1.4 t lower; the
+    # first batch's lower bound, 1.50 jumped, is 1.421 held. Its best seeds also sat on
+    # the 3000 s coast bound, hence 4000 s. No minimum altitude (user, 2026-12-09).
+    add("D2_no_atmosphere", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False,
+        PSO_LB=[-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.35],
+        PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.45])
     return cases
 
 

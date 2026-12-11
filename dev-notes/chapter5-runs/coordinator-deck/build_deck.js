@@ -1,5 +1,5 @@
 // Coordinator deck, 2026-12-10: Chapter 5 batch results and the issues raised.
-// Numbers from Output_Plots/chapter5_report/deck/deck_data.json (make_figures.py), figures from the
+// Numbers from Output_Plots/chapter5_report_batch1_20261210/deck/deck_data.json (make_figures.py), figures from the
 // same folder (drawn through the project plot library). Large type throughout (coordinator's preference):
 // body 18 pt, captions 16 pt, slide titles 36 pt.
 //   NODE_PATH=<dir with pptxgenjs> PPTX_SKILL=<pptx skill dir> node build_deck.js
@@ -10,7 +10,7 @@ const pptxgen = require("pptxgenjs");
 const SKILL = process.env.PPTX_SKILL;
 const { applyTheme } = require(path.join(SKILL, "scripts", "apply_theme.js"));
 
-const FIG = "C:/Users/eduar/Desktop/Tese/Code/Thesis-Project/Tese/src/Output_Plots/chapter5_report/deck";
+const FIG = "C:/Users/eduar/Desktop/Tese/Code/Thesis-Project/Tese/src/Output_Plots/chapter5_report_batch1_20261210/deck";
 const OUT = path.join(__dirname, "Chapter5_batch_results_2026-12-10.pptx");
 const D = JSON.parse(fs.readFileSync(path.join(FIG, "deck_data.json"), "utf8"));
 const RUN = Object.fromEntries(D.runs.map((r) => [r.key, r]));

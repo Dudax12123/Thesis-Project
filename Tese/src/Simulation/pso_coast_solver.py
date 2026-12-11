@@ -59,6 +59,7 @@ import Guidance.cpr_guidance as cpr_guidance_module
 import Guidance.peg_guidance as peg_guidance_mod
 import Guidance.peg_guidance_new as peg_new_mod
 import Guidance.exp_shooting_guidance as exp_shoot_mod
+import Guidance.gravity_turn as gravity_turn_mod
 
 # ---------------------------------------------------------------------------
 # State-strip helper (mirrors indirect_pso_solver._strip_to_pmp_state)
@@ -214,6 +215,12 @@ class GuidanceState:
     tan_t0: Optional[float] = None
     tan_tf: Optional[float] = None
 
+    # gravity_turn's Stage-2 pitch-and-hold (GRAVITY_TURN_KICK = "pitch_hold"): the held
+    # pitch gamma_ign + delta2 [rad], set by the solver at the first Stage-2 ignition
+    # (outside the ODE). Cleared by restart_for_new_burn: a burn after a coast opens
+    # with no kick. None leaves the gravity turn at alpha = 0, as before.
+    gt_hold_theta: Optional[float] = None
+
     # Alpha / time log for dense-output post-processing
     alpha_log: List[float] = field(default_factory=list)
     time_log: List[float] = field(default_factory=list)
@@ -258,6 +265,7 @@ class GuidanceState:
         self.apollo_coefficients_frozen = False
         self.exp_shoot_a = None
         self.exp_shoot_b = None
+        self.gt_hold_theta = None
 
     def discard_logs_after(self, t_cut):
         """Drop the output logs' entries later than *t_cut*.
@@ -557,7 +565,8 @@ def _compute_alpha_stage2(t, state, F_T, Isp, gs):
                     gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_mu)
 
         elif mode == "gravity_turn":
-            alpha = 0.0
+            alpha = (0.0 if gs.gt_hold_theta is None else
+                     gravity_turn_mod.pitch_hold_alpha(gs.gt_hold_theta, gamma, v, r_val))
 
         elif mode == "cpr":
             alpha = cpr_guidance_module.cpr_alpha(
@@ -872,10 +881,28 @@ def solve_guided_arc(fun, gs, t_span, y0, t_eval=None, **kwargs):
 # Full Stage-1 → Stage-2 trajectory runner (PSO inner loop)
 # ===========================================================================
 
+def _gt_hold_pitch(state_at_ign, gt_kick2):
+    """The Stage-2 hold pitch gamma_ign + delta2 [rad] of a gravity turn, or None.
+
+    Refuses a gravity-turn flight under GRAVITY_TURN_KICK = "pitch_hold" that was handed
+    no delta2 (a decision vector without it would silently fly the old law), and a delta2
+    under any other setting."""
+    is_gt = sim_params.GUIDANCE_MODE == "gravity_turn"
+    if gt_kick2 is None:
+        if is_gt and gt_stage2_hold():
+            raise ValueError("GRAVITY_TURN_KICK='pitch_hold': the gravity turn's Stage-2 "
+                             "kick delta2 is missing from the decision vector")
+        return None
+    if not (is_gt and gt_stage2_hold()):
+        raise ValueError("a Stage-2 kick delta2 is flown only by the gravity turn under "
+                         "GRAVITY_TURN_KICK='pitch_hold'")
+    return float(state_at_ign[3]) + float(gt_kick2)
+
+
 def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
                               cpr_theta_dot=None, exp_a=None, exp_b=None,
                               tan_theta0=None, tan_thetaf=None, tan_mu=None,
-                              verbose=False):
+                              gt_kick2=None, verbose=False):
     """
     Simulate a thrust–coast–thrust Stage-2 trajectory for one PSO particle.
 
@@ -956,6 +983,7 @@ def run_pso_coast_trajectory(delta_tc, delta_tr_pct, coast_start_pct, gamma_p,
     gs.pso_tan_theta0, gs.pso_tan_thetaf, gs.pso_tan_mu = tan_theta0, tan_thetaf, tan_mu
     gs.tan_t0 = t_ignition
     gs.tan_tf = t_ignition + T_burn_total + (delta_tc if delta_tc > 0.01 else 0.0)
+    gs.gt_hold_theta = _gt_hold_pitch(state_at_ign, gt_kick2)
 
     # ---- Arc 1: Thrust (t_ignition → t_ignition + t_coast_start) ----
     #
@@ -1135,7 +1163,8 @@ def _fly_coast_x(x):
         exp_a=extras.get("exp_a"), exp_b=extras.get("exp_b"),
         tan_theta0=extras.get("tan_theta0"),
         tan_thetaf=extras.get("tan_thetaf"),
-        tan_mu=extras.get("tan_mu"))
+        tan_mu=extras.get("tan_mu"),
+        gt_kick2=extras.get("gt_kick2"))
 
 
 def coast_flight_metrics(x):
@@ -1159,12 +1188,24 @@ def breakdown_coast_objective(result):
 # Base decision vector (all modes): [delta_tc, delta_tr_pct, coast_start_pct,
 # gamma_p]. cpr appends [theta_dot]; exp_shooting appends [a, b].
 
+def gt_stage2_hold():
+    """True when a gravity-turn second stage opens with the pitch-and-hold kick
+    (GRAVITY_TURN_KICK = "pitch_hold"): its delta2 is then in the decision vector."""
+    mode = getattr(sim_params, "GRAVITY_TURN_KICK", "instantaneous")
+    if mode not in ("instantaneous", "pitch_hold"):
+        raise ValueError(f"GRAVITY_TURN_KICK must be 'instantaneous' or 'pitch_hold', got {mode!r}")
+    return mode == "pitch_hold"
+
+
 def _coast_bounds():
     """(lb, ub) for the current guidance mode's pso_coast decision vector."""
     lb = list(sim_params.PSO_COAST_LB)
     ub = list(sim_params.PSO_COAST_UB)
     mode = sim_params.GUIDANCE_MODE
-    if mode == "cpr":
+    if mode == "gravity_turn" and gt_stage2_hold():
+        lb.append(np.deg2rad(sim_params.GT_STAGE2_KICK_BOUNDS_DEG[0]))
+        ub.append(np.deg2rad(sim_params.GT_STAGE2_KICK_BOUNDS_DEG[1]))
+    elif mode == "cpr":
         lb.append(np.deg2rad(sim_params.PSO_COAST_CPR_THETA_DOT_LB_DEG))
         ub.append(np.deg2rad(sim_params.PSO_COAST_CPR_THETA_DOT_UB_DEG))
     elif mode == "exp_shooting":
@@ -1186,7 +1227,9 @@ def _unpack_coast_x(x):
     delta_tc, delta_tr_pct, coast_start_pct, gamma_p = x[:4]
     extras = {}
     mode = sim_params.GUIDANCE_MODE
-    if mode == "cpr" and len(x) >= 5:
+    if mode == "gravity_turn" and gt_stage2_hold() and len(x) >= 5:
+        extras["gt_kick2"] = float(x[4])
+    elif mode == "cpr" and len(x) >= 5:
         extras["cpr_theta_dot"] = float(x[4])
     elif mode == "exp_shooting" and len(x) >= 6:
         extras["exp_a"] = float(x[4])
@@ -1299,6 +1342,8 @@ def run_pso_coast_optimization(verbose=True):
     lb, ub      = _coast_bounds()
     _extra_desc = {"cpr": " + θ_dot",
                    "exp_shooting": " + a, b"}.get(sim_params.GUIDANCE_MODE, "")
+    if sim_params.GUIDANCE_MODE == "gravity_turn" and gt_stage2_hold():
+        _extra_desc = " + δ2 (Stage-2 pitch-and-hold)"
 
     if verbose:
         print("\n" + "=" * 60)
@@ -1491,6 +1536,7 @@ def run_pso_coast_full(optimal_params, verbose=True):
     gs_full.pso_tan_mu     = _extras.get("tan_mu")
     gs_full.tan_t0 = t_ignition
     gs_full.tan_tf = t_ignition + T_burn_total + (delta_tc if delta_tc > 0.01 else 0.0)
+    gs_full.gt_hold_theta = _gt_hold_pitch(state_at_ign, _extras.get("gt_kick2"))
 
     # ---- Arc 1 (thrust, dense) ----
     t_arc1_end = t_ignition + t_coast_start
@@ -1715,6 +1761,8 @@ def _print_coast_solution(x, J_prime):
     print(f"  Coast start      = {coast_start_pct:.2f} %  (= {t_coast_start:.1f} s into burn)")
     print(f"  Pitch angle γ_p  = {np.rad2deg(gamma_p):.4f}°  ({gamma_p:.6f} rad)")
     print(f"  Kick angle       = {np.rad2deg(kick_angle):.4f}°")
+    if "gt_kick2" in extras:
+        print(f"  Stage-2 kick δ2  = {np.rad2deg(extras['gt_kick2']):+.4f}°  (pitch-and-hold)")
     if "cpr_theta_dot" in extras:
         print(f"  CPR pitch rate   = {np.rad2deg(extras['cpr_theta_dot']):.4f}°/s")
     if "exp_a" in extras:

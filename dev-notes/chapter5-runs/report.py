@@ -3,7 +3,8 @@
     report.py            build once from the archives finished so far
     report.py --watch    rebuild whenever a run finishes; exits after the launcher has gone
 
-Output: Tese/src/Output_Plots/chapter5_report/chapter5_results.html, with its figures beside it
+Output: Tese/src/Output_Plots/chapter5_report/chapter5_results.html, with its figures beside it.
+CH5_BATCH=1 rebuilds the first batch's report, in the ..._batch1_20261210 folders (see BATCHES).
 (cards/ and groups/). Every figure comes from the project's plot library: the run card
 (Plots/results_figures/run_card) for each run, and the Archive/compare overlays (trajectory,
 angles, losses, propellant, swarm convergence) for each group: Case A, Case B, the best seed of
@@ -27,15 +28,31 @@ from pathlib import Path
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-WT = Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final")
 MAIN = Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project")
+_SRC = MAIN / "Tese" / "src"
+# Two batches (2026-12-11). The first is kept as flown, under its own name; the second is
+# flown into the plain names. CH5_BATCH picks one (default: the second). Each batch reads
+# the plot code from the frozen worktree that flew it.
+# Batch 2's worktree does not exist until launch: point "code" at it then.
+BATCHES = {
+    "1": {"code": Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-final"),
+          "root": _SRC / "Output" / "chapter5_batch1_20261210",
+          "out": _SRC / "Output_Plots" / "chapter5_report_batch1_20261210"},
+    "2": {"code": MAIN,
+          "root": _SRC / "Output" / "chapter5",
+          "out": _SRC / "Output_Plots" / "chapter5_report"},
+}
+BATCH = os.environ.get("CH5_BATCH", "2")
+if BATCH not in BATCHES:
+    raise SystemExit(f"CH5_BATCH={BATCH!r}: expected one of {sorted(BATCHES)}")
+WT = BATCHES[BATCH]["code"]
 sys.path.insert(0, str(WT / "Tese" / "src"))
 
 import numpy as np                                            # noqa: E402
 
-ROOT = MAIN / "Tese" / "src" / "Output" / "chapter5"
+ROOT = BATCHES[BATCH]["root"]
 LAUNCH = ROOT / "_launch"
-OUT = MAIN / "Tese" / "src" / "Output_Plots" / "chapter5_report"
+OUT = BATCHES[BATCH]["out"]
 PAGE = OUT / "chapter5_results.html"
 LOG = OUT / "report.log"
 

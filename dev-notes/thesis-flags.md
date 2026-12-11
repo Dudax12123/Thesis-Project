@@ -777,6 +777,36 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   (23 140 kg, Isp 348 s): one burn at cutoff that levels the velocity, 411.9 m/s = 2 630.7 kg, leaving 16 609.4 kg;
   coasting to the 634 km apoapsis, then 105.0 + 99.6 m/s, 1 346.6 kg, leaving 17 893.4 kg. The second adds a coast,
   which is what separates Case A from Case B.
+  **Why, measured (2026-12-10): the gravity turn enters a circular orbit directly only at about 200 km.** With
+  alpha = 0 through Stage 2 only gravity turns the path, gamma_dot = -(g/v - v/r) cos gamma, and the rate falls to
+  zero at circular speed: gamma there is the lowest the flight reaches, and the kick alone sets it. A kick scan
+  (b0b3e66 physics, Case B model, full Stage-2 burns; script in the session scratchpad, bgt/scan.py) gives:
+  - gamma_p = 1.5447175 rad (88.506 deg): circular speed exactly level at **199.8 km**, burn 78.18 % of T_MAX_2,
+    **20 217.8 kg** of propellant left (vehicle mass 24 117.8 kg). The only direct circular insertion this law has.
+  - Steeper kicks reach circular speed still climbing: 1.5467 rad (the archived point) at 280.0 km with
+    gamma = +3.05 deg; 1.550 rad at 421 km with +8.7 deg.
+  - Flatter kicks level off below circular speed and dive: at 1.541 rad gamma = 0 at 116 km, 3 045 m/s short.
+  - The archived point re-flies exactly (280.0 km, 7 737.435 m/s = sqrt(mu/r), gamma = +3.05 deg), and the
+    grid + Brent optimum is inside both bounds: the miss is the law's, not the search's. Its speed is circular; the
+    velocity points 3.05 deg up (7 726.5 m/s horizontal, 411.7 m/s vertical).
+  - Context: with no payload, Stage 2 ends near 4 g (934 kN on 23.1 t), so gravity has little time to bend the path.
+  The 20 217.8 kg is for a 200 km orbit, another mission, so it does not rank against the 280 km laws.
+  **Pitch-and-hold prototype (2026-12-10, scratch, bgt/hold_test.py and hold_scan2.py): a Stage-2 pitch-over does
+  not fix it.** Hold law alpha = min(theta_k - gamma, 0) in both stages (Stage 1 from 7.5 s, Stage 2 from ignition
+  at gamma_ign + delta2).
+  - Stage-1 hold alone reproduces the jump's result: level at circular speed at 199.83 km with 20 217.3 kg
+    (jump: 199.8 km, 20 217.8 kg), at a held pitch of 86.72 deg instead of a jump to 88.51 deg. The hold releases
+    4 s after the kick (11.5 s). The held pitch IS gamma at the release, so it keeps the name gamma_p (flight-path
+    angle at the end of the pitch-over); only its values shift. The hold at 86.72 deg and the jump to 88.51 deg are
+    the same flight from the release on (gamma 73.24 deg at 30 s, 49.45 deg at 60 s in both): the jump's path turns
+    from 88.51 to 86.72 deg in the 4 s it takes the hold to get there (39 -> 61.6 m/s). So the archived points do not
+    carry over (the archived 88.62 deg, held, climbs to 841 km). The box [1.50, 1.57] rad still holds
+    B_gravity_turn's value (1.5135 rad), but its lower edge now lies where the hold starts to crash (1.500 crashes,
+    1.505 flies); a case whose jump optimum is flatter than B's may reach it.
+  - Adding the Stage-2 pitch-down barely moves the level point: delta2 = -2 / -6 / -10 / -15 deg gives
+    200.0 / 201.5 / 205.0 / 213.2 km, costing 9 / 56 / 161 / 420 kg. Solving for 280 km stalls at 269.5 km with
+    gamma = +2.6 deg. Both pitch-overs set how steep the climb is; the level point is set by the Stage-2
+    acceleration over the last part of the burn, which neither changes.
 - **T96. Chapter 6 is compiled again (user's Overleaf commit 62602ac) while it still describes the old run set.**
   Its `ssec:optimizer_settings` / `tab:pso_settings` (Thesis_Results.tex ~l. 175–230) and its references to the
   Levenberg–Marquardt refinement (`ssec:pmp_polish`, l. 247, 324, 348, 856) contradict Chapter 4 once the SQP

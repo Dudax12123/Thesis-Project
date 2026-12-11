@@ -5,14 +5,16 @@ archive) into a scratch folder, then copies them next to the other deck figures:
 
     pygmo-env python make_suite_figures.py <scratch_dir>
 """
+import os
 import importlib.util
 import shutil
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FIG = Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project\Tese\src\Output_Plots\chapter5_report\deck")
+FIG = Path(r"C:\Users\eduar\Desktop\Tese\Code\Thesis-Project\Tese\src\Output_Plots\chapter5_report_batch1_20261210\deck")
 
+os.environ["CH5_BATCH"] = "1"                 # the deck is about the first batch (2026-12-10)
 spec = importlib.util.spec_from_file_location("report", HERE.parent / "report.py")
 rep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rep)

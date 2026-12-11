@@ -64,6 +64,8 @@ from Simulation.pso_coast_solver import (
     _MAX_STEP,
     CRASH_PENALTY,
     _DRY_MASS_2,
+    _gt_hold_pitch,
+    gt_stage2_hold,
 )
 import Simulation.hybrid_search as hybrid
 
@@ -90,9 +92,12 @@ _OPEN_LOOP_MODES = ("linear_tangent", "bilinear_tangent", "cpr", "exp_shooting")
 
 def open_loop_constants():
     """True when the law's own constants are in the decision vector
-    (DIRECT_OPEN_LOOP_CONSTANTS, open-loop laws only)."""
+    (DIRECT_OPEN_LOOP_CONSTANTS, open-loop laws only; the gravity turn's are its
+    Stage-2 kick delta2, under GRAVITY_TURN_KICK = "pitch_hold")."""
+    mode = sim_params.GUIDANCE_MODE
     return (bool(getattr(sim_params, "DIRECT_OPEN_LOOP_CONSTANTS", False))
-            and sim_params.GUIDANCE_MODE in _OPEN_LOOP_MODES)
+            and (mode in _OPEN_LOOP_MODES
+                 or (mode == "gravity_turn" and gt_stage2_hold())))
 
 
 def _decision_bounds():
@@ -269,10 +274,12 @@ def run_pso_direct_trajectory(gamma_p, t_burn_pct=None, *law_constants, verbose=
     else:
         t_burn_end = t_ignition + t_burn
         gs.tgo_deadline = t_burn_end
+        extras = _extras_from_x([gamma_p, t_burn_pct, *law_constants])
         if open_loop_constants():
-            _apply_open_loop_extras(
-                gs, _extras_from_x([gamma_p, t_burn_pct, *law_constants]),
-                t_ignition, t_burn_end)
+            _apply_open_loop_extras(gs, extras, t_ignition, t_burn_end)
+        # The gravity turn's Stage-2 pitch-and-hold; raises when the setting asks for
+        # it and the vector does not carry delta2 (e.g. a grid + Brent search).
+        gs.gt_hold_theta = _gt_hold_pitch(state_at_ign, extras.get("gt_kick2"))
         sol_burn = ra.solve_shedding_fairing(
             partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs), gs),
             t_span=(t_ignition, t_burn_end),
@@ -672,6 +679,11 @@ def run_direct_optimization(verbose=True):
     require_gravity_turn("direct")
     LAST_DIRECT_REFINE = None
     hybrid.LAST = None
+    if (sim_params.GUIDANCE_MODE == "gravity_turn" and gt_stage2_hold()
+            and not open_loop_constants()):
+        raise ValueError("GRAVITY_TURN_KICK='pitch_hold': the gravity turn's Stage-2 kick "
+                         "delta2 is a law constant, so set DIRECT_OPEN_LOOP_CONSTANTS = True "
+                         "(and DIRECT_OPTIMIZER = 'pso')")
     if open_loop_constants() and method != "pso":
         raise ValueError("DIRECT_OPEN_LOOP_CONSTANTS needs DIRECT_OPTIMIZER = 'pso': "
                          "a grid cannot carry the law's constants")
@@ -773,9 +785,10 @@ def run_pso_direct_full(optimal_params, verbose=True):
         t_burn     = (t_burn_pct / 100.0) * _T_MAX_2
         t_burn_end = t_ignition + t_burn
         gs_full.tgo_deadline = t_burn_end
+        extras = _extras_from_x(list(optimal_params))
         if open_loop_constants():
-            _apply_open_loop_extras(gs_full, _extras_from_x(list(optimal_params)),
-                                    t_ignition, t_burn_end)
+            _apply_open_loop_extras(gs_full, extras, t_ignition, t_burn_end)
+        gs_full.gt_hold_theta = _gt_hold_pitch(state_at_ign, extras.get("gt_kick2"))
         sol_burn = ra.solve_shedding_fairing(
             partial(solve_guided_arc, lambda t, y: _stage2_ode_guidance(t, y, r.F_THRUST_2, r.ISP_2, gs_full), gs_full),
             t_span=(t_ignition, t_burn_end),

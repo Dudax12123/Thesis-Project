@@ -22,14 +22,16 @@ import Simulation.rocket_ascent as ra
 import Simulation.pso_coast_solver as pcs
 import Simulation.indirect_pso_solver as ips
 
-GAMMA_P = 1.51675586        # separates at h = -629 m under BASELINE_CH5
+GAMMA_P = 1.51675586        # separates at h = -629 m under BASELINE_CH5, with the gamma jump
 
 
 @pytest.fixture
 def ch5(monkeypatch):
     case = [k for k in rrm.build_chapter5() if k["name"] == "A_apollo"][0]
+    # GAMMA_P was found with the gamma jump (the b0b3e66 batch); the crash test does not
+    # depend on the kick model.
     for k, v in {**rrm.BASELINE_CH5, **case["overrides"], "EVENTS_PRINT": False,
-                 "INTERRUPTS_PRINT": False}.items():
+                 "INTERRUPTS_PRINT": False, "GRAVITY_TURN_KICK": "instantaneous"}.items():
         assert hasattr(sp, k), k
         monkeypatch.setattr(sp, k, v)
     ra.set_pseudo_forces_for_run(False)
