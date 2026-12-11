@@ -94,8 +94,8 @@ GUIDANCE = [
                         N("Target inclination", "I", "any", r"$i$", kids=[
                             N("Launch azimuth", "F", r"$\sin\beta=\cos i/\cos\phi_0$", r"$\beta$")])]),
     ("Lift-off and kick", [N("Vertical rise", "I", "a duration", r"$T_k$"),
-                           N("Kick profile", "I", r"instantaneous jump of $\gamma$, or triangular $\alpha$ ramp", kids=[
-                               G("Instantaneous jump", [N("Pitch-over angle", "I", "any", r"$\gamma_p$")])])]),
+                           N("Kick profile", "I", r"pitch held until $\gamma$ reaches it, instantaneous jump of $\gamma$, or triangular $\alpha$ ramp", kids=[
+                               G("Pitch and hold", [N("Pitch-over angle", "I", "any", r"$\gamma_p$")])])]),
     ("Steering", [N("Guidance law", "I", "eight laws", kids=[
         G("Closed-loop laws", [N("Update period", "I", "any"),
                                N("Time-to-go estimator", "I",

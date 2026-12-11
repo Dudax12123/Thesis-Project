@@ -2,7 +2,7 @@
 
 Companion of fig_ascent_variables_b.py (Figure 5.1): the same altitude-against-time schematic, but
 it marks the variables Table tab:events fixes for all four architectures, each with its value:
-the 7.5 s vertical rise, the instantaneous kick to gamma_p, the atmospheric exit at 65 km, MECO at
+the 7.5 s vertical rise, the kick held at pitch gamma_p until gamma reaches it, the atmospheric exit at 65 km, MECO at
 first-stage propellant exhaustion, separation at MECO + 3 s, second-stage ignition at MECO + 8 s,
 the 280 km circular orbit. The second stage is one possible burn-coast-burn, drawn faint (its
 structure is what each ascent case sets), with the coast marked. Under it, one law per stage: the
@@ -80,7 +80,7 @@ def call(t, xy, text, ha="left"):
                 arrowprops=dict(arrowstyle="-", color=INK, lw=0.7, shrinkA=2, shrinkB=3), zorder=4)
 
 
-call(T_RISE, (0.02, 0.62), "kick: $\\gamma$ jumps\nto $\\gamma_p$ (searched)")
+call(T_RISE, (0.02, 0.62), "kick: pitch held\nat $\\gamma_p$ (searched)")
 call(T_MECO, (0.50, 0.80), "MECO: stage-1\npropellant exhausted", ha="center")
 
 # staging events
