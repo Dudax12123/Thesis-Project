@@ -159,6 +159,23 @@ def pitch_command(name, gamma_p, c1, t_meco):
     raise ValueError(f"{name} commands no pitch")
 
 
+def pitch_on_grid(name, gamma_p, c1, t):
+    """pitch_command's theta [rad] at every time of the array t: vectorised for the two
+    tangent laws (the same formulas as their open_loop_tan_pitch), a loop otherwise."""
+    t = np.asarray(t, dtype=float)
+    if name in ("linear_tangent", "bilinear_tangent"):
+        t_k, t_f = float(sim_params.TIME_TO_START_KICK), planned_meco_time()
+        sig = (np.clip((t - t_k) / (t_f - t_k), 0.0, 1.0) if t_f > t_k
+               else np.zeros_like(t))
+        th0, thf = float(c1[0]), float(c1[1])
+        if name == "bilinear_tangent":
+            k = bts.midpoint_to_kappa(c1[2])
+            sig = (1.0 + k) * sig / (1.0 + k * sig)
+        return np.arctan(np.tan(th0) + (np.tan(thf) - np.tan(th0)) * sig)
+    theta = pitch_command(name, gamma_p, c1, None)
+    return np.array([theta(x) for x in t], dtype=float)
+
+
 def run_stage1(gamma_p, c1=()):
     """ra.run_stage1 at kick gamma_p - pi/2, steered by STAGE1_LAW with constants c1.
     A steered law under STAGE1_STEERED_KICK = False flies no kick, whatever gamma_p is."""

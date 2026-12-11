@@ -52,11 +52,14 @@ def tolerances():
 
 
 def feasible(m):
-    """m: a metrics dict (J_nd, dh [m], dv [m/s], dg [deg], prop [kg]) or None (crash)."""
+    """m: a metrics dict (J_nd, dh [m], dv [m/s], dg [deg], prop [kg]) or None (crash).
+    A path limit (indirect_pmp under QALPHA_LIMIT_KPA_DEG / ALTITUDE_FLOOR_KM, 2026-12-11)
+    adds 'ineq', each g >= 0 in units of its own tolerance: feasible while g > -1."""
     if m is None:
         return False
     th, tv, tg = tolerances()
-    return abs(m['dh']) < th and abs(m['dv']) < tv and abs(m['dg']) < tg
+    return (abs(m['dh']) < th and abs(m['dv']) < tv and abs(m['dg']) < tg
+            and all(g > -1.0 for g in m.get('ineq', ())))
 
 
 def polish_method():
@@ -266,6 +269,7 @@ KG_PER_J = float(rocket_specs.M_PROP_2)
 # Jacobian was then zero and SLSQP stopped on mode 6.
 CRASH_J = 1.0
 CRASH_MISS = (1e7, 1e4, 180.0)            # [m, m/s, deg]
+CRASH_INEQ = -1e7                         # a path limit's g, in units of its tolerance
 
 
 def stop_rule():
@@ -336,6 +340,16 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
         miss = CRASH_MISS if m is None else (m['dh'], m['dv'], m['dg'])
         return np.asarray(miss, dtype=float) / tol * c_scale
 
+    # Path limits (D4/D5): inequalities g >= 0 in units of their tolerances, scaled as the
+    # orbit conditions are, so SLSQP's own test reads them the same way. None when off:
+    # the problem is then exactly the orbit-only one.
+    n_ineq = len((m0 or {}).get('ineq', ()))
+
+    def cin(z):
+        m = fly(z)
+        g = [CRASH_INEQ] * n_ineq if m is None else m['ineq']
+        return np.asarray(g, dtype=float) * c_scale
+
     # The accepted iterates, one row each: SLSQP asks for derivatives only at the point
     # its line search accepted (and at the start), so jacobians() records them. The
     # callback's point is not one: scipy calls it with the first trial point of the next
@@ -387,6 +401,7 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
             z = np.asarray(k)
             f0, c0 = obj(z), ceq(z)
             g, a = np.zeros(len(z)), np.zeros((3, len(z)))
+            b, b0 = np.zeros((n_ineq, len(z))), (cin(z) if n_ineq else None)
             for i in range(len(z)):
                 if not free[i]:
                     continue                # pinned: a zero column
@@ -401,11 +416,15 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
                     dz = zp[i] - zm[i]
                     g[i] = (obj(zp) - obj(zm)) / dz
                     a[:, i] = (ceq(zp) - ceq(zm)) / dz
+                    if n_ineq:
+                        b[:, i] = (cin(zp) - cin(zm)) / dz
                 elif probes:
                     dz = probes[0][i] - z[i]
                     g[i] = (obj(probes[0]) - f0) / dz
                     a[:, i] = (ceq(probes[0]) - c0) / dz
-            jac_cache[k] = (g, a)
+                    if n_ineq:
+                        b[:, i] = (cin(probes[0]) - b0) / dz
+            jac_cache[k] = (g, a, b)
         return jac_cache[k]
 
     printed = [0]
@@ -431,10 +450,12 @@ def slsqp_polish(flight, x0, lb, ub, m0, to_local=None, to_x=None, verbose=True)
     t0 = time.time()
     z0 = np.clip((np.asarray(to_local(x0), dtype=float) - lb) / np.where(free, span, 1.0),
                  0.0, 1.0) * free
+    constraints = [{'type': 'eq', 'fun': ceq, 'jac': lambda z: jacobians(z)[1]}]
+    if n_ineq:
+        constraints.append({'type': 'ineq', 'fun': cin, 'jac': lambda z: jacobians(z)[2]})
     res = minimize(obj, z0, method="SLSQP", jac=lambda z: jacobians(z)[0],
                    bounds=[(0.0, 1.0) if f else (0.0, 0.0) for f in free],
-                   constraints=[{'type': 'eq', 'fun': ceq,
-                                 'jac': lambda z: jacobians(z)[1]}],
+                   constraints=constraints,
                    callback=callback,
                    options={'maxiter': int(sim_params.SLSQP_MAX_ITER), 'ftol': ftol})
     mode = int(res.status)
@@ -532,10 +553,17 @@ def finish(x_swarm, m_swarm, lb, ub, mon, flight, to_local=None, to_x=None, verb
     LAST = {'pso': pflag, 'polish': None,
             'n_swarm_evaluations': None if mon is None else int(mon.n_eval),
             'history': None if mon is None else mon.history()}
-    x = list(x_swarm)
+    x, m = list(x_swarm), m_swarm
     if polish_method() == "slsqp":
-        x, _m, LAST['polish'] = slsqp_polish(flight, x_swarm, lb, ub, m_swarm,
-                                             to_local=to_local, to_x=to_x, verbose=verbose)
+        x, m, LAST['polish'] = slsqp_polish(flight, x_swarm, lb, ub, m_swarm,
+                                            to_local=to_local, to_x=to_x, verbose=verbose)
+    # The path limits' values at the point kept (D4/D5), for the archive and the report.
+    LAST['path'] = {k: float(m[k]) for k in ('qalpha_max', 'h_low') if m and k in m}
+    if verbose and LAST['path']:
+        text = {'qalpha_max': "peak q*alpha {:.2f} kPa deg", 'h_low': "lowest point {:.1f} m"}
+        print("[path limits] " + ", ".join(
+            text[k].format(v) for k, v in LAST['path'].items())
+            + ("" if feasible(m) else "  (NOT met: the point kept is infeasible)"), flush=True)
     return x
 
 
@@ -549,7 +577,9 @@ def archive_extra():
     if LAST is None:
         return {}
     p, q = LAST['pso'], LAST['polish']
-    out = {'search_pso_exit': p['label'],
+    names = {'qalpha_max': 'search_qalpha_max_kpa_deg', 'h_low': 'search_h_low_m'}
+    path = {names[k]: v for k, v in (LAST.get('path') or {}).items()}
+    out = {**path, 'search_pso_exit': p['label'],
            'search_repolished_from': REPLAYED_FROM or '',
            'search_pso_generations': -1 if p['generations'] is None else p['generations'],
            'search_pso_stopped_at': -1 if p['stopped_at'] is None else p['stopped_at']}

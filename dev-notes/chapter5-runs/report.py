@@ -68,12 +68,22 @@ B = ["B_" + l for l in LAWS + ["apollo", "peg_new"]]
 C = ["C_" + l for l in LAWS]
 D_MODEL = ["D1_rotation", "D2_no_atmosphere"]       # the model study on C_gravity_turn
 D3 = "D3_stage2_pitchover"                           # batch 2: B_gravity_turn plus a second pitch-over
-D = D_MODEL + ([D3] if BATCH == "2" else [])
-SEEDS = [1, 2, 3, 4, 42]
-N_RUNS = len(A) + len(B) + len(SEEDS) * (len(C) + len(D))   # 49 in batch 1, 54 in batch 2
+D4, D5 = "D4_load_limit", "D5_vacuum_floor"         # batch 2: a q*alpha limit, a terrain floor
+D6 = ["D6_fairing_q", "D6_fairing_flux"]            # batch 2: B_peg_new under two fairing rules
+D = D_MODEL + ([D3, D4, D5] if BATCH == "2" else [])
+D_SINGLE = D6 if BATCH == "2" else []                # grid + Brent: one run each, as Case B
+# Batch 1 flew five seeds per C/D case; batch 2 one, batch 1's best (user, 2026-12-11).
+if BATCH == "1":
+    SEEDS_OF = {c: [1, 2, 3, 4, 42] for c in C + D}
+else:
+    SEEDS_OF = {"C_gravity_turn": [1], "C_cpr": [4], "C_linear_tangent": [42],
+                "C_bilinear_tangent": [4], "C_exp_shooting": [1], "D1_rotation": [42],
+                "D2_no_atmosphere": [42], D3: [42], D4: [4], D5: [42]}
+N_RUNS = len(A) + len(B) + len(D_SINGLE) + sum(len(SEEDS_OF[c]) for c in C + D)   # 49; 26
 # The grid's kick range (DIRECT_GRID_GAMMA_P_BOUNDS): 1.45 rad from batch 2, where the kick is held.
 _GP = (1.5, 1.57) if BATCH == "1" else (1.45, 1.57)
-GRID = {"B_gravity_turn": [_GP, (50.0, 100.0)], "B_apollo": [_GP, (50.0, 100.0)], "B_peg_new": [_GP]}
+GRID = {"B_gravity_turn": [_GP, (50.0, 100.0)], "B_apollo": [_GP, (50.0, 100.0)], "B_peg_new": [_GP],
+        **{c: [_GP] for c in D_SINGLE}}
 CONST = {"gravity_turn": [], "cpr": ["rate"], "linear_tangent": ["θi", "θf"],
          "bilinear_tangent": ["θi", "θf", "η"], "exp_shooting": ["a", "b"], "apollo": [], "peg_new": []}
 # Case C's first-stage constants. From batch 2 a steered first stage flies no kick (gamma_p pinned
@@ -141,7 +151,22 @@ else:
     B_CAPTION = ("Overlays of the Case B laws, each curve to its insertion. A run that reaches no orbit is "
                  "hatched as suborbital (B_gravity_turn, T95); one that reaches another orbit than the 280 km "
                  "circle gives it in its legend.")
-    D_TITLE = "Case D: model study on C_gravity_turn (D1, D2) and a second pitch-over on B_gravity_turn (D3)"
+    D_TITLE = ("Case D: model study on C_gravity_turn (D1, D2), a second pitch-over (D3), a load limit (D4), "
+               "a terrain floor (D5) and the fairing rules (D6)")
+D4_NOTE = ("D4 is C_bilinear_tangent with the peak q·α of the powered flight held to 168 kPa·deg, the rule of thumb "
+           "quoted by Edberg and Costa (2022, p. 575): a constraint of the search (swarm penalty, SLSQP inequality), "
+           "not a clamp on α, so the law flies unchanged and the search picks constants that respect it. Batch 1's "
+           "C_bilinear_tangent flew 7.5× the limit. Measured beforehand with a PEG second stage: the bilinear can fly "
+           "close to a gravity turn under the limit (19.1 t against the gravity turn's 18.9 t); the linear tangent "
+           "cannot (~6 t lost), which is why D4 flies the bilinear.")
+D5_NOTE = ("D5 is D2 with a terrain floor: once the flight has climbed through 10 km (Everest 8.85 km) it never "
+           "comes back below it, a constraint of the search like D4's. Batch 1's best D2 seed coasted down to "
+           "0.66 km; from that point the floor cost 19 kg.")
+D6_NOTE = ("D6 flies B_peg_new under the two other fairing rules; the third, the 65 km crossing, is B_peg_new itself. "
+           "Each threshold is crossed downward: dynamic pressure below 1 000 Pa (D6_fairing_q) or the free-molecular "
+           "heating ½ρv³ below 1 135 W/m² (D6_fairing_flux).")
+FLOOR_NOTE = ("{case}: the coast comes down to the floor, lowest point {h:.3f} km after MECO; the floor is a "
+              "constraint of its search.")
 DIP_NOTE = ("{case}: seeds {seeds} descend after MECO and coast just above the ground (flag T99). Expected "
             "without an atmosphere: no drag loss trades against flying low (user, 2026-12-09). No minimum altitude; "
             "the crash event at 0 m is the only guard.")
@@ -220,6 +245,9 @@ class Run:
                 names = ["γp", "burn%"] + CONST[c[2:]]
             elif c == D3:
                 names = ["γp", "burn%", "δ2"]          # B_gravity_turn's direct swarm plus delta_2
+            elif c == D4:                              # C_bilinear_tangent's layout
+                names = (["λr", "λv", "λγ", "coast", "burn%", "coast start%", "γp"]
+                         + CONST_C["bilinear_tangent"])
             elif c[0] == "C":
                 names = ["λr", "λv", "λγ", "coast", "burn%", "coast start%", "γp"] + CONST_C[c[2:]]
             else:
@@ -264,11 +292,11 @@ class Run:
 
 def finished_runs():
     runs = []
-    for c in A + B:
+    for c in A + B + D_SINGLE:
         if (ROOT / c / f"{c}.manifest.json").exists():
             runs.append(Run(c, None, ROOT))
     for c in C + D:
-        for s in SEEDS:
+        for s in SEEDS_OF[c]:
             hits = sorted((ROOT / "_swarms" / c / f"seed_{s}").glob(f"**/{c}.manifest.json"))
             if hits:
                 holder = hits[-1].parent
@@ -384,7 +412,10 @@ def draw_card(run):
 LAW_COLOURS = {"gravity_turn": "#257de0", "cpr": "#f47230", "linear_tangent": "#00b894",
                "bilinear_tangent": "#f2a600", "exp_shooting": "#ee7fac", "apollo": "#008a17",
                "peg_new": "#6a4ce2"}
-CASE_COLOURS = {"D1_rotation": "#0e3d7e", "D2_no_atmosphere": "#84b9f3", D3: "#ec4647"}
+# D4, D5 and D6_fairing_q take the same red against their own comparator, each in its own figure;
+# D6_fairing_flux a teal (#2a9d8f), validated against the red and B_peg_new's purple (2026-12-11).
+CASE_COLOURS = {"D1_rotation": "#0e3d7e", "D2_no_atmosphere": "#84b9f3", D3: "#ec4647",
+                D4: "#ec4647", D5: "#ec4647", "D6_fairing_q": "#ec4647", "D6_fairing_flux": "#2a9d8f"}
 
 
 def run_colour(run):
@@ -532,7 +563,7 @@ def draw_suite(run):
                 t_end = float(tt[i + after[0]]) if after.size else t_seco
                 stats.update(q_max=q[i] / 1e3, t_qmax=float(tt[i]), h_qmax=ch["alt"][i] / 1e3,
                              drag_max=float(F_D.max()) / 1e3, lift_max=float(np.abs(F_L).max()) / 1e3,
-                             t_end=t_end)
+                             t_end=t_end, qa_max=float(np.max(q / 1e3 * np.abs(np.degrees(a)))))
                 # The suite cuts these two at SECO, since the forces vanish in vacuum. With a coast
                 # SECO is 400-3000 s away and the peak is a spike at the left edge, so cut where q
                 # has fallen to 1 % of its peak, and drop the SECO marker that would stretch the axis.
@@ -645,6 +676,62 @@ def run_table(runs, best=None):
     return f"<table>{head}{''.join(body)}</table>"
 
 
+def path_table(runs, suite, key, label, limit, scale, floor=False):
+    """D4/D5: each run's value of the path limit, the limit, and the propellant. The value is the
+    search's own (archived by the solver) when it flew the limit; otherwise, for the comparator,
+    the archive's: the peak q·α of the aero suite, or the lowest altitude after MECO."""
+    rows = []
+    for r in runs:
+        v = r.row.get(key)
+        if v is not None:
+            v, src = float(v) * scale, "the search's own"
+        elif floor:
+            v, src = r.h_low, "after MECO, from the archive"
+        else:
+            v, src = suite.get(r.key, ({}, {}))[1].get("qa_max"), "from the archive (not limited)"
+        ok = None if v is None else (v >= limit - 0.01 if floor else v <= limit * (1 + 1e-3))
+        rows.append(f"<tr><td>{html.escape(r.label)}</td><td class='num'><b>{kg(r.prop)}</b></td>"
+                    f"<td class='num'>{'-' if v is None else f'{v:,.3f}'.replace(',', ' ')}</td>"
+                    f"<td class='muted'>{src}</td><td class='num'>{limit:g}</td>"
+                    f"<td class='{'' if ok else 'warn'}'>{'-' if ok is None else 'yes' if ok else '<b>no</b>'}</td></tr>")
+    return (f"<table><tr><th>Run</th><th>Propellant left [kg]</th><th>{label}</th><th>Read</th>"
+            f"<th>Limit</th><th>Within it</th></tr>{''.join(rows)}</table>")
+
+
+def _fairing_drop(run):
+    """(time [s], altitude [km]) of the fairing's 1.9 t step in the archived mass, or (None, None)."""
+    try:
+        from Auxiliary import constants, rocket_specs
+        z = np.load(run.npz_path, allow_pickle=True)
+        t, m, r_ = z["time"], z["data"][4], z["data"][1]
+        # The fairing's own step (within 10 % of its mass): staging drops far more.
+        k = np.flatnonzero(np.abs(-np.diff(m) - rocket_specs.M_FAIRING) < 0.1 * rocket_specs.M_FAIRING)
+        if not len(k):
+            return None, None
+        return float(t[k[0] + 1]), float((r_[k[0] + 1] - constants.R_EARTH) / 1e3)
+    except Exception:
+        return None, None
+
+
+def fairing_table(runs):
+    """D6: the three fairing rules on B_peg_new: where each drops the fairing, and the propellant."""
+    rule = {"B_peg_new": "65 km crossing", "D6_fairing_q": "q below 1 000 Pa",
+            "D6_fairing_flux": "½ρv³ below 1 135 W/m²"}
+    base = next((r.prop for r in runs if r.case == "B_peg_new"), None)
+    rows = []
+    for r in runs:
+        t, h = _fairing_drop(r)
+        d = "-" if base is None or r.case == "B_peg_new" else f"{r.prop - base:+,.1f}".replace(",", " ")
+        rows.append(f"<tr><td>{html.escape(r.label)}</td><td>{rule.get(r.case, '-')}</td>"
+                    f"<td class='num'>{'-' if t is None else f'{t:.1f}'}</td>"
+                    f"<td class='num'>{'-' if h is None else f'{h:.1f}'}</td>"
+                    f"<td class='num'><b>{kg(r.prop)}</b></td><td class='num'>{d}</td><td>{orbit_text(r)}</td></tr>")
+    return ("<table><tr><th>Run</th><th>Fairing rule</th><th>Dropped at [s]</th><th>at altitude [km]</th>"
+            "<th>Propellant left [kg]</th><th>vs the 65 km rule [kg]</th><th>Orbit</th></tr>"
+            + "".join(rows) + "</table><p class='muted'>Drop time and altitude read from the 1.9 t step in "
+            "the archived mass, to the archive's time step.</p>")
+
+
 def figures_html(paths, caption=""):
     if not paths:
         return "<p class='muted'>Figures appear once two runs of this group have finished.</p>"
@@ -675,7 +762,7 @@ def _suite_figs(suite, run, names):
 def loads_section(runs, sums, suite):
     """Dynamic pressure, drag and lift: a table of every flight (best seed of C and D), then every
     run's two plots."""
-    flights = ([r for r in runs if r.case in A + B]
+    flights = ([r for r in runs if r.case in A + B + D_SINGLE]
                + [sums[c]["best"] for c in C + D if sums.get(c)])
     rows = []
     for r in flights:
@@ -819,10 +906,13 @@ def build(watch_note=""):
                 low = (f"<td class='num warn'><b>{b.h_low:.1f}</b> (descends)</td>" if b.dips
                        else f"<td class='num'>{'-' if b.h_low is None else f'{b.h_low:.1f}'}</td>")
                 level = ("-" if bl is None else f"{kg(bl.prop)} ({bl.label.split()[-1]})")
-                srows.append(f"<tr><td>{c}</td><td class='num'>{s['n']} of 5</td><td>{b.label}</td>"
+                srows.append(f"<tr><td>{c}</td><td class='num'>{s['n']} of {len(SEEDS_OF[c])}</td><td>{b.label}</td>"
                              f"<td class='num'><b>{kg(b.prop)}</b></td>{low}<td class='num'>{level}</td>"
                              f"<td class='num'>{kg(s['mean'])}</td><td class='num'>{kg(s['hi'] - s['lo'])}</td></tr>")
-                if s["dipping"]:
+                if s["dipping"] and c == D5:
+                    srows.append(f"<tr class='note'><td colspan='8'>{html.escape(FLOOR_NOTE.format(case=c, h=b.h_low))}"
+                                 "</td></tr>")
+                elif s["dipping"]:
                     seeds = ", ".join(f"{r.label.split()[-1]} to {r.h_low:.1f} km" for r in s["dipping"])
                     srows.append(f"<tr class='note'><td colspan='8'>{html.escape(DIP_NOTE.format(case=c, seeds=seeds))}"
                                  "</td></tr>")
@@ -837,7 +927,7 @@ def build(watch_note=""):
                                              why=BOUND_WHY.get((c, side), ""))
                     srows.append(f"<tr class='note'><td colspan='8'>{html.escape(note)}</td></tr>")
             else:
-                srows.append(f"<tr><td>{c}</td><td class='num'>0 of 5</td><td colspan='6' class='muted'>"
+                srows.append(f"<tr><td>{c}</td><td class='num'>0 of {len(SEEDS_OF[c])}</td><td colspan='6' class='muted'>"
                              "still flying</td></tr>")
         parts.append("<h3>Best of the seeds</h3><table><tr><th>Case</th><th>Seeds done</th><th>Best seed</th>"
                      "<th>Best [kg]</th><th>Lowest after MECO [km]</th><th>Best without a descent [kg]</th>"
@@ -856,12 +946,34 @@ def build(watch_note=""):
                              + figures_html(group("D3_vs_B", d3_vs_b),
                                             "D3 (best seed, red) against B_gravity_turn (blue), each curve to its "
                                             "insertion. B_gravity_turn reaches no orbit (suborbital, hatched)."))
+            if D4 in D:
+                d4 = ([sums["C_bilinear_tangent"]["best"]] if sums.get("C_bilinear_tangent") else []) + \
+                     ([sums[D4]["best"]] if sums.get(D4) else [])
+                parts.append(f"<h3>D4: a load limit on C_bilinear_tangent</h3><p>{html.escape(D4_NOTE)}</p>"
+                             + path_table(d4, suite, "search_qalpha_max_kpa_deg", "Peak q·α [kPa·deg]", 168.0, 1.0)
+                             + figures_html(group("D4_vs_C", d4),
+                                            "D4 (red) against C_bilinear_tangent (amber), each curve to its insertion."))
+            if D5 in D:
+                d5 = ([sums["D2_no_atmosphere"]["best"]] if sums.get("D2_no_atmosphere") else []) + \
+                     ([sums[D5]["best"]] if sums.get(D5) else [])
+                parts.append(f"<h3>D5: a terrain floor on D2</h3><p>{html.escape(D5_NOTE)}</p>"
+                             + path_table(d5, suite, "search_h_low_m", "Lowest point [km]", 10.0, 1e-3,
+                                          floor=True)
+                             + figures_html(group("D5_vs_D2", d5),
+                                            "D5 (red) against D2 (light blue), each curve to its insertion."))
+            if D_SINGLE:
+                d6 = [by[c] for c in ["B_peg_new"] + D6 if c in by]
+                parts.append(f"<h3>D6: the fairing rules on B_peg_new</h3><p>{html.escape(D6_NOTE)}</p>"
+                             + fairing_table(d6)
+                             + figures_html(group("D6_vs_B", d6),
+                                            "B_peg_new (purple, 65 km rule) against D6_fairing_q (red) and "
+                                            "D6_fairing_flux (teal)."))
         for c in cases:
             mine = [r for r in runs if r.case == c]
             if not mine:
                 continue
             best = {sums[c]["best"].key}
-            parts.append(f"<details><summary>{c}: all seeds ({len(mine)} of 5)</summary>"
+            parts.append(f"<details><summary>{c}: all seeds ({len(mine)} of {len(SEEDS_OF[c])})</summary>"
                          + run_table(mine, best=best)
                          + figures_html(group(f"seeds_{c}", mine, by_law=False),
                                         f"The seeds of {c} overlaid.") + "</details>")

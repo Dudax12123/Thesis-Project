@@ -665,8 +665,9 @@ BASELINE_CH5 = {
 
 
 def build_chapter5():
-    """The 22 flights of Section 5.4: seven second-stage laws in A, seven in B, five
-    first-stage laws in C, three variants in D (two models, one second pitch-over)."""
+    """The 26 flights of Section 5.4: seven second-stage laws in A, seven in B, five
+    first-stage laws in C, seven in D (two models, a second pitch-over, a load limit, a
+    terrain floor, two fairing rules)."""
     cases = []
 
     def add(name, factor, **overrides):
@@ -727,11 +728,36 @@ def build_chapter5():
     add("D3_stage2_pitchover", "case_D", GUIDANCE_MODE="gravity_turn", COAST_METHOD="direct",
         DIRECT_OPTIMIZER="pso", DIRECT_OPEN_LOOP_CONSTANTS=True,
         GT_STAGE2_PITCH_HOLD=True, GT_STAGE2_KICK_BOUNDS_DEG=[-45.0, 0.0])
+    # D4 is C_bilinear_tangent with the peak q*alpha held to 168 kPa deg, the rule of thumb
+    # quoted by Edberg and Costa (2022, p. 575), as a constraint of the search (swarm penalty
+    # + SLSQP inequality), not a clamp on alpha (user, 2026-12-11). Batch 1's C_bilinear_tangent
+    # flew 7.5x that. The bilinear, not the linear tangent: the linear tangent cannot take a
+    # gravity turn's pitch (its closest fit peaks at 1 638 kPa deg), so under the limit it
+    # must climb near-vertically through max q (~6 t lost, measured with a PEG second stage);
+    # the bilinear fits it to 0.65 deg and loses nothing measurable (scratch, 2026-12-11).
+    add("D4_load_limit", "case_D", GUIDANCE_MODE="indirect_pmp", STAGE1_LAW="bilinear_tangent",
+        QALPHA_LIMIT_KPA_DEG=168.0)
+    # D5 is D2 with a terrain floor (user, 2026-12-11): once above 10 km (Everest 8.85 km),
+    # the flight never comes back below it. Batch 1's best D2 seed coasted down to 0.66 km;
+    # the floor cost 19 kg there (SLSQP from that point, 2026-12-11).
+    add("D5_vacuum_floor", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False,
+        PSO_LB=[-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.35],
+        PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.45], ALTITUDE_FLOOR_KM=10.0)
+    # D6 flies B_peg_new (fast, reaches the orbit) under the two other fairing rules; the
+    # third, the 65 km crossing, is B_peg_new itself (user, 2026-12-11). Both thresholds are
+    # crossed downward: q below 1000 Pa (~140 s, just before MECO, 73 km on batch 1's flight)
+    # or the free-molecular heating 1/2 rho v^3 below 1135 W/m^2 (~202 s, 145 km).
+    peg = dict(GUIDANCE_MODE="peg_new", COAST_METHOD="direct", DIRECT_OPTIMIZER="grid_brent",
+               DIRECT_REFINE=False, DIRECT_OPEN_LOOP_CONSTANTS=False,
+               DIRECT_LAW_TERMINATED_CUTOFF=True, FAIRING_JETTISON_MODE="atmosphere_exit",
+               DYNAMIC_PRESSURE_THRESHOLD=1000.0, AEROTHERMAL_FLUX_THRESHOLD=1135.0)
+    add("D6_fairing_q", "case_D", ATMOSPHERE_EXIT_METHOD="dynamic_pressure", **peg)
+    add("D6_fairing_flux", "case_D", ATMOSPHERE_EXIT_METHOD="aerothermal_flux", **peg)
     return cases
 
 
 SUITES = {"results_matrix": "the 22 cases of build_matrix",
-          "chapter5": "the 22 flights of Section 5.4, at their own budgets"}
+          "chapter5": "the 26 flights of Section 5.4, at their own budgets"}
 SUITE = "results_matrix"
 
 

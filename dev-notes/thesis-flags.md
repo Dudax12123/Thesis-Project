@@ -859,6 +859,12 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   bound down, upper bound possibly reduced). Plan, not run: `dev-notes/chapter5-runs/refly-kick-bound-plan-2026-12-09.md`.
   **Decided (user, 2026-12-09): no minimum altitude.** The crash event at 0 m stays the only guard; the clearance
   each seed reaches is reported.
+  **Added (user, 2026-12-11): a new case D5 = D2 with a 10 km terrain floor** (`ALTITUDE_FLOOR_KM`, highest terrain
+  8.85 km). D2 keeps no floor, so the pair measures what the floor costs. The floor is a constraint of the search
+  (swarm penalty, SLSQP inequality), read from each flight's samples after it has first climbed through 10 km. The
+  costates carry no state-constraint multiplier, so a binding floor gives the best extremal of the family that
+  respects it, not a proven constrained optimum: say so in Chapter 5. Quick test from batch 1's best D2 point: the
+  coast bottoms out at 10.000 km, SLSQP converged, 21 969.7 kg.
 - **T100. A_apollo inserts 13.6 m low against its 10 m altitude tolerance.** Production batch (b0b3e66), 2026-12-09.
   The swarm ended INFEASIBLE, STILL_IMPROVING: no particle met the 10 m `FEAS_DH_M` set for apollo and peg_new
   (user, 2026-12-06; apollo's altitude moves in ~2 m steps). SLSQP stalled at -16 m (25 iterations, FAILED,
@@ -959,6 +965,20 @@ and kick bounds, B's grid (500 x 21) and w_gamma = 3, and C's costate box and no
   the linear polar does not hold at 12-18 deg. No real launcher is built for these three trajectories; the rest of
   the batch is inside the guideline. The nominal no-wind flights carry near-zero lift because the first stage flies
   alpha = 0; real design loads come from wind, which the model leaves out.
+
+  **Added (user, 2026-12-11): a new case D4 = C_bilinear_tangent under q-alpha <= 168 kPa-deg** (`QALPHA_LIMIT_KPA_DEG`),
+  one run, seed 4, compared with C_bilinear_tangent. A constraint of the search, not a clamp on alpha: the law flies
+  unchanged. Peak q-|alpha| of the powered flight, Stage 1 from the law's own pitch, Stage 2 from the costates (no
+  q-floor, unlike the table above). Chosen over the linear tangent, measured with a PEG second stage: the linear
+  tangent's closest fit to a gravity turn peaks at 1 638 kPa-deg, and under the limit it must climb almost vertically
+  through max q (12.8 t left, against 18.9 t for the gravity turn); the bilinear can follow a gravity turn (0.65 deg
+  rms) and under the limit leaves 19.1 t with the limit active. Hanson et al. (1995, p. 319) make the same point on
+  the linear tangent. Thesis wording: Edberg and Costa give 168 kPa-deg as "a rule of thumb" (p. 575, from a personal
+  communication with Falangas); the simulator has no wind, so the limit bounds the steering alpha alone, a necessary
+  condition, not a sufficient one. **Chapter 5 text to change:** `Thesis_Implementation.tex` l.148 says the loads
+  "are checked only after the flight, since no path constraint can bound them"; D4 and D5 make that untrue.
+  Quick test (re-polish of the batch-2 smoke point, 9x the limit): SLSQP converged to q-alpha = 168.000 kPa-deg,
+  280 km circular, 19 117.7 kg.
 
 - **T104. The drag model is realistic in size but low; max q sits above the flown Falcon 9 for a known reason.**
   Production batch (b0b3e66), 2026-12-10. Recomputed from each archive (drag polar at the flown alpha, the simulator's

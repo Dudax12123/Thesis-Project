@@ -1,14 +1,15 @@
 """Scheduler of the Chapter 5 run set (README.md beside this file).
 
     launcher.py                 dry run: print every job and check the paths; starts nothing
-    launcher.py --test          the same graph at token budget, two seeds, into ./test_run
+    launcher.py --test          the same graph at token budget, into ./test_run
     launcher.py --go            the production batch
     --only A_,C_cpr             cases whose name contains one of these substrings
-    --seeds 1,2,3,4,42          seeds of the C and D swarms
+    --seeds 1,2,3,4,42          every C/D swarm at each of these seeds (default: SEED below,
+                                one seed per case, batch 1's best; user, 2026-12-11)
     --lm-refine                 also run the separate C/D refinement after each swarm
 
-Jobs: every A and B case once; every C and D case as one swarm per seed (D3, a direct swarm,
-reads PSO_DIRECT_SEED). Each swarm ends in the
+Jobs: every A, B and D6 case once (D6: grid + Brent, no seed); every other C and D case as one
+swarm per seed (D3, a direct swarm, reads PSO_DIRECT_SEED). Each swarm ends in the
 in-run SLSQP polish; with --lm-refine a C or D swarm is also followed by the Levenberg-Marquardt
 refinement (first pass, retried once with --max-nfev 1200) and the half-step pass. A finished job
 (its manifest exists) is skipped, so the batch can be restarted. At most 8 jobs have a P-core
@@ -38,7 +39,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--go", action="store_true")
 ap.add_argument("--test", action="store_true")
 ap.add_argument("--only", default="")
-ap.add_argument("--seeds", default="1,2,3,4,42")
+ap.add_argument("--seeds", default="")
 # Each swarm runs all its generations and ends in one in-run SLSQP polish (BASELINE_CH5,
 # 2026-12-06); the separate Levenberg-Marquardt refinement of C and D runs only on request.
 ap.add_argument("--lm-refine", action="store_true")
@@ -47,16 +48,29 @@ ARGS = ap.parse_args()
 TEST = ARGS.test
 ROOT = Path(ARGS.root) if ARGS.root else (HERE / "test_run" if TEST
                                           else MAIN / "Tese" / "src" / "Output" / "chapter5")
-SEEDS = [int(s) for s in ("1,3" if TEST else ARGS.seeds).split(",")]
+# One seed per C/D swarm, batch 1's best (user, 2026-12-11; batch2-plan §1.1). D4 takes its
+# comparator C_bilinear_tangent's, D5 D2's; A, B and D3 fly 42 (PSO_SEED, PSO_DIRECT_SEED).
+SEED = {"C_gravity_turn": 1, "C_cpr": 4, "C_linear_tangent": 42, "C_bilinear_tangent": 4,
+        "C_exp_shooting": 1, "D1_rotation": 42, "D2_no_atmosphere": 42,
+        "D3_stage2_pitchover": 42, "D4_load_limit": 4, "D5_vacuum_floor": 42}
+FORCED = [int(s) for s in ARGS.seeds.split(",") if s]
+
+
+def seeds_of(case):
+    return FORCED or [SEED[case]]
 BUDGET = ["--smoke"] if TEST else []        # production budgets are the suite's own
 POLL = 5 if TEST else 30
 STATE = ROOT / "_launch"
 
 LAWS = ["gravity_turn", "cpr", "linear_tangent", "bilinear_tangent", "exp_shooting"]
 AB = [p + "_" + l for p in "AB" for l in LAWS + ["apollo", "peg_new"]]
-CD = ["C_" + l for l in LAWS] + ["D1_rotation", "D2_no_atmosphere", "D3_stage2_pitchover"]
+CD = (["C_" + l for l in LAWS]
+      + ["D1_rotation", "D2_no_atmosphere", "D3_stage2_pitchover", "D4_load_limit",
+         "D5_vacuum_floor"])
+AB += ["D6_fairing_q", "D6_fairing_flux"]   # grid + Brent: one run each, as B_peg_new
 # The Levenberg-Marquardt refinement takes indirect_pmp cases only; D3 is a direct swarm.
-PMP = [c for c in CD if c != "D3_stage2_pitchover"]
+# D4 and D5 neither: the refinement knows nothing of their path limits.
+PMP = [c for c in CD if c not in ("D3_stage2_pitchover", "D4_load_limit", "D5_vacuum_floor")]
 WANT = [s for s in ARGS.only.split(",") if s]
 if WANT:
     AB = [c for c in AB if any(s in c for s in WANT)]
@@ -107,7 +121,7 @@ def single(case):
 
 def swarm(case, seed):
     d = ROOT / "_swarms" / case / f"seed_{seed}"
-    return Job(f"{case}_s{seed}_swarm", 100 - SEEDS.index(seed),
+    return Job(f"{case}_s{seed}_swarm", 100 - seeds_of(case).index(seed),
                # PSO_SEED seeds the PMP swarm, PSO_DIRECT_SEED D3's direct one.
                harness(case) + ["--set", f"PSO_SEED={seed}", "--set", f"PSO_DIRECT_SEED={seed}",
                                 "--out", str(d)],
@@ -179,11 +193,12 @@ def git(*a):
 
 
 def main():
-    queue = [swarm(c, s) for s in SEEDS for c in CD] + [single(c) for c in AB]
+    queue = [swarm(c, s) for c in CD for s in seeds_of(c)] + [single(c) for c in AB]
     if not (ARGS.go or TEST):
         for j in queue:
             print(("DONE  " if j.done() else "      ") + subprocess.list2cmdline(j.cmd))
-        print(f"\n{len(queue)} jobs ({len(AB)} A/B, {len(CD) * len(SEEDS)} C/D swarms + their "
+        n_sw = sum(len(seeds_of(c)) for c in CD)
+        print(f"\n{len(queue)} jobs ({len(AB)} A/B/D6, {n_sw} C/D swarms + their "
               f"refinements) into {ROOT}\ncode {CODE} at {git('rev-parse', '--short', 'HEAD')}, "
               f"{'DIRTY' if git('status', '--porcelain') else 'clean'}\nDry run: nothing started.")
         return

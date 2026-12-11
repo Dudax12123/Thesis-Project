@@ -1101,6 +1101,22 @@ FEAS_DH_M   = 1.0          # |altitude miss| [m]
 FEAS_DV_MS  = 0.01         # |speed miss| [m/s]
 FEAS_DG_DEG = 1e-3         # |flight-path angle| [deg]
 #
+# Path limits of the indirect_pmp search (Chapter 5 Cases D4 and D5, 2026-12-11). None = off,
+# and the search is unchanged. When set, each flight's value is read after it from the flown
+# samples (never in the ODE right-hand side; indirect_pso_solver.path_metrics), the swarm adds
+# PENALTY_W_PATH times the relative violation to J', and the SLSQP polish takes the limit as
+# an inequality constraint; feasible() requires it, within the tolerance below.
+# - QALPHA_LIMIT_KPA_DEG: peak q*|alpha| of the powered flight. Stage 1 from the law's own
+#   pitch on its 0.01 s grid (a steered STAGE1_LAW only), Stage 2 on the PMP's thrust arcs.
+#   168 kPa deg: the rule of thumb quoted in Edberg and Costa (2022), p. 575.
+# - ALTITUDE_FLOOR_KM: once the flight has climbed through it, it never comes back below.
+#   Each arc's lowest point is refined between samples (cubic Hermite, r' = v sin gamma).
+QALPHA_LIMIT_KPA_DEG = None
+ALTITUDE_FLOOR_KM    = None
+PENALTY_W_PATH       = 100.0     # 1 % over the limit -> 1.0, as the orbit terms
+FEAS_QALPHA_REL      = 1e-3      # q*alpha above the limit by at most this fraction
+FEAS_FLOOR_M         = 10.0      # lowest point below the floor by at most this [m]
+#
 # STALLED / STILL_IMPROVING in the exit flag: was the champion feasible over the last
 # SWARM_STALL_WINDOW generations with its propellant up by less than SWARM_STALL_KG?
 # Neither word when the champion missed the orbit in that window (2026-12-11).

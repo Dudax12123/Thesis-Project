@@ -464,6 +464,112 @@ _event_crash.direction = -1
 # Full two-phase trajectory simulation
 # ===========================================================================
 
+# ===========================================================================
+# Path limits (QALPHA_LIMIT_KPA_DEG, ALTITUDE_FLOOR_KM; Chapter 5 D4 and D5, 2026-12-11)
+# ===========================================================================
+# Read after each flight from its flown samples, never in the ODE right-hand side.
+
+def path_limits():
+    """The path limits in force: {'qalpha': kPa*deg, 'floor': m}; empty when both are off."""
+    out = {}
+    if sim_params.QALPHA_LIMIT_KPA_DEG is not None:
+        out['qalpha'] = float(sim_params.QALPHA_LIMIT_KPA_DEG)
+        if out['qalpha'] <= 0:
+            raise ValueError("QALPHA_LIMIT_KPA_DEG must be positive (None = off)")
+        if stage1_law.law() == "gravity_turn":
+            raise ValueError("QALPHA_LIMIT_KPA_DEG needs a steered first stage "
+                             "(STAGE1_LAW): a gravity turn's alpha is not a law's command")
+    if sim_params.ALTITUDE_FLOOR_KM is not None:
+        out['floor'] = 1e3 * float(sim_params.ALTITUDE_FLOOR_KM)
+        if out['floor'] <= 0:
+            raise ValueError("ALTITUDE_FLOOR_KM must be positive (None = off)")
+    return out
+
+
+def _hermite_min(t0, t1, r0, r1, d0, d1):
+    """Lowest value of the cubic Hermite interpolant of r on [t0, t1] (r' = d at the ends)."""
+    h = t1 - t0
+    a = 6 * r0 + 3 * h * d0 - 6 * r1 + 3 * h * d1
+    b = -6 * r0 - 4 * h * d0 + 6 * r1 - 2 * h * d1
+    cc = h * d0
+    roots = [-cc / b] if abs(a) < 1e-12 and abs(b) > 0 else (
+        list(np.roots([a, b, cc]).real) if abs(a) >= 1e-12 else [])
+    best = min(r0, r1)
+    for s in roots:
+        if 0.0 <= s <= 1.0:
+            p = ((2 * s**3 - 3 * s**2 + 1) * r0 + (s**3 - 2 * s**2 + s) * h * d0
+                 + (-2 * s**3 + 3 * s**2) * r1 + (s**3 - s**2) * h * d1)
+            best = min(best, p)
+    return float(best)
+
+
+def _lowest_radius(t, r_s, v, gamma):
+    """Lowest radius of one arc's samples, each interior minimum (radial rate - then +)
+    refined between its two samples by cubic Hermite interpolation (r' = v sin gamma)."""
+    rdot = v * np.sin(gamma)
+    lo = float(np.min(r_s))
+    for k in np.flatnonzero((rdot[:-1] < 0) & (rdot[1:] >= 0)):
+        lo = min(lo, _hermite_min(t[k], t[k + 1], r_s[k], r_s[k + 1], rdot[k], rdot[k + 1]))
+    return lo
+
+
+def path_metrics(limits, gamma_p, c1, t_meco, t1, y1, arcs):
+    """{'qalpha_max': kPa*deg, 'h_low': m} of a flown ascent, for the limits in force.
+
+    t1, y1: Stage 1 on its grid; arcs: [(sol, thrust_on)] of Stage 2 in order.
+    qalpha_max: Stage 1 from STAGE1_LAW's own pitch (alpha = theta - gamma, as the hook
+    flies it) between the kick time and MECO; Stage 2 on the thrust arcs, alpha from the
+    costates (pmp_control_law). h_low: the lowest altitude after the flight first passed
+    the floor (the highest it reached, when it never did)."""
+    from Auxiliary import atmosphere as atm
+    out = {}
+    if 'qalpha' in limits:
+        t1 = np.asarray(t1, dtype=float)
+        on = (t1 >= float(sim_params.TIME_TO_START_KICK)) & (t1 <= float(t_meco))
+        theta = stage1_law.pitch_on_grid(stage1_law.law(), gamma_p, c1, t1[on])
+        q = atm.dynamic_pressure(y1[2][on], y1[1][on] - c.R_EARTH) / 1e3
+        peak = float(np.max(q * np.abs(np.degrees(theta - y1[3][on])))) if on.any() else 0.0
+        for sol, thrust_on in arcs:
+            if not thrust_on:
+                continue
+            v, lv, lg = sol.y[2], sol.y[6], sol.y[7]
+            lgv = np.where(np.abs(v) > 1e-10, lg / np.where(v == 0, 1.0, v), 0.0)
+            degenerate = (np.abs(v) < 1e-10) | (np.hypot(lgv, lv) < 1e-10)
+            alpha = np.where(degenerate, 0.0, np.arctan2(-lgv, -lv))
+            q = atm.dynamic_pressure(v, sol.y[1] - c.R_EARTH) / 1e3
+            peak = max(peak, float(np.max(q * np.abs(np.degrees(alpha)))))
+        out['qalpha_max'] = peak
+    if 'floor' in limits:
+        r_floor = c.R_EARTH + limits['floor']
+        y1 = np.asarray(y1, dtype=float)
+        above = np.flatnonzero(y1[1] >= r_floor)
+        if len(above) == 0:
+            out['h_low'] = float(np.max(y1[1]) - c.R_EARTH)
+        else:
+            k = int(above[0])
+            lo = _lowest_radius(np.asarray(t1, dtype=float)[k:], y1[1][k:], y1[2][k:], y1[3][k:])
+            for sol, _on in arcs:
+                lo = min(lo, _lowest_radius(sol.t, sol.y[1], sol.y[2], sol.y[3]))
+            out['h_low'] = lo - c.R_EARTH
+    return out
+
+
+def path_terms(result, limits):
+    """The limits' values and their inequalities g >= 0, each in units of its feasibility
+    tolerance (FEAS_QALPHA_REL of the limit, FEAS_FLOOR_M), for hybrid_search."""
+    out, g = {}, []
+    if 'qalpha' in limits:
+        qa = float(result['qalpha_max'])
+        out['qalpha_max'] = qa
+        g.append((limits['qalpha'] - qa) / (limits['qalpha'] * float(sim_params.FEAS_QALPHA_REL)))
+    if 'floor' in limits:
+        h = float(result['h_low'])
+        out['h_low'] = h
+        g.append((h - limits['floor']) / float(sim_params.FEAS_FLOOR_M))
+    out['ineq'] = g
+    return out
+
+
 def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
                              delta_tc, delta_tr_pct, coast_start_pct,
                              gamma_p, *c1, verbose=False):
@@ -614,6 +720,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
         }
 
     state_at_ignition = sol_pre.y[:n_state, -1].copy()
+    arcs = [(sol_pre, False)]           # Stage 2 as flown, for path_metrics
 
     # Second chance, for a trajectory that staged below the criterion:
 
@@ -655,6 +762,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
             }
         aug_state_arc2 = list(sol_arc1.y[:, -1])
         t_arc2_start = float(sol_arc1.t[-1])
+        arcs.append((sol_arc1, True))
     else:
         aug_state_arc2 = aug_state_ign
         t_arc2_start = t_ignition
@@ -696,6 +804,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
             }
         aug_state_arc3 = list(sol_arc2.y[:, -1])
         t_arc3_start = float(sol_arc2.t[-1])
+        arcs.append((sol_arc2, False))
 
         # H at end of coast arc (for transversality)
         H_coast_end = _hamiltonian_at(aug_state_arc3[:5], aug_state_arc3[5:8], 0.0, pf2)
@@ -742,6 +851,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
             }
         aug_final = sol_arc3.y[:, -1]
         t_final_abs = float(sol_arc3.t[-1])
+        arcs.append((sol_arc3, True))
     else:
         aug_final = np.array(aug_state_arc3)
         t_final_abs = t_arc3_start
@@ -760,7 +870,7 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
         print(f"  H_burn_start={H_burn_start:.4f}  H_coast_end={H_coast_end:.4f}  "
               f"H_burn_end={H_burn_end:.4f}")
 
-    return {
+    out = {
         'crashed': False,
         # Ground-relative, like every other PSO architecture's burn-end state, so
         # the archive's insertion columns and orbit conversion read it unchanged.
@@ -781,6 +891,10 @@ def run_indirect_trajectory(lambda0_r, lambda0_v, lambda0_g,
         't_stage1': t_stage1,
         'y_stage1': y_stage1,
     }
+    limits = path_limits()
+    if limits:
+        out.update(path_metrics(limits, gamma_p, c1, t_meco, t_stage1, y_stage1, arcs))
+    return out
 
 
 # ===========================================================================
@@ -867,11 +981,15 @@ def pmp_metrics(result):
     J_nd, dh_nd, dv_nd, _dg_nd, _tv = _objective_nd(result)
     state = result.get('state_final_propagated', s_end)
     r_target = c.R_EARTH + sim_params.TARGET_ORBITAL_ALTITUDE
-    return {'J_nd': float(J_nd),
-            'dh': float(dh_nd * sim_params.TARGET_ORBITAL_ALTITUDE),
-            'dv': float(dv_nd * terminal_speed_target(r_target)),
-            'dg': float(np.rad2deg(state[3])),
-            'prop': float(s_end[4] - (r.M_STRUCTURE_2 + r.M_PAYLOAD))}
+    m = {'J_nd': float(J_nd),
+         'dh': float(dh_nd * sim_params.TARGET_ORBITAL_ALTITUDE),
+         'dv': float(dv_nd * terminal_speed_target(r_target)),
+         'dg': float(np.rad2deg(state[3])),
+         'prop': float(s_end[4] - (r.M_STRUCTURE_2 + r.M_PAYLOAD))}
+    limits = path_limits()
+    if limits:                          # D4/D5: the limits as SLSQP inequalities
+        m.update(path_terms(result, limits))
+    return m
 
 
 def pmp_flight_metrics(x_box):
@@ -902,13 +1020,22 @@ def _objective_terms(result):
     this, so they cannot drift out of sync.
     """
     J_nd, dh_nd, dv_nd, dg_nd, tv_nd = _objective_nd(result)
-    return {
+    terms = {
         'J'     : sim_params.PENALTY_W_J         * J_nd,
         'alt'   : _penalty(sim_params.PENALTY_W_ALTITUDE, dh_nd),
         'vel'   : _penalty(sim_params.PENALTY_W_VELOCITY, dv_nd),
         'fpa'   : _penalty(sim_params.PENALTY_W_FPA, dg_nd),
         'transv': _penalty(sim_params.PENALTY_W_TRANSVERS, tv_nd),
     }
+    # Path limits (D4/D5): the relative violation only, so a flight inside them scores as
+    # before. Absent when off, which leaves J' bit-identical.
+    limits = path_limits()
+    w = float(sim_params.PENALTY_W_PATH)
+    if 'qalpha' in limits:
+        terms['qalpha'] = w * max(0.0, result['qalpha_max'] / limits['qalpha'] - 1.0)
+    if 'floor' in limits:
+        terms['floor'] = w * max(0.0, (limits['floor'] - result['h_low']) / limits['floor'])
+    return terms
 
 
 def compute_augmented_objective(result):
@@ -1223,6 +1350,9 @@ def _run_pso_swarm(verbose=True, n_particles=None, n_gen=None):
         pop = _initial_population(pg, prob, n_particles, lb, ub)
         global LAST_PSO_HISTORY
         if getattr(sim_params, "INDIRECT_PMP_CONSTRAINT_HANDLING", "penalty") == "self_adaptive":
+            if path_limits():
+                raise ValueError("QALPHA_LIMIT_KPA_DEG / ALTITUDE_FLOOR_KM are penalties of "
+                                 "J'; the self_adaptive constraint handling does not carry them")
             cprob = pg.problem(IndirectTPBVPConstrained())
             cprob.c_tol = [float(sim_params.INDIRECT_PMP_CONSTRAINT_TOL)] * 3
             inner = pg.pso_gen(gen=1, omega=sim_params.PSO_OMEGA, eta1=sim_params.PSO_C1,

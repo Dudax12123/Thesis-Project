@@ -5,8 +5,10 @@ Nothing here has been flown at production budget.
 **Two batches (2026-12-11).** The first (49 runs, 2026-12-08 -> 12-10, b0b3e66, instantaneous kick,
 CPR clamp) is kept as flown in `Output/chapter5_batch1_20261210/`, its report frozen in
 `Output_Plots/chapter5_report_batch1_20261210/` (a README in each says how it differs). The second batch
-(22 flights, 54 jobs: pitch-and-hold kick, no kick for the steered C laws, CPR without the clamp, D2's own
-ranges, and a new D3 = B_gravity_turn with a second pitch-over at Stage-2 ignition) flies into the plain
+(26 flights, 26 jobs, one seed per C/D case: pitch-and-hold kick, no kick for the steered C laws, CPR without
+the clamp, D2's own ranges, D3 = B_gravity_turn with a second pitch-over at Stage-2 ignition, D4 =
+C_bilinear_tangent under q*alpha <= 168 kPa deg, D5 = D2 above a 10 km floor, D6 = B_peg_new under the q and
+heating fairing rules) flies into the plain
 names, `Output/chapter5/` and `Output_Plots/chapter5_report/`. `report.py` picks one with `CH5_BATCH`
 (default 2); the coordinator deck's scripts set 1. Not launched yet: plan in `batch2-plan-2026-12-11.md`.
 
@@ -45,7 +47,8 @@ Settled for the production batch (user, 2026-12-07):
   other refinement (`--lm-refine` is not used). B's gravity turn, apollo and peg_new keep grid + Brent.
 - D2 launches without the fairing: with no atmosphere none is needed (the code's `INCLUDE_DRAG=False`).
 - B_exp_shooting keeps b <= 0.05 and is reported on that bound.
-- All five seeds of C and D in one batch (the launcher's default `--seeds`): 49 searches.
+- Batch 2: one seed per C/D case, batch 1's best (the launcher's `SEED` map; user, 2026-12-11).
+  `--seeds 1,2,3,4,42` still flies every C/D case at all five. Batch 1 flew all five: 49 searches.
 - Before `--go`, move the 2026-12-05 archives out of `Output/chapter5/` (the launcher skips any case already
   archived, and those swarms stopped early under the removed stall rule).
 - The method, written for the thesis: `simulation-approach.md`.
@@ -72,6 +75,13 @@ About 31 to 45 h for the whole batch on 8 P-cores and 16 E-cores, laptop on AC. 
 
 ```powershell
 git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project worktree add --detach C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2 HEAD
+```
+
+Batch 2's copy already exists (made at d897a0f, moved to the D4-D6 commit on 2026-12-11; nothing
+has flown from it). To move it again before a launch, with no job running from it:
+
+```powershell
+git -C C:\Users\eduar\Desktop\Tese\Code\Thesis-Project-runs-ch5-batch2 checkout --detach <commit>
 ```
 
 2. Dry run from the worktree (prints every command):

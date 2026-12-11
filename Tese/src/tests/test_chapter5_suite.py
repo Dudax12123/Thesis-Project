@@ -35,10 +35,10 @@ def ch5(monkeypatch):
 
 
 class TestSuite:
-    def test_twenty_two_flights(self):
+    def test_twenty_six_flights(self):
         n = lambda p: sum(k.startswith(p) for k in CASES)
-        assert len(CASES) == 22
-        assert (n("A_"), n("B_"), n("C_"), n("D")) == (7, 7, 5, 3)
+        assert len(CASES) == 26
+        assert (n("A_"), n("B_"), n("C_"), n("D")) == (7, 7, 5, 7)
 
     @pytest.mark.parametrize("name", sorted(CASES))
     def test_settings_exist(self, name):
@@ -63,14 +63,16 @@ class TestSuite:
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
     def test_d2_has_its_own_kick_and_coast_ranges(self):
-        """D2 alone widens the kick down to the vacuum crash edge, cuts its top below the
-        87-deg short-coast family and raises the coast bound (2026-12-11)."""
+        """D2 (and D5, D2 with a floor) alone widen the kick down to the vacuum crash edge,
+        cut its top below the 87-deg short-coast family and raise the coast bound
+        (2026-12-11)."""
         b, o = rrm.BASELINE_CH5, CASES["D2_no_atmosphere"]["overrides"]
         assert (o["PSO_LB"][6], o["PSO_UB"][6], o["PSO_UB"][3]) == (1.35, 1.45, 4000.0)
         assert o["PSO_LB"][:6] == b["PSO_LB"][:6]
         assert o["PSO_UB"][:3] + o["PSO_UB"][4:6] == b["PSO_UB"][:3] + b["PSO_UB"][4:6]
         assert [k for k, c in CASES.items()
-                if {"PSO_LB", "PSO_UB"} & set(c["overrides"])] == ["D2_no_atmosphere"]
+                if {"PSO_LB", "PSO_UB"} & set(c["overrides"])] == ["D2_no_atmosphere",
+                                                                    "D5_vacuum_floor"]
 
     def test_closed_loop_altitude_tolerance(self):
         """10 m for A's closed-loop laws only; every other flight keeps the config's 1 m."""
