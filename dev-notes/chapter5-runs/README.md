@@ -48,6 +48,10 @@ Limits changed for batch 3 (user, 2026-12-12; in `build_chapter5` since 2026-12-
 - D2: kick up to 1.50 rad (was 1.45 in batch 2), and its SLSQP takes the ground as a constraint
   (`SLSQP_GROUND_CONSTRAINT`, worktree.md section 2.11-ter). D5 keeps 1.45 rad, as flown.
 
+A_exp_shooting was re-flown on 2026-12-13 (user), five seeds, coast 1000-4000 s (was 10-3000 s; in `build_chapter5`
+since). Batches 1 and 2 had ended in a short-coast local optimum (44 s, 18 679 kg). Seeds 1 to 4 converge at 2711 s,
+20 592.8 kg; seed 42 ends on the 1000 s bound, 19 692.0 kg. Archives: `Output/chapter5_a_exp_coast1000/_swarms/`.
+
 Settled for the production batch (user, 2026-12-07):
 - Every swarm case is the hybrid search: one swarm to its last generation, then one SLSQP run, and no
   other refinement (`--lm-refine` is not used). B's gravity turn, apollo and peg_new keep grid + Brent.

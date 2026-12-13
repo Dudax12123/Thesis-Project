@@ -477,7 +477,7 @@ atmospheric arc.
 
 `Simulation/stage1_law.py` flies it through `ra._SEGMENTED_ALPHA_HOOK`. The tangent span ends at the MECO of the nominal gravity turn. A particle whose costates overflow now costs `CRASH_PENALTY` instead of ending the swarm (every law).
 
-The Chapter 5 run set: `run_results_matrix.py --suite chapter5` (26 flights, `BASELINE_CH5`); plan and launcher in `dev-notes/chapter5-runs/`. Three cases carry batch 3's own limits since 2026-12-13 (`build_chapter5`): A_gravity_turn's coast 2500–4000 s, B_exp_shooting's `b` ≤ 0.10 /s with |`a`| ≤ 1e-10 rad, D2's kick up to 1.50 rad.
+The Chapter 5 run set: `run_results_matrix.py --suite chapter5` (26 flights, `BASELINE_CH5`); plan and launcher in `dev-notes/chapter5-runs/`. Four re-flown cases carry their own limits since 2026-12-13 (`build_chapter5`): A_gravity_turn's coast 2500–4000 s, A_exp_shooting's coast 1000–4000 s, B_exp_shooting's `b` ≤ 0.10 /s with |`a`| ≤ 1e-10 rad, D2's kick up to 1.50 rad.
 
 ### 2.10 Optimizer — `direct` PSO (only when `COAST_METHOD="direct"`)
 

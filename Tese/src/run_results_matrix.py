@@ -626,8 +626,8 @@ BASELINE_CH5 = {
     # 3000 s (user, 2026-12-04): the swarm and the SLSQP polish both read it. Measured on
     # A_gravity_turn, the propellant grows with the coast up to that bound
     # (19 803 kg at 2000 s, 19 886 kg at 3000 s, lowest coast point 207 -> 193 km).
-    # A_gravity_turn alone has its own range since batch 3: its optimum is inside, at
-    # 3752 s (build_chapter5).
+    # A_gravity_turn (batch 3) and A_exp_shooting (re-flown 2026-12-13) have their own
+    # ranges, with their optimum inside: 3752 s and 2711 s (build_chapter5).
     # Coast floor 10 s, arc-1 floor 5 % (user, 2026-12-05). A zero coast, or a coast that
     # starts at ignition, is a corner where SLSQP sees a stationary point: A_linear_tangent
     # stopped at 0 s / 18 913 kg, and with the 10 s floor alone at 10 s with arc 1 at 0 %
@@ -690,6 +690,13 @@ def build_chapter5():
             # bound, 19 885.5 kg; with this range its five seeds converge inside, at
             # 3747-3752 s, 19 984.2-19 984.7 kg.
             own = {"PSO_COAST_LB": [2500.0, 0.0, 5.0, 1.45],
+                   "PSO_COAST_UB": [4000.0, 100.0, 100.0, 1.57]}
+        if law == "exp_shooting":
+            # Coast 1000-4000 s (user, 2026-12-13). With 10-3000 s batches 1 and 2 ended in
+            # a short-coast local optimum, 44 s and 18 679 kg. With this range four of five
+            # seeds converge inside, at 2711 s, 20 592.8 kg; seed 42 ends on the 1000 s
+            # bound, 19 692.0 kg.
+            own = {"PSO_COAST_LB": [1000.0, 0.0, 5.0, 1.45],
                    "PSO_COAST_UB": [4000.0, 100.0, 100.0, 1.57]}
         add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **own)
     for law in laws:

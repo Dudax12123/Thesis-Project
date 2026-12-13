@@ -62,15 +62,19 @@ class TestSuite:
         assert b["PSO_LB"][5] == b["PSO_COAST_LB"][2] == 5.0       # nor one at ignition
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
-    def test_batch3_ranges(self):
-        """Batch 3's limits (user, 2026-12-12), in the cases and nowhere else: A_gravity_turn's
-        coast, B_exp_shooting's constants."""
-        b, o = rrm.BASELINE_CH5, CASES["A_gravity_turn"]["overrides"]
-        assert (o["PSO_COAST_LB"][0], o["PSO_COAST_UB"][0]) == (2500.0, 4000.0)
-        assert (o["PSO_COAST_LB"][1:], o["PSO_COAST_UB"][1:]) == (b["PSO_COAST_LB"][1:],
-                                                                  b["PSO_COAST_UB"][1:])
-        assert [k for k, c in CASES.items()
-                if {"PSO_COAST_LB", "PSO_COAST_UB"} & set(c["overrides"])] == ["A_gravity_turn"]
+    def test_reflown_ranges(self):
+        """The re-flown cases' limits, in the cases and nowhere else: A_gravity_turn's coast and
+        B_exp_shooting's constants (batch 3, user, 2026-12-12), A_exp_shooting's coast (user,
+        2026-12-13)."""
+        b, coast = rrm.BASELINE_CH5, {"A_gravity_turn": (2500.0, 4000.0),
+                                      "A_exp_shooting": (1000.0, 4000.0)}
+        for name, limits in coast.items():
+            o = CASES[name]["overrides"]
+            assert (o["PSO_COAST_LB"][0], o["PSO_COAST_UB"][0]) == limits
+            assert (o["PSO_COAST_LB"][1:], o["PSO_COAST_UB"][1:]) == (b["PSO_COAST_LB"][1:],
+                                                                      b["PSO_COAST_UB"][1:])
+        assert {k for k, c in CASES.items()
+                if {"PSO_COAST_LB", "PSO_COAST_UB"} & set(c["overrides"])} == set(coast)
         o = CASES["B_exp_shooting"]["overrides"]
         assert (o["PSO_COAST_EXP_A_LB"], o["PSO_COAST_EXP_A_UB"],
                 o["PSO_COAST_EXP_B_UB"]) == (-1e-10, 1e-10, 0.10)
