@@ -33,6 +33,7 @@ The objective function (Eq. 39) penalises:
 PyGMO is used.
 """
 
+import contextlib
 import sys
 import time
 import warnings
@@ -452,9 +453,14 @@ def _hamiltonian_at(state, lams, thrust, pseudo_forces):
 # ---------------------------------------------------------------------------
 _STALL_SPEED = 10.0   # [m/s], = pso_coast_solver.STALL_SPEED (tests pin the two together)
 
+# The ground as an SLSQP constraint (SLSQP_GROUND_CONSTRAINT): how far underground the crash
+# event sits [m]. 0 except inside ground_constraint(), which restores it.
+_GROUND_DEPTH = 200e3
+_crash_depth = 0.0
+
 
 def _event_crash(t, y, *args):
-    return min(y[1] - c.R_EARTH, 1e3 * (y[2] - _STALL_SPEED))
+    return min(y[1] - c.R_EARTH + _crash_depth, 1e3 * (y[2] - _STALL_SPEED))
 
 _event_crash.terminal  = True
 _event_crash.direction = -1
@@ -483,7 +489,46 @@ def path_limits():
         out['floor'] = 1e3 * float(sim_params.ALTITUDE_FLOOR_KM)
         if out['floor'] <= 0:
             raise ValueError("ALTITUDE_FLOOR_KM must be positive (None = off)")
+    elif _crash_depth > 0.0:                # SLSQP_GROUND_CONSTRAINT, while SLSQP runs
+        out['floor'] = float(sim_params.FEAS_FLOOR_M)
     return out
+
+
+def ground_constrained():
+    """True when the SLSQP polish is to take the ground as a constraint; raises when the
+    configuration cannot carry it."""
+    if not getattr(sim_params, "SLSQP_GROUND_CONSTRAINT", False):
+        return False
+    if sim_params.INCLUDE_DRAG:
+        raise ValueError("SLSQP_GROUND_CONSTRAINT needs INCLUDE_DRAG = False: its trial "
+                         "flights pass underground, where there is no atmosphere to fly")
+    if hybrid.polish_method() != "slsqp":
+        raise ValueError('SLSQP_GROUND_CONSTRAINT needs SWARM_LOCAL_POLISH = "slsqp"')
+    return True
+
+
+@contextlib.contextmanager
+def ground_constraint():
+    """The crash event _GROUND_DEPTH underground and the lowest altitude a path limit, for
+    the flights inside the block. A trial flight that dips then has a miss and a slope."""
+    global _crash_depth
+    _crash_depth = _GROUND_DEPTH
+    try:
+        yield
+    finally:
+        _crash_depth = 0.0
+
+
+def _hold_above_ground(x, x_swarm):
+    """The polish's point when it is a flight under the normal crash rule; else the swarm's,
+    with the polish's record relabelled. The tolerance of the constraint ends at 0 m, so this
+    only catches a point that grazes it."""
+    if x == list(x_swarm) or hybrid.feasible(pmp_flight_metrics(x)):
+        return x
+    hybrid.LAST['polish'].update(kept=False, label="NOT_KEPT (crashes with the ground at 0 m)")
+    hybrid.LAST['path'] = {}
+    print("[SLSQP polish] the point crashes with the ground at 0 m: swarm point kept", flush=True)
+    return [float(v) for v in x_swarm]
 
 
 def _hermite_min(t0, t1, r0, r1, d0, d1):
@@ -1263,6 +1308,7 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None, hybrid_sear
     Returns (optimal_params, J_optimal); see _run_pso_swarm."""
     global LAST_PSO_HISTORY
     hybrid.LAST = None
+    ground = hybrid_search and ground_constrained()     # raises before the swarm, not after
     n_p = sim_params.PSO_N_PARTICLES if n_particles is None else int(n_particles)
     mon = hybrid.take_replay(n_p) if hybrid_search else None
     if mon is not None:                     # --repolish: the archived swarm, not flown
@@ -1280,8 +1326,11 @@ def run_pso_optimization(verbose=True, n_particles=None, n_gen=None, hybrid_sear
     if not hybrid_search:
         return best_x, best_f
     lb, ub = polish_bounds()
-    x = hybrid.finish(best_x, pmp_flight_metrics(best_x), lb, ub, mon, pmp_flight_metrics,
-                      to_local=costates_to_angles, to_x=angles_to_costates, verbose=verbose)
+    with ground_constraint() if ground else contextlib.nullcontext():
+        x = hybrid.finish(best_x, pmp_flight_metrics(best_x), lb, ub, mon, pmp_flight_metrics,
+                          to_local=costates_to_angles, to_x=angles_to_costates, verbose=verbose)
+    if ground:
+        x = _hold_above_ground(x, best_x)
     if x != best_x:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

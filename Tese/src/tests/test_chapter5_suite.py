@@ -62,12 +62,28 @@ class TestSuite:
         assert b["PSO_LB"][5] == b["PSO_COAST_LB"][2] == 5.0       # nor one at ignition
         assert (b["PSO_LB"][6], b["PSO_UB"][6]) == (b["PSO_COAST_LB"][3], b["PSO_COAST_UB"][3])
 
+    def test_batch3_ranges(self):
+        """Batch 3's limits (user, 2026-12-12), in the cases and nowhere else: A_gravity_turn's
+        coast, B_exp_shooting's constants."""
+        b, o = rrm.BASELINE_CH5, CASES["A_gravity_turn"]["overrides"]
+        assert (o["PSO_COAST_LB"][0], o["PSO_COAST_UB"][0]) == (2500.0, 4000.0)
+        assert (o["PSO_COAST_LB"][1:], o["PSO_COAST_UB"][1:]) == (b["PSO_COAST_LB"][1:],
+                                                                  b["PSO_COAST_UB"][1:])
+        assert [k for k, c in CASES.items()
+                if {"PSO_COAST_LB", "PSO_COAST_UB"} & set(c["overrides"])] == ["A_gravity_turn"]
+        o = CASES["B_exp_shooting"]["overrides"]
+        assert (o["PSO_COAST_EXP_A_LB"], o["PSO_COAST_EXP_A_UB"],
+                o["PSO_COAST_EXP_B_UB"]) == (-1e-10, 1e-10, 0.10)
+        assert [k for k, c in CASES.items()
+                if "PSO_COAST_EXP_B_UB" in c["overrides"]] == ["B_exp_shooting"]
+
     def test_d2_has_its_own_kick_and_coast_ranges(self):
-        """D2 (and D5, D2 with a floor) alone widen the kick down to the vacuum crash edge,
-        cut its top below the 87-deg short-coast family and raise the coast bound
-        (2026-12-11)."""
+        """D2 (and D5, D2 with a floor) alone widen the kick down to the vacuum crash edge and
+        raise the coast bound (2026-12-11). D2's top is batch 3's 1.50 rad, D5's batch 2's
+        1.45 rad, with which it was flown."""
         b, o = rrm.BASELINE_CH5, CASES["D2_no_atmosphere"]["overrides"]
-        assert (o["PSO_LB"][6], o["PSO_UB"][6], o["PSO_UB"][3]) == (1.35, 1.45, 4000.0)
+        assert (o["PSO_LB"][6], o["PSO_UB"][6], o["PSO_UB"][3]) == (1.35, 1.50, 4000.0)
+        assert CASES["D5_vacuum_floor"]["overrides"]["PSO_UB"][6] == 1.45
         assert o["PSO_LB"][:6] == b["PSO_LB"][:6]
         assert o["PSO_UB"][:3] + o["PSO_UB"][4:6] == b["PSO_UB"][:3] + b["PSO_UB"][4:6]
         assert [k for k, c in CASES.items()

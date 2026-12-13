@@ -42,11 +42,17 @@ Three settings from the token test (user, 2026-12-06):
 - B_cpr is left unable to reach the orbit: the law never pitches below the horizon, so without a coast it ends at
   gamma = +0.44 deg (thesis flag T91).
 
+Limits changed for batch 3 (user, 2026-12-12; in `build_chapter5` since 2026-12-13). Batches 1 and 2 flew the old ones:
+- A_gravity_turn: coast 2500-4000 s (was 10-3000 s).
+- B_exp_shooting: b <= 0.10 /s with |a| <= 1e-10 rad (was b <= 0.05, a from -0.5 to 1.6 rad).
+- D2: kick up to 1.50 rad (was 1.45 in batch 2), and its SLSQP takes the ground as a constraint
+  (`SLSQP_GROUND_CONSTRAINT`, worktree.md section 2.11-ter). D5 keeps 1.45 rad, as flown.
+
 Settled for the production batch (user, 2026-12-07):
 - Every swarm case is the hybrid search: one swarm to its last generation, then one SLSQP run, and no
   other refinement (`--lm-refine` is not used). B's gravity turn, apollo and peg_new keep grid + Brent.
 - D2 launches without the fairing: with no atmosphere none is needed (the code's `INCLUDE_DRAG=False`).
-- B_exp_shooting keeps b <= 0.05 and is reported on that bound.
+- B_exp_shooting keeps b <= 0.05 and is reported on that bound. (Superseded by batch 3, below.)
 - Batch 2: one seed per C/D case, batch 1's best (the launcher's `SEED` map; user, 2026-12-11).
   `--seeds 1,2,3,4,42` still flies every C/D case at all five. Batch 1 flew all five: 49 searches.
 - Before `--go`, move the 2026-12-05 archives out of `Output/chapter5/` (the launcher skips any case already

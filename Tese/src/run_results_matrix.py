@@ -624,8 +624,10 @@ BASELINE_CH5 = {
     "PSO_N_PARTICLES": 750, "PSO_MAX_GENERATIONS": 1500,
     # One coast bound for A, C and D, so that A and C differ in the steering alone.
     # 3000 s (user, 2026-12-04): the swarm and the SLSQP polish both read it. Measured on
-    # A_gravity_turn, the propellant grows with the coast and has no interior optimum
+    # A_gravity_turn, the propellant grows with the coast up to that bound
     # (19 803 kg at 2000 s, 19 886 kg at 3000 s, lowest coast point 207 -> 193 km).
+    # A_gravity_turn alone has its own range since batch 3: its optimum is inside, at
+    # 3752 s (build_chapter5).
     # Coast floor 10 s, arc-1 floor 5 % (user, 2026-12-05). A zero coast, or a coast that
     # starts at ignition, is a corner where SLSQP sees a stationary point: A_linear_tangent
     # stopped at 0 s / 18 913 kg, and with the 10 s floor alone at 10 s with arc 1 at 0 %
@@ -682,18 +684,28 @@ def build_chapter5():
         # v*dh/2r = 6 mm/s at 22.9 t); the speed and flight-path tolerances stay (it met
         # both: 0.004 m/s, 1e-6 deg). Read only by the swarm's exit flag and
         # the polish, so B's grid + Brent closed-loop cases do not take it.
-        tol = {"FEAS_DH_M": 10.0} if law in CLOSED_LOOP_LAWS else {}
-        add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **tol)
+        own = {"FEAS_DH_M": 10.0} if law in CLOSED_LOOP_LAWS else {}
+        if law == "gravity_turn":
+            # Coast 2500-4000 s (user, 2026-12-12; batch 3). Batch 2 ended on the 3000 s
+            # bound, 19 885.5 kg; with this range its five seeds converge inside, at
+            # 3747-3752 s, 19 984.2-19 984.7 kg.
+            own = {"PSO_COAST_LB": [2500.0, 0.0, 5.0, 1.45],
+                   "PSO_COAST_UB": [4000.0, 100.0, 100.0, 1.57]}
+        add("A_" + law, "case_A", GUIDANCE_MODE=law, COAST_METHOD="pso_coast", **own)
     for law in laws:
         if law in OPEN_LOOP_LAWS:            # [gamma_p, burn, c2]: swarm
             search = {"DIRECT_OPTIMIZER": "pso", "DIRECT_OPEN_LOOP_CONSTANTS": True}
             if law == "exp_shooting":
                 # Without a coast the last burn must end below the horizon. A's box
                 # (a >= 0, b <= 0.005) keeps the pitch above it: the first batch ended
-                # on a = 0 with gamma 0.29 deg at cutoff. Widened (user, 2026-12-05):
-                # SLSQP then reaches an interior optimum, a = -3.6e-6 rad,
-                # b = 0.0345 /s, 18 017 kg.
-                search.update(PSO_COAST_EXP_A_LB=-0.5, PSO_COAST_EXP_B_UB=0.05)
+                # on a = 0 with gamma 0.29 deg at cutoff. Widened (user, 2026-12-05) to
+                # a >= -0.5, b <= 0.05, where batch 2 ended on b's bound, 18 020.0 kg.
+                # Batch 3 (user, 2026-12-12): b <= 0.10 /s with |a| <= 1e-10 rad. The law
+                # is theta = a exp(b t), so a shrinks as b grows: with the old range of a
+                # the pitch spins so fast that a flight takes minutes. Five seeds converge
+                # inside, b = 0.079-0.098 /s, 18 022.1-18 022.3 kg.
+                search.update(PSO_COAST_EXP_A_LB=-1e-10, PSO_COAST_EXP_A_UB=1e-10,
+                              PSO_COAST_EXP_B_UB=0.10)
         else:                                # one or two variables: nested grid + Brent
             search = {"DIRECT_OPTIMIZER": "grid_brent", "DIRECT_REFINE": False,
                       "DIRECT_OPEN_LOOP_CONSTANTS": False,
@@ -710,13 +722,16 @@ def build_chapter5():
     # pitch-and-hold kick, Stage 1 separates underground below gamma_p ~ 1.358 rad in
     # vacuum (measured 2026-12-11: 1.355 crashes, 1.360 separates at 2.1 km, -8.8 deg);
     # the lower bound sits just under that edge, so the swarm finds the edge itself. The
-    # upper bound, 1.45 rad held, shuts out the short-coast family near 87 deg jumped
-    # (1.4596 held) that trapped three of the first batch's five seeds 1.4 t lower; the
-    # first batch's lower bound, 1.50 jumped, is 1.421 held. Its best seeds also sat on
-    # the 3000 s coast bound, hence 4000 s. No minimum altitude (user, 2026-12-09).
+    # first batch's best seeds sat on its kick bound (1.50 jumped, 1.421 held) and on the
+    # 3000 s coast bound, hence 4000 s. The upper bound is 1.50 rad held (user, 2026-12-12;
+    # batch 3): batch 2 cut it at 1.45 to shut out the short-coast family near 1.46 rad, and
+    # its seed ended on that bound without reaching the orbit. No minimum altitude (user,
+    # 2026-12-09): the best flight skims the ground, which SLSQP therefore takes as a
+    # constraint (user, 2026-12-13). Batch 3's five swarms end in the short-coast family,
+    # 20 925-21 121 kg; SLSQP with the constraint takes them to 22 633.3-22 639.0 kg.
     add("D2_no_atmosphere", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False,
         PSO_LB=[-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.35],
-        PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.45])
+        PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.50], SLSQP_GROUND_CONSTRAINT=True)
     # D3 is B_gravity_turn with a second pitch-over at Stage-2 ignition (user, 2026-12-11).
     # Without a coast the gravity turn cannot level off at 280 km: with alpha = 0 its path
     # stops turning as the speed nears circular, and the kick alone sets where that is
@@ -739,7 +754,8 @@ def build_chapter5():
         QALPHA_LIMIT_KPA_DEG=168.0)
     # D5 is D2 with a terrain floor (user, 2026-12-11): once above 10 km (Everest 8.85 km),
     # the flight never comes back below it. Batch 1's best D2 seed coasted down to 0.66 km;
-    # the floor cost 19 kg there (SLSQP from that point, 2026-12-11).
+    # the floor cost 19 kg there (SLSQP from that point, 2026-12-11). Its kick keeps batch
+    # 2's 1.45 rad upper bound: that run is final, 22 614.0 kg at 1.424 rad.
     add("D5_vacuum_floor", "case_D", GUIDANCE_MODE="indirect_pmp", INCLUDE_DRAG=False,
         PSO_LB=[-1.0, -1.0, -1.0, 10.0, 0.0, 5.0, 1.35],
         PSO_UB=[1.0, 1.0, 1.0, 4000.0, 100.0, 100.0, 1.45], ALTITUDE_FLOOR_KM=10.0)

@@ -1117,6 +1117,17 @@ PENALTY_W_PATH       = 100.0     # 1 % over the limit -> 1.0, as the orbit terms
 FEAS_QALPHA_REL      = 1e-3      # q*alpha above the limit by at most this fraction
 FEAS_FLOOR_M         = 10.0      # lowest point below the floor by at most this [m]
 #
+# The ground as an SLSQP constraint (indirect_pmp without an atmosphere; Chapter 5 Case D2,
+# 2026-12-13). A flight that hits the ground is a crash: it has no miss and no slope, so
+# SLSQP cannot follow an optimum that skims the surface, and D2's does. When True, and only
+# while SLSQP runs: the lowest altitude is an inequality, as ALTITUDE_FLOOR_KM's (a floor of
+# FEAS_FLOOR_M, so the point kept stays above 0 m; ALTITUDE_FLOOR_KM's own when it is set),
+# and the crash event sits 200 km underground, so a trial flight that dips has a value.
+# The swarm, the J' and the flight archived keep the crash at 0 m. Needs INCLUDE_DRAG = False
+# (the equations of motion hold underground only without an atmosphere) and
+# SWARM_LOCAL_POLISH = "slsqp"; raises otherwise. No other GUIDANCE_MODE reads it.
+SLSQP_GROUND_CONSTRAINT = False
+#
 # STALLED / STILL_IMPROVING in the exit flag: was the champion feasible over the last
 # SWARM_STALL_WINDOW generations with its propellant up by less than SWARM_STALL_KG?
 # Neither word when the champion missed the orbit in that window (2026-12-11).
