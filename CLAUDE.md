@@ -162,6 +162,16 @@ two invocations would leave `results_matrix.csv` holding only the second one's r
 - `gt_apogee` flies `APOGEE_CHECK_COAST_FRAME = "rotating"` (`BASELINE`, 2026-09-30): its coast
   is the other architectures' coast, not a converted inertial one (see Architecture below).
 
+**Since 2026-12-21 the thesis Chapter 6 is the twenty-six flights of Ascent Cases A–D, and its figures
+and tables come from three modules of `Plots/results_figures/`:**
+- `ch6_runs.py` names the final archive of every flight and seed (under the untracked `Tese/src/Output/`)
+  and maps the archive names to the thesis labels (thesis D2.1 / D3 / D4 / D5 = archives `D5_vacuum_floor`
+  / `D4_load_limit` / `D3_stage2_pitchover` / `D6_fairing_*`).
+- `python -m Plots.results_figures.ch6_figures [names]` (`FIG_OUT`) and `... .ch6_tables [names]`
+  (`TAB_OUT`) write `Figures/ch6_*.png` and `Tables/ch6_*.tex`.
+
+`make_all` and `tables`, below, draw the previous chapter's set, which the thesis no longer includes.
+
 Chapter 6's figures and tables are drawn offline from these archives, straight into the thesis
 repo. After re-flying any case, re-run both (from `Tese/src`, with `PYTHONPATH=.`):
 
