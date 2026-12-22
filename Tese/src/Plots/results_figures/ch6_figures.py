@@ -1,4 +1,7 @@
-"""The Chapter 6 figures, one per card of the Chapter 6 Organisation Review (2026-12-20).
+"""The Chapter 6 figures, as laid out in the Chapter 6 Rewrite Review (2026-12-22).
+
+Every flight has one plot of its own (flights): altitude, speed, flight-path angle, pitch and steering angle
+against time, with its events. The other figures set flights side by side.
 
 Each flight is its best seed (ch6_runs.best), loaded through the plot library's loader and drawn with
 its style (_style) and panels (_panels). Drawn 6.3 in wide, the thesis text width, with every label at
@@ -13,12 +16,13 @@ Usage, from Tese/src::
 
     python -m Plots.results_figures.ch6_figures            # every figure, to FIG_OUT
     python -m Plots.results_figures.ch6_figures ranking    # the named ones
+    python -m Plots.results_figures.ch6_figures D1_rotation    # one flight, by its archive name
 
 FIG_OUT=.../Thesis_Overleaf/Figures writes them into the thesis (default: Output_Plots/chapter_figures).
 
-Outputs: ch6_case_a, ch6_case_b, ch6_a_vs_b, ch6_case_c, ch6_c_vs_a, ch6_d_model, ch6_d3, ch6_d4,
-ch6_ranking, ch6_loss_budget, ch6_search, ch6_seed_spread (.png). ch6_d3 shows D4 and ch6_d4 shows D3:
-the file names keep the review's card ids (F-D3, F-D4), the labels follow the thesis (card X-2).
+Outputs (.png): ch6_sub_<flight> for the 26 flights, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_c_first_stage,
+ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_seed_spread. The names of
+the Case D files follow the thesis labels (D_FILE), not the archives.
 """
 import os
 import sys
@@ -30,6 +34,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 import matplotlib.pyplot as plt                       # noqa: E402
+from matplotlib.lines import Line2D                   # noqa: E402
 import numpy as np                                    # noqa: E402
 
 from Plots.results_figures import _panels             # noqa: E402
@@ -45,7 +50,7 @@ LAW_COLOURS = {"gravity_turn": "#257de0", "cpr": "#f47230", "linear_tangent": "#
 LAWS = runs.LAWS
 LAW_NAME = runs.LAW_NAME
 OCP = "#1b1b1b"                                       # the optimal-control second stage
-RED, TEAL = "#ec4647", "#2a9d8f"
+RED = "#ec4647"
 
 
 def style():
@@ -100,42 +105,236 @@ def first_stage_angles(name):
     return t, th, th - g
 
 
-def upto(case, t_hi, *channels):
-    t = case.time
-    k = t <= t_hi
-    return (t[k],) + tuple(np.asarray(ch)[k] for ch in channels)
-
-
 def legend_below(fig, axes, ncol=3):
     h, l = axes.get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=ncol, frameon=False, bbox_to_anchor=(0.5, -0.01),
                handlelength=1.6, columnspacing=1.2)
 
 
-def mark_meco(ax, case, colour=st.GREY):
-    if case.t_meco:
-        ax.axvline(case.t_meco, color=colour, linestyle=":", linewidth=0.9)
+def channels(name):
+    """(Case, dict of its channels up to insertion). Pitch and steering angle are NaN with the engine off.
+
+    Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], and last, the interval of
+    a final burn shorter than 10 s (None if there is none), which is drawn as a dot.
+    """
+    c = load(name)
+    t, th1, al1 = first_stage_angles(name)
+    first = t <= c.t_meco
+    th, al = np.where(first, th1, c.theta_deg), np.where(first, al1, c.alpha_deg)
+    e = c.insertion_index()
+    on = c.thrust[:e] > 0
+    d = {"t": t[:e], "h": c.alt_km[:e], "v": c.v[:e] / 1e3, "g": c.gamma_deg[:e],
+         "th": np.where(on, th[:e], np.nan), "al": np.where(on, al[:e], np.nan), "q": c.q[:e] / 1e3}
+    d["qa"] = np.where(on, d["q"] * np.abs(al[:e]), 0.0)
+    coasts = c.coast_intervals()
+    d["last"] = (coasts[-1][1], float(d["t"][-1])) if coasts and d["t"][-1] - coasts[-1][1] < 10 else None
+    return c, d
 
 
-# ---------------------------------------------------------------- Case A
-def case_a():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(W, 3.6))
-    for law in LAWS:
-        c = load("A_" + law)
-        t, h = _panels.to_insertion(c, c.alt_km)
-        k = t <= 600
-        a.plot(t[k], h[k], color=LAW_COLOURS[law], label=LAW_NAME[law])
-        tp, th = powered(c, c.theta_deg)
-        k = (tp <= 600) & (tp >= 20)
-        b.plot(tp[k], th[k], color=LAW_COLOURS[law])
-    mark_meco(a, load("A_gravity_turn")); mark_meco(b, load("A_gravity_turn"))
-    a.set(xlim=(0, 600), xlabel="Time [s]", ylabel="Altitude [km]")
-    b.set(xlim=(0, 600), xlabel="Time [s]", ylabel=r"Pitch $\theta$ [deg]")
-    for ax, tag in ((a, "a"), (b, "b")):
+# ---------------------------------------------------------------- One plot per flight
+# Altitude, speed and the angles each keep an axis. The scales are matched, so that zero and every grid line
+# coincide: one step is 100 km, 3 km/s or 30 deg. The pitch is wide under a thin flight-path angle, so that
+# both can be seen where they coincide. The time axis is never cut (user, 2026-12-22).
+CURVES = [("h", "Altitude $h$"), ("v", "Speed $v$"), ("g", r"Flight-path angle $\gamma$"),
+          ("th", r"Pitch $\theta$"), ("al", r"Steering angle $\alpha$")]
+CURVE_COLOUR = {"h": st.INK, "v": st.GREEN, "g": st.THRUST, "th": st.AMBER, "al": st.ACCENT}
+CURVE_WIDTH = {"h": 1.0, "v": 1.0, "g": 0.7, "th": 1.9, "al": 1.0}
+CURVE_STEP = {"h": 100.0, "v": 3.0, "g": 30.0, "th": 30.0, "al": 30.0}
+CURVE_ORDER = {"h": 3.6, "v": 3.6, "g": 3.4, "al": 3.2, "th": 3.0}
+DASHED = 0.7                                          # line width of the flight that a variant changes
+
+D_FILE = {"D1_rotation": "d1", "D2_no_atmosphere": "d2", "D5_vacuum_floor": "d2_1", "D4_load_limit": "d3",
+          "D3_stage2_pitchover": "d4", "D6_fairing_q": "d5_q", "D6_fairing_flux": "d5_flux"}
+PAIR_LABEL = {"C_gravity_turn": "C, gravity turn", "C_bilinear_tangent": "C, bilinear tangent",
+              "B_gravity_turn": "B, gravity turn", "B_peg_new": "B, powered explicit guidance",
+              "D1_rotation": "D1", "D2_no_atmosphere": "D2", "D5_vacuum_floor": "D2.1", "D4_load_limit": "D3",
+              "D3_stage2_pitchover": "D4", "D6_fairing_q": "D5", "D6_fairing_flux": "D5"}
+
+
+def flight_file(name):
+    return "ch6_sub_%s.png" % (D_FILE.get(name) or name.lower())
+
+
+def events(name):
+    """(label, time) of the marked events, in order: pitch-over, max q, MECO, SECO, and D4's second pitch-over."""
+    c, d = channels(name)
+    e = [("Pitch-over", T_RISE), ("MECO", c.t_meco), ("SECO", d["t"][-1])]
+    if name not in runs.NO_ATMOSPHERE:
+        e.append(("Max $q$", runs.best(name).metrics["t_qmax"]))
+    if name == "D3_stage2_pitchover":
+        e.append(("Second pitch-over", c.t_meco + 8))
+    return sorted(((lab, float(x)) for lab, x in e), key=lambda p: p[1])
+
+
+def spread(x, gap, lo, hi):
+    """Positions as near x as they can be with at least `gap` between neighbours, inside [lo, hi]."""
+    p = np.asarray(x, float).copy()
+    for _ in range(4000):
+        moved = False
+        for i in range(len(p) - 1):
+            short = gap - (p[i + 1] - p[i])
+            if short > 1e-6:
+                p[i] -= short / 2; p[i + 1] += short / 2; moved = True
+        p = np.clip(p, lo, hi)
+        if not moved:
+            break
+    return p
+
+
+def text_row(fig, groups, y, gap_max, x_lo, x_hi=0.995, pad=0.011):
+    """Groups laid out in one line of the figure. A group is a list of (text, font weight) and (line style, None)."""
+    r = fig.canvas.get_renderer()
+    items = [[fig.text(0, y, s, ha="left", va="center", fontsize=10, fontweight=w) if w else s for s, w in g]
+             for g in groups]
+    widths = [[t.get_window_extent(r).width / fig.bbox.width if hasattr(t, "set_x") else 0.03 for t in g] for g in items]
+    total = sum(sum(w) + pad * (len(w) - 1) for w in widths)
+    gap = min(gap_max, (x_hi - x_lo - total) / max(len(items) - 1, 1))
+    assert gap > 0.008, "the row does not fit: %s" % groups
+    x = x_lo
+    for g, w in zip(items, widths):
+        for t, q in zip(g, w):
+            if hasattr(t, "set_x"):
+                t.set_x(x)
+            else:
+                fig.add_artist(Line2D([x, x + 0.03], [y, y], **t))
+            x += q + pad
+        x += gap - pad
+
+
+def flight(name):
+    """The plot of one flight. A Case D variant is drawn with the flight it changes, dashed."""
+    base = runs.CHANGES.get(name)
+    c, d = channels(name)
+    ev, t_end = events(name), d["t"][-1]
+    lo = -2.5 if name == "B_apollo" else {"A": -0.5, "B": -1.15, "C": -1.35, "D": -1.35}[name[0]]
+    hi = 3.12
+    x_lim = (450 if t_end < 445 else 510) if t_end < 500 else t_end * 1.025
+    ticks = range(0, 501, 100) if t_end < 500 else range(0, 4001, 500)
+    left, right, top, bottom = 0.088, 0.822, 0.822, 0.245
+    fig = plt.figure(figsize=(W, 2.7))                # three to a page
+    box = [left, bottom, right - left, top - bottom]
+
+    host = fig.add_axes(box)                          # carries the altitude axis
+    host.set_xlim(0, 1); host.set_xticks([]); host.set_ylim(lo, hi)
+    st.tidy(host, legend=False); host.tick_params(labelsize=10); host.grid(False)
+    host.spines["bottom"].set_visible(False)
+
+    ax = fig.add_axes(box)                            # carries the curves
+    ax.set_xlim(0, x_lim); ax.set_xticks([x for x in ticks if x <= x_lim]); ax.set_ylim(lo, hi)
+    ax.patch.set_visible(False)
+    if base:
+        b = channels(base)[1]
+        for k, _ in CURVES:
+            ax.plot(b["t"], b[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linestyle="--", linewidth=DASHED, alpha=0.8, zorder=2.5)
+    for k, _ in CURVES:
+        ax.plot(d["t"], d[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linewidth=CURVE_WIDTH[k], zorder=CURVE_ORDER[k])
+        if k in ("th", "al") and d["last"]:
+            q = d["t"] >= d["last"][0]
+            ax.plot(d["t"][q].mean(), np.nanmean(d[k][q]) / CURVE_STEP[k], "o", ms=3.2, color=CURVE_COLOUR[k], mec="white", mew=0.5, zorder=4)
+    for t0, t1 in c.coast_intervals():
+        ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
+        ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else -0.5, "Coast", ha="center", va="center", fontsize=10)
+    for _, x in ev:
+        ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
+    for y in (1, 2, 3):
+        ax.axhline(y, color=st.FAINT, linewidth=0.5, zorder=0.5)
+    ax.axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
+    st.tidy(ax, legend=False); ax.grid(False)
+    ax.spines["left"].set_visible(False); ax.tick_params(axis="y", left=False, labelleft=False); ax.tick_params(labelsize=10)
+    ax.set_xlim(0, x_lim)
+
+    y_label = (0 - lo + 1.5) / (hi - lo)              # the axis names sit beside the range 0 to 3 steps
+    host.set_yticks(range(4), ["%d" % (100 * i) for i in range(4)])
+    host.set_ylabel("Altitude $h$ [km]", color=CURVE_COLOUR["h"]); host.yaxis.set_label_coords(-0.082, y_label)
+    steps = list(range(int(np.ceil(lo)), 4))
+    for pos, off, tick, labels, title, col in (
+            (1.0, 0.062, range(4), ["%d" % (3 * i) for i in range(4)], "Speed $v$ [km/s]", CURVE_COLOUR["v"]),
+            (1.115, 0.092, steps, [("%d" % (30 * i)).replace("-", "\u2212") for i in steps], "Angles [deg]", st.INK)):
+        r = host.twinx(); r.set_ylim(lo, hi); r.set_yticks(list(tick), labels); r.grid(False); r.patch.set_visible(False)
+        r.spines["right"].set_position(("axes", pos))
+        for side in ("top", "left", "bottom"):
+            r.spines[side].set_visible(False)
+        r.spines["right"].set_visible(True); r.spines["right"].set_color(col)
+        r.tick_params(axis="y", colors=col, labelsize=10)
+        r.set_ylabel(title, color=col, fontsize=10); r.yaxis.set_label_coords(pos + off, y_label)
+    fig.text((left + right) / 2, 0.118, "Time [s]", ha="center", va="center", fontsize=10)
+
+    # numbers above the plot, moved apart where the events crowd, each with a leader to its instant
+    fig.canvas.draw(); inv = fig.transFigure.inverted()
+    x0 = [inv.transform(ax.transData.transform((x, 0)))[0] for _, x in ev]
+    y_num = top + 0.075
+    for i, (at, to) in enumerate(zip(x0, spread(x0, 0.031, left - 0.02, right))):
+        fig.add_artist(Line2D([at, to], [top + 0.004, y_num - 0.024], color=st.GREY, linewidth=0.5))
+        fig.text(to, y_num + 0.006, str(i + 1), ha="center", va="center", fontsize=10, fontweight="bold")
+    text_row(fig, [[(str(i + 1), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for i, (lab, x) in enumerate(ev)],
+             0.965, 0.05, 0.012 if len(ev) > 4 else left)
+    text_row(fig, [[({"color": CURVE_COLOUR[k], "linewidth": CURVE_WIDTH[k]}, None), (lab, "normal")] for k, lab in CURVES],
+             0.035, 0.03, 0.012)
+    if base:
+        ax.legend([Line2D([], [], color=st.INK, linewidth=1.0), Line2D([], [], color=st.INK, linewidth=DASHED, linestyle="--")],
+                  [PAIR_LABEL[name], PAIR_LABEL[base]], loc="lower right", bbox_to_anchor=(t_end / x_lim - 0.01, 0.0), ncol=2,
+                  fontsize=10, frameon=False, handlelength=1.6, borderaxespad=0.1, borderpad=0.1, columnspacing=1.2)
+    st.save(fig, flight_file(name))
+
+
+def flights():
+    for name in runs.FLIGHTS:
+        flight(name)
+
+
+# ---------------------------------------------------------------- Loads and first stage, several flights
+def loads(entries, out, x_hi=200, log=False, qa_lim=None, height=3.5, note=4, steering=False):
+    """Dynamic pressure and q|alpha| from lift-off, with the 168 kPa deg rule of thumb.
+
+    entries: (flight, colour, label). steering adds the steering angle in a first panel; note is where on the
+    time axis the limit is labelled.
+    """
+    fig, axs = plt.subplots(1, 3 if steering else 2, figsize=(W, height))
+    q_ax, qa_ax = axs[-2:]
+    for name, col, lab in entries:
+        _, d = channels(name)
+        k = d["t"] <= x_hi
+        q_ax.plot(d["t"][k], d["q"][k], color=col, label=lab)
+        qa = d["qa"][k]
+        qa_ax.plot(d["t"][k], np.where(qa > 1e-2, qa, np.nan) if log else qa, color=col)
+        if steering:
+            axs[0].plot(d["t"][k], d["al"][k], color=col)
+    qa_ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
+    qa_ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
+    for ax in axs:
+        ax.axvline(load(entries[0][0]).t_meco, color=st.GREY, linestyle=":", linewidth=0.9)
+        ax.set(xlabel="Time [s]", xlim=(0, x_hi))
+    q_ax.set_ylabel("Dynamic pressure $q$ [kPa]"); q_ax.set_ylim(bottom=0)
+    qa_ax.set_ylabel(r"$q\,|\alpha|$ [kPa$\cdot$deg]")
+    if log:
+        qa_ax.set_yscale("log")
+    if qa_lim:
+        qa_ax.set_ylim(*qa_lim)
+    if steering:
+        axs[0].set_ylabel(r"Steering angle $\alpha$ [deg]"); axs[0].axhline(0, color=st.FAINT, linewidth=0.8, zorder=0)
+    for ax, tag in zip(axs, "abc"):
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.17, 1, 1))
-    legend_below(fig, a)
-    st.save(fig, "ch6_case_a.png")
+    fig.tight_layout(rect=(0, 0.02 + 0.058 * int(np.ceil(len(entries) / 3)), 1, 1))
+    legend_below(fig, q_ax)
+    st.save(fig, out)
+
+
+# ---------------------------------------------------------------- Cases A and B
+def a_overlay():
+    """Altitude of the seven flights of Case A together: their own plots have time axes of different lengths."""
+    fig, ax = plt.subplots(figsize=(W, 2.7)); fig.subplots_adjust(left=0.105, right=0.985, top=0.97, bottom=0.17)
+    for law in LAWS:
+        _, d = channels("A_" + law)
+        ax.plot(d["t"], d["h"], color=LAW_COLOURS[law], linewidth=1.2, label=LAW_NAME[law])
+        ax.plot(d["t"][-1], d["h"][-1], "o", ms=4, color=LAW_COLOURS[law])
+    ax.set(xlim=(0, 4280), ylim=(-8, 300), xlabel="Time [s]", ylabel="Altitude $h$ [km]"); ax.set_yticks([0, 100, 200, 280])
+    ax.legend(loc="lower right", ncol=2, fontsize=10, frameon=False, handlelength=1.6, labelspacing=0.3, columnspacing=1.2, borderaxespad=0.2)
+    st.tidy(ax, legend=False); ax.tick_params(labelsize=10); ax.grid(False)
+    st.save(fig, "ch6_a_overlay.png")
+
+
+def a_loads():
+    loads([("A_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_a_loads.png", qa_lim=(0, 200))
 
 
 def a_vs_b():
@@ -168,49 +367,28 @@ def a_vs_b():
     st.save(fig, "ch6_a_vs_b.png")
 
 
-def case_b():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(W, 3.6))
-    for law in LAWS:
-        c = load("B_" + law)
-        t, h = _panels.to_insertion(c, c.alt_km)
-        a.plot(t, h, color=LAW_COLOURS[law], label=LAW_NAME[law] + (" (no orbit)" if law == "gravity_turn" else ""),
-               linestyle="--" if law == "gravity_turn" else "-")
-        tp, th = powered(c, c.theta_deg)
-        k = tp >= 20
-        b.plot(tp[k], th[k], color=LAW_COLOURS[law], linestyle="--" if law == "gravity_turn" else "-")
-    mark_meco(a, load("B_peg_new")); mark_meco(b, load("B_peg_new"))
-    a.set(xlim=(0, 520), xlabel="Time [s]", ylabel="Altitude [km]")
-    b.set(xlim=(0, 520), xlabel="Time [s]", ylabel=r"Pitch $\theta$ [deg]")
-    for ax, tag in ((a, "a"), (b, "b")):
-        st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.17, 1, 1))
-    legend_below(fig, a)
-    st.save(fig, "ch6_case_b.png")
-
-
 # ---------------------------------------------------------------- Case C
-def case_c():
-    fig, (a, b, cax) = plt.subplots(1, 3, figsize=(W, 3.4))
+def c_first_stage():
+    """Pitch, flight-path angle and steering angle of the first stage, one panel each."""
+    fig, axs = plt.subplots(1, 3, figsize=(W, 3.3))
     for law in LAWS[:5]:
-        c = load("C_" + law)
-        t_hi = c.t_meco
-        _, th_fix, al_fix = first_stage_angles("C_" + law)
-        tp, th = powered(c, th_fix)
-        k = tp <= t_hi
-        a.plot(tp[k], th[k], color=LAW_COLOURS[law], label=LAW_NAME[law])
-        t, q, al, f = upto(c, t_hi, c.q, al_fix, c.thrust)
-        b.plot(t, q / 1e3, color=LAW_COLOURS[law])
-        cax.plot(t, np.where(f > 0, q / 1e3 * np.abs(al), np.nan), color=LAW_COLOURS[law])
-    cax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
-    cax.annotate("168", (2, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
-    a.set(xlabel="Time [s]", ylabel=r"Pitch $\theta$ [deg]", xlim=(0, 165))
-    b.set(xlabel="Time [s]", ylabel="Dynamic pressure [kPa]", xlim=(0, 165))
-    cax.set(xlabel="Time [s]", ylabel=r"$q\,|\alpha|$ [kPa$\cdot$deg]", xlim=(0, 165))
-    for ax, tag in ((a, "a"), (b, "b"), (cax, "c")):
+        c, d = channels("C_" + law)
+        k = d["t"] <= c.t_meco
+        for ax, key in zip(axs, ("th", "g", "al")):
+            ax.plot(d["t"][k], d[key][k], color=LAW_COLOURS[law], label=LAW_NAME[law], linewidth=1.3)
+    for ax, tag, lab in zip(axs, "abc", (r"Pitch $\theta$ [deg]", r"Flight-path angle $\gamma$ [deg]", r"Steering angle $\alpha$ [deg]")):
+        ax.set(xlabel="Time [s]", ylabel=lab, xlim=(0, 150)); ax.set_xticks([0, 50, 100, 150])
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
+    for ax in axs[:2]:
+        ax.set_ylim(0, 95); ax.set_yticks([0, 30, 60, 90])
+    axs[2].set_yticks([-30, -15, 0, 15, 30]); axs[2].axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
     fig.tight_layout(rect=(0, 0.17, 1, 1))
-    legend_below(fig, a, ncol=3)
-    st.save(fig, "ch6_case_c.png")
+    legend_below(fig, axs[0])
+    st.save(fig, "ch6_c_first_stage.png")
+
+
+def c_loads():
+    loads([("C_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS[:5]], "ch6_c_loads.png", note=178)
 
 
 def c_vs_a():
@@ -234,71 +412,12 @@ def c_vs_a():
 
 
 # ---------------------------------------------------------------- Case D
-def d_model():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(W, 3.5))
-    rows = [("C_gravity_turn", LAW_COLOURS["gravity_turn"], "-", "C, gravity turn"),
-            ("D1_rotation", "#0e3d7e", "-", "D1, rotating Earth"),
-            ("D2_no_atmosphere", "#84b9f3", "-", "D2, no atmosphere"),
-            ("D5_vacuum_floor", RED, "--", "D2.1, D2 with a 10 km floor")]
-    for name, col, ls, lab in rows:
-        c = load(name)
-        t, h = _panels.to_insertion(c, c.alt_km)
-        for ax in (a, b):
-            ax.plot(t, h, color=col, linestyle=ls, label=lab)
-    b.axhline(10, color=st.INK, linestyle=":", linewidth=1.0)
-    b.annotate("floor, 10 km", (150, 10), xytext=(0, 3), textcoords="offset points", fontsize=10)
-    a.set(xlabel="Time [s]", ylabel="Altitude [km]")
-    b.set(xlabel="Time [s]", ylabel="Altitude [km]", ylim=(-2, 60))
-    for ax, tag in ((a, "a"), (b, "b")):
-        st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.17, 1, 1))
-    legend_below(fig, a, ncol=2)
-    st.save(fig, "ch6_d_model.png")
-
-
-def d3():
-    fig, (a, b, cax) = plt.subplots(1, 3, figsize=(W, 3.3))
-    for name, col, ls, lab in (("B_gravity_turn", LAW_COLOURS["gravity_turn"], "--", "B, gravity turn (no orbit)"),
-                               ("D3_stage2_pitchover", RED, "-", "D4, second pitch-over")):
-        c = load(name)
-        t, h, g = _panels.to_insertion(c, c.alt_km, c.gamma_deg)
-        a.plot(t, h, color=col, linestyle=ls, label=lab)
-        k = t >= c.t_meco
-        b.plot(t[k], g[k], color=col, linestyle=ls)
-        tp, th = powered(c, c.theta_deg)
-        k = tp >= c.t_meco
-        cax.plot(tp[k], th[k], color=col, linestyle=ls)
-    b.axhline(0, color=st.FAINT, linewidth=0.8)
-    a.set(xlabel="Time [s]", ylabel="Altitude [km]")
-    b.set(xlabel="Time [s]", ylabel=r"Flight-path angle $\gamma$ [deg]")
-    cax.set(xlabel="Time [s]", ylabel=r"Pitch $\theta$ [deg]")
-    for ax, tag in ((a, "a"), (b, "b"), (cax, "c")):
-        st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.13, 1, 1))
-    legend_below(fig, a, ncol=2)
-    st.save(fig, "ch6_d3.png")
-
-
-def d4():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(W, 3.4))
-    for name, col, lab in (("C_bilinear_tangent", LAW_COLOURS["bilinear_tangent"], "C, bilinear tangent"),
-                           ("D4_load_limit", RED, r"D3, $q\alpha \leq$ 168 kPa$\cdot$deg")):
-        c = load(name)
-        _, th_fix, al_fix = first_stage_angles(name)
-        tp, th = powered(c, th_fix)
-        k = tp <= c.t_meco
-        a.plot(tp[k], th[k], color=col, label=lab)
-        t, q, al, f = upto(c, c.t_meco, c.q, al_fix, c.thrust)
-        b.plot(t, np.where(f > 0, q / 1e3 * np.abs(al), np.nan), color=col)
-    b.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
-    b.set_yscale("log")
-    a.set(xlabel="Time [s]", ylabel=r"Pitch $\theta$ [deg]", xlim=(0, 165))
-    b.set(xlabel="Time [s]", ylabel=r"$q\,|\alpha|$ [kPa$\cdot$deg]", xlim=(0, 165), ylim=(1, 3000))
-    for ax, tag in ((a, "a"), (b, "b")):
-        st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.13, 1, 1))
-    legend_below(fig, a, ncol=2)
-    st.save(fig, "ch6_d4.png")
+def d3_loads():
+    """D3 (archive D4_load_limit) between the two first-stage laws of Case C that it falls between."""
+    loads([("C_gravity_turn", LAW_COLOURS["gravity_turn"], "C, gravity turn"),
+           ("C_bilinear_tangent", LAW_COLOURS["bilinear_tangent"], "C, bilinear tangent"),
+           ("D4_load_limit", RED, "D3, bilinear tangent with the load limit")],
+          "ch6_d3_loads.png", log=True, qa_lim=(1, 3000), height=3.2, note=163, steering=True)
 
 
 # ---------------------------------------------------------------- All flights
@@ -444,15 +563,16 @@ def seed_spread():
     st.save(fig, "ch6_seed_spread.png")
 
 
-ALL = dict(case_a=case_a, a_vs_b=a_vs_b, case_b=case_b, case_c=case_c, c_vs_a=c_vs_a, d_model=d_model,
-           d3=d3, d4=d4, ranking=ranking, loss_budget=loss_budget, search=search,
-           seed_spread=seed_spread)
+ALL = dict(flights=flights, a_overlay=a_overlay, a_loads=a_loads, a_vs_b=a_vs_b, c_first_stage=c_first_stage,
+           c_loads=c_loads, c_vs_a=c_vs_a, d3_loads=d3_loads, ranking=ranking, loss_budget=loss_budget,
+           search=search, seed_spread=seed_spread)
+
 
 def main(names=None):
     style()
     print("Chapter 6 figures -> %s" % st.OUT_DIR)
     for name in names or ALL:
-        ALL[name]()
+        ALL[name]() if name in ALL else flight(name)
         print("  drew %s" % name)
 
 
