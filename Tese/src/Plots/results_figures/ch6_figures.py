@@ -23,8 +23,8 @@ Usage, from Tese/src::
 
 FIG_OUT=.../Thesis_Overleaf/Figures writes them into the thesis (default: Output_Plots/chapter_figures).
 
-Outputs (.png): ch6_sub_<flight> for the 26 flights, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_c_first_stage,
-ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_seed_spread. The names of
+Outputs (.png): ch6_sub_<flight> for the 26 flights, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_b_loads,
+ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_seed_spread. The names of
 the Case D files follow the thesis labels (D_FILE), not the archives.
 """
 import os
@@ -40,6 +40,7 @@ import matplotlib.pyplot as plt                       # noqa: E402
 from matplotlib.lines import Line2D                   # noqa: E402
 import numpy as np                                    # noqa: E402
 
+from Auxiliary import atmosphere as atm               # noqa: E402
 from Plots.results_figures import _panels             # noqa: E402
 from Plots.results_figures import _style as st        # noqa: E402
 from Plots.results_figures import ch6_runs as runs    # noqa: E402
@@ -114,14 +115,25 @@ def legend_below(fig, axes, ncol=3):
                handlelength=1.6, columnspacing=1.2)
 
 
+def _aero_forces(c, q, alpha):
+    """(drag, lift) [kN] at dynamic pressure q [kPa] and alpha [deg], from the polar of Case.aero_constants."""
+    if not c.row.get("include_drag", True):
+        return np.zeros_like(q), np.zeros_like(q)
+    k = c.aero_constants()
+    lift = bool((c.manifest.get("config") or {}).get("INCLUDE_LIFT", True))
+    c_l, c_d = atm.aero_coefficients(np.radians(alpha), lift, C_D0=k["C_D0"], C_L_ALPHA=k["C_L_ALPHA"], K_D=k["K_D"])
+    return q * c_d * k["A"], q * c_l * k["A"]
+
+
 def channels(name):
     """(Case, dict of its channels up to insertion). The steering angle is NaN with the engine off.
 
     The pitch runs to insertion. With the engine off it is the flight-path angle, since the simulator flies the
     coasts at alpha = 0; the record's jump to it on the last sample, at SECO itself, is left out.
 
-    Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], interstage, the coast from
-    MECO to second-stage ignition, and last, the interval of a final burn shorter than 10 s (None if there is
+    Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], drag and lift [kN], from the
+    polar the case was flown with (lift signed with alpha: positive pushes the velocity up), interstage, the coast
+    from MECO to second-stage ignition, and last, the interval of a final burn shorter than 10 s (None if there is
     none), which is drawn as a dot.
     """
     c = load(name)
@@ -135,6 +147,7 @@ def channels(name):
     d = {"t": t[:e], "h": c.alt_km[:e], "v": c.v[:e] / 1e3, "g": c.gamma_deg[:e],
          "th": th, "al": np.where(on, al[:e], np.nan), "q": c.q[:e] / 1e3}
     d["qa"] = np.where(on, d["q"] * np.abs(al[:e]), 0.0)
+    d["drag"], d["lift"] = _aero_forces(c, d["q"], np.where(on, al[:e], 0.0))
     d["interstage"] = (c.t_meco, float(d["t"][on & (d["t"] > c.t_meco + 0.5)][0]))
     coasts = c.coast_intervals()
     d["last"] = (coasts[-1][1], float(d["t"][-1])) if coasts and d["t"][-1] - coasts[-1][1] < 10 else None
@@ -294,39 +307,46 @@ def flights():
 
 
 # ---------------------------------------------------------------- Loads and first stage, several flights
-def loads(entries, out, x_hi=200, log=False, qa_lim=None, height=3.5, note=4, steering=False):
-    """Dynamic pressure and q|alpha| from lift-off, with the 168 kPa deg rule of thumb.
+LOAD_LABEL = {"al": r"Steering angle $\alpha$ [deg]", "q": "Dynamic pressure $q$ [kPa]",
+              "qa": r"$q\,|\alpha|$ [kPa$\cdot$deg]", "drag": "Drag $F_D$ [kN]", "lift": "Lift $F_L$ [kN]"}
 
-    entries: (flight, colour, label). steering adds the steering angle in a first panel; note is where on the
-    time axis the limit is labelled.
+
+def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False, qa_lim=None, height=5.6, note=4):
+    """The aerodynamic loads from lift-off, one panel per channel in panels, two or three to a row.
+
+    entries: (flight, colour, label). q|alpha| carries the 168 kPa deg rule of thumb, labelled at note on the time
+    axis; log makes its axis logarithmic. Four panels put each force under the quantity that sets it.
     """
-    fig, axs = plt.subplots(1, 3 if steering else 2, figsize=(W, height))
-    q_ax, qa_ax = axs[-2:]
+    cols = 3 if len(panels) == 3 else 2
+    rows = len(panels) // cols
+    fig, axs = plt.subplots(rows, cols, figsize=(W, height), squeeze=False)
+    axs = axs.ravel()
     for name, col, lab in entries:
         _, d = channels(name)
         k = d["t"] <= x_hi
-        q_ax.plot(d["t"][k], d["q"][k], color=col, label=lab)
-        qa = d["qa"][k]
-        qa_ax.plot(d["t"][k], np.where(qa > 1e-2, qa, np.nan) if log else qa, color=col)
-        if steering:
-            axs[0].plot(d["t"][k], d["al"][k], color=col)
-    qa_ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
-    qa_ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
-    for ax in axs:
+        for ax, key in zip(axs, panels):
+            y = d[key][k]
+            ax.plot(d["t"][k], np.where(y > 1e-2, y, np.nan) if log and key == "qa" else y, color=col, label=lab)
+    for ax, key, tag in zip(axs, panels, "abcd"):
         ax.axvline(load(entries[0][0]).t_meco, color=st.GREY, linestyle=":", linewidth=0.9)
-        ax.set(xlabel="Time [s]", xlim=(0, x_hi))
-    q_ax.set_ylabel("Dynamic pressure $q$ [kPa]"); q_ax.set_ylim(bottom=0)
-    qa_ax.set_ylabel(r"$q\,|\alpha|$ [kPa$\cdot$deg]")
-    if log:
-        qa_ax.set_yscale("log")
-    if qa_lim:
-        qa_ax.set_ylim(*qa_lim)
-    if steering:
-        axs[0].set_ylabel(r"Steering angle $\alpha$ [deg]"); axs[0].axhline(0, color=st.FAINT, linewidth=0.8, zorder=0)
-    for ax, tag in zip(axs, "abc"):
+        ax.set(xlim=(0, x_hi), ylabel=LOAD_LABEL[key])
+        if key in ("q", "drag"):
+            ax.set_ylim(bottom=0)
+        if key in ("al", "lift"):
+            ax.axhline(0, color=st.FAINT, linewidth=0.8, zorder=0)
+        if key == "qa":
+            ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
+            ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
+            if log:
+                ax.set_yscale("log")
+            if qa_lim:
+                ax.set_ylim(*qa_lim)
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    fig.tight_layout(rect=(0, 0.02 + 0.058 * int(np.ceil(len(entries) / 3)), 1, 1))
-    legend_below(fig, q_ax)
+    for ax in axs[-cols:]:
+        ax.set_xlabel("Time [s]")
+    legend = (0.02 + 0.058 * int(np.ceil(len(entries) / 3))) * min(1.0, 3.5 / height)
+    fig.tight_layout(rect=(0, legend, 1, 1))
+    legend_below(fig, axs[0])
     st.save(fig, out)
 
 
@@ -346,6 +366,12 @@ def a_overlay():
 
 def a_loads():
     loads([("A_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_a_loads.png", qa_lim=(0, 200))
+
+
+def b_loads():
+    """Only the forces: q and q|alpha| have the shape of Case A."""
+    loads([("B_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_b_loads.png", panels=("drag", "lift"),
+          height=3.4)
 
 
 def a_vs_b():
@@ -425,7 +451,7 @@ def d3_loads():
     loads([("C_gravity_turn", LAW_COLOURS["gravity_turn"], "C, gravity turn"),
            ("C_bilinear_tangent", LAW_COLOURS["bilinear_tangent"], "C, bilinear tangent"),
            ("D4_load_limit", RED, "D3, bilinear tangent with the load limit")],
-          "ch6_d3_loads.png", log=True, qa_lim=(1, 3000), height=3.2, note=163, steering=True)
+          "ch6_d3_loads.png", panels=("al", "q", "qa"), log=True, qa_lim=(1, 3000), height=3.2, note=163)
 
 
 # ---------------------------------------------------------------- All flights
@@ -568,7 +594,8 @@ def seed_spread():
     st.save(fig, "ch6_seed_spread.png")
 
 
-ALL = dict(flights=flights, a_overlay=a_overlay, a_loads=a_loads, a_vs_b=a_vs_b, c_first_stage=c_first_stage,
+ALL = dict(flights=flights, a_overlay=a_overlay, a_loads=a_loads, a_vs_b=a_vs_b, b_loads=b_loads,
+           c_first_stage=c_first_stage,
            c_loads=c_loads, c_vs_a=c_vs_a, d3_loads=d3_loads, ranking=ranking, loss_budget=loss_budget,
            search=search, seed_spread=seed_spread)
 
