@@ -3,14 +3,17 @@
 Every flight has one plot of its own (flights): altitude, speed, flight-path angle, pitch and steering angle
 against time, with its events. The other figures set flights side by side.
 
-Each flight is its best seed (ch6_runs.best), loaded through the plot library's loader and drawn with
-its style (_style) and panels (_panels). Drawn 6.3 in wide, the thesis text width, with every label at
-10 pt, so they print at body size.
+Each flight is its best seed (ch6_runs.best); only search and seed_spread, the figures of Section 6.6, show
+the other seeds (user, 2026-12-24). The flights are loaded through the plot library's loader and drawn with
+its style (_style) and panels (_panels), 6.3 in wide, the thesis text width, with every label at 10 pt, so
+they print at body size.
 
 Two artefacts of the archived angle record are handled here, as flags T108 and T109 ask of any thesis
-figure (Q-11, approved 2026-12-20): pitch and angle of attack are drawn only where the engine burns, so
-they do not jump to 0 at cut-off, and the first-stage pitch and angle of attack are rebuilt at the end
-of the vertical rise and just before MECO (first_stage_angles), where the record zigzags.
+figure (Q-11, approved 2026-12-20): the angle of attack is drawn only where the engine burns, so it does
+not jump to 0 at cut-off, and the first-stage pitch and angle of attack are rebuilt at the end of the
+vertical rise and just before MECO (first_stage_angles), where the record zigzags. The pitch of a flight is
+drawn until insertion (user, 2026-12-24): with the engine off the simulator flies alpha = 0, so there it is
+the flight-path angle.
 
 Usage, from Tese/src::
 
@@ -112,10 +115,14 @@ def legend_below(fig, axes, ncol=3):
 
 
 def channels(name):
-    """(Case, dict of its channels up to insertion). Pitch and steering angle are NaN with the engine off.
+    """(Case, dict of its channels up to insertion). The steering angle is NaN with the engine off.
 
-    Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], and last, the interval of
-    a final burn shorter than 10 s (None if there is none), which is drawn as a dot.
+    The pitch runs to insertion. With the engine off it is the flight-path angle, since the simulator flies the
+    coasts at alpha = 0; the record's jump to it on the last sample, at SECO itself, is left out.
+
+    Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], interstage, the coast from
+    MECO to second-stage ignition, and last, the interval of a final burn shorter than 10 s (None if there is
+    none), which is drawn as a dot.
     """
     c = load(name)
     t, th1, al1 = first_stage_angles(name)
@@ -123,9 +130,12 @@ def channels(name):
     th, al = np.where(first, th1, c.theta_deg), np.where(first, al1, c.alpha_deg)
     e = c.insertion_index()
     on = c.thrust[:e] > 0
+    th = np.array(th[:e], float)
+    th[np.nonzero(on)[0][-1] + 1:] = th[on][-1]
     d = {"t": t[:e], "h": c.alt_km[:e], "v": c.v[:e] / 1e3, "g": c.gamma_deg[:e],
-         "th": np.where(on, th[:e], np.nan), "al": np.where(on, al[:e], np.nan), "q": c.q[:e] / 1e3}
+         "th": th, "al": np.where(on, al[:e], np.nan), "q": c.q[:e] / 1e3}
     d["qa"] = np.where(on, d["q"] * np.abs(al[:e]), 0.0)
+    d["interstage"] = (c.t_meco, float(d["t"][on & (d["t"] > c.t_meco + 0.5)][0]))
     coasts = c.coast_intervals()
     d["last"] = (coasts[-1][1], float(d["t"][-1])) if coasts and d["t"][-1] - coasts[-1][1] < 10 else None
     return c, d
@@ -228,9 +238,10 @@ def flight(name):
             ax.plot(b["t"], b[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linestyle="--", linewidth=DASHED, alpha=0.8, zorder=2.5)
     for k, _ in CURVES:
         ax.plot(d["t"], d[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linewidth=CURVE_WIDTH[k], zorder=CURVE_ORDER[k])
-        if k in ("th", "al") and d["last"]:
+        if k == "al" and d["last"]:
             q = d["t"] >= d["last"][0]
             ax.plot(d["t"][q].mean(), np.nanmean(d[k][q]) / CURVE_STEP[k], "o", ms=3.2, color=CURVE_COLOUR[k], mec="white", mew=0.5, zorder=4)
+    ax.axvspan(*d["interstage"], color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)   # too short to be named
     for t0, t1 in c.coast_intervals():
         ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
         ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else -0.5, "Coast", ha="center", va="center", fontsize=10)
@@ -343,9 +354,6 @@ def a_vs_b():
     for y, law in zip(ys, LAWS):
         for grp, mk, off in (("A", "o", 0.12), ("B", "s", -0.12)):
             name = f"{grp}_{law}"
-            for r in runs.seeds_of(name):
-                if r.orbit_ok:
-                    ax.plot(r.prop / 1e3, y + off, marker=mk, ms=4, color=st.FAINT, mfc="none", zorder=1)
             b = runs.best(name)
             ok = b.orbit_ok
             ax.plot(b.prop / 1e3, y + off, marker=mk, ms=7, color=LAW_COLOURS[law],
@@ -467,9 +475,6 @@ def ranking():
     ys, heads, y_end = _rows()
     fig, ax = plt.subplots(figsize=(W, 0.24 * y_end + 0.9))
     for (grp, name), y in zip(ORDER, ys):
-        for r in runs.seeds_of(name):
-            if r.orbit_ok:
-                ax.plot(r.prop / 1e3, y, "o", ms=3.5, color=st.FAINT, mfc="none", zorder=1)
         b = runs.best(name)
         ok = b.orbit_ok
         ax.plot(b.prop / 1e3, y, "o", ms=6, color=colour(name), mfc=colour(name) if ok else "white", zorder=3)
@@ -482,7 +487,7 @@ def ranking():
     ax.set_yticks(ys); ax.set_yticklabels([label(n) for _, n in ORDER])
     ax.set_ylim(y_end - 0.4, -0.6)
     ax.set_xlim(15.8, 24.4)
-    ax.set_xlabel("Propellant left at insertion [t]  (filled: best of five seeds; open: the other seeds)")
+    ax.set_xlabel("Propellant left at insertion [t]")
     st.tidy(ax, legend=False)
     fig.tight_layout()
     st.save(fig, "ch6_ranking.png")

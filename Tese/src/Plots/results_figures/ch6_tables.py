@@ -12,10 +12,10 @@ Usage, from Tese/src::
 
 TAB_OUT=.../Thesis_Overleaf/Tables writes them into the thesis (default: Output_Plots/chapter_tables).
 
-Conventions: propellant to 0.1 kg; each flight is its best seed and its spread is best minus worst
-seed; a dash marks a quantity that does not exist for the flight (the spread of a flight searched
-once, a difference against a flight that misses the orbit), never a zero. Thesis labels follow card
-X-2 (ch6_runs.THESIS_LABEL). Type stays at body size, 10 pt.
+Conventions: propellant to 0.1 kg; each flight is its best seed; the spread, best minus worst seed, is
+given only by ch6_search, in the section on the search (user, 2026-12-24); a dash marks a quantity
+that does not exist for the flight (a difference against a flight that misses the orbit), never a zero.
+Thesis labels follow card X-2 (ch6_runs.THESIS_LABEL). Type stays at body size, 10 pt.
 """
 
 import math
@@ -108,14 +108,13 @@ def ch6_case_a():
     rows = []
     for c in runs.CASE_A:
         r = best(c)
-        rows.append([runs.LAW_NAME[c[2:]], kg(r.prop), spread_cell(c), num(m(c, "coast_s"), 0),
+        rows.append([runs.LAW_NAME[c[2:]], kg(r.prop), num(m(c, "coast_s"), 0),
                      num(m(c, "h_meco_km"), 1), num(m(c, "t_seco"), 0), num(b(c, "dv_gravity"), 1),
                      num(b(c, "dv_steering"), 1)])
-    return tabular(LAW_COL % "2.7cm" + " r r r r r r r",
-                   [["Second-stage", "Propellant", "Spread of", "Coast", "MECO", "Insertion", "Gravity",
-                     "Steering"],
-                    ["law", "left", "five seeds", "", "altitude", "time", "loss", "loss"]],
-                   ["", "[kg]", "[kg]", "[s]", "[km]", "[s]", "[m/s]", "[m/s]"], rows)
+    return tabular(LAW_COL % "2.7cm" + " r r r r r r",
+                   [["Second-stage", "Propellant", "Coast", "MECO", "Insertion", "Gravity", "Steering"],
+                    ["law", "left", "", "altitude", "time", "loss", "loss"]],
+                   ["", "[kg]", "[s]", "[km]", "[s]", "[m/s]", "[m/s]"], rows)
 
 
 def ch6_a_loads():
@@ -144,13 +143,12 @@ def ch6_case_b():
         ok = r.orbit_ok
         a = best("A_" + c[2:])
         rows.append([runs.LAW_NAME[c[2:]] + ("" if ok else r"\textsuperscript{\dag}"), kg(r.prop),
-                     kg(a.prop - r.prop, signed=True) if ok else DASH, spread_cell(c),
+                     kg(a.prop - r.prop, signed=True) if ok else DASH,
                      num(m(c, "t_seco"), 0), num(b(c, "dv_gravity"), 1), num(b(c, "dv_steering"), 1)])
-    return tabular(LAW_COL % "2.7cm" + " r r r r r r",
-                   [["Second-stage", "Propellant", r"A $-$ B", "Spread of", "Insertion", "Gravity",
-                     "Steering"],
-                    ["law", "left", "", "five seeds", "time", "loss", "loss"]],
-                   ["", "[kg]", "[kg]", "[kg]", "[s]", "[m/s]", "[m/s]"], rows)
+    return tabular(LAW_COL % "2.7cm" + " r r r r r",
+                   [["Second-stage", "Propellant", r"A $-$ B", "Insertion", "Gravity", "Steering"],
+                    ["law", "left", "", "time", "loss", "loss"]],
+                   ["", "[kg]", "[kg]", "[s]", "[m/s]", "[m/s]"], rows)
 
 
 def ch6_case_c():
