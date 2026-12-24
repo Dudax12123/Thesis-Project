@@ -26,6 +26,7 @@ Both the plot layer and the results harness call it, so there is one definition
 of a loss in the project rather than one per consumer.
 
 Functions:
+- alpha_flown: the steering angle the aerodynamic forces saw, coasts included
 - loss_histories: cumulative delta-v loss curves along the trajectory
 - delta_v_budget: the closed budget as scalars
 - launch_site_gain: the rotational gain credited by Eq. (dv_gain)
@@ -86,6 +87,27 @@ def _pressure_deficit_accel(t, alt, m, thrust, t_meco, thrust_mode,
     return deficit, True
 
 
+def alpha_flown(t, alpha, thrust, architecture, t_meco=None):
+    """The steering angle the aerodynamic forces saw, from the logged channel.
+
+    With the engine off the logged channel is not always what was flown. The
+    coasts of every architecture but one fly alpha = 0 (pso_coast_solver.
+    _stage2_ode_guidance without a guidance state), while the log holds an
+    interpolation between the commands either side of them. ``indirect_pmp``
+    flies its main coast at the angle its costates give, with the lift and the
+    drag of that angle, and logs it; only its interstage coast is at zero.
+    """
+    t = np.asarray(t, dtype=float)
+    alpha = np.asarray(alpha, dtype=float)
+    on = np.asarray(thrust, dtype=float) > 0.0
+    out = np.where(on, alpha, 0.0)
+    if architecture == "indirect_pmp" and t_meco is not None:
+        stage_2 = np.flatnonzero(on & (t > float(t_meco) + 0.5))
+        if stage_2.size:
+            out[stage_2[0]:] = alpha[stage_2[0]:]
+    return out
+
+
 def loss_histories(t, alt, v, gamma, m, thrust, alpha,
                    t_meco=None, include_drag=True, thrust_mode=None,
                    include_lift=True, aero=None):
@@ -100,6 +122,7 @@ def loss_histories(t, alt, v, gamma, m, thrust, alpha,
         is given, from the first sample to the last.
     thrust, alpha : array_like
         Thrust [N] and angle of attack [rad] interpolated onto the same grid.
+        ``alpha`` must be the angle flown, coasts included: see ``alpha_flown``.
     t_meco : float, optional
         Main-engine cut-off time [s], used to confine the pressure deficit to the
         stage-1 arc. Without it, any thrusting sample is treated as stage 1.

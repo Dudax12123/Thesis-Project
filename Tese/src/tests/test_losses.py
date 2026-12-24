@@ -44,6 +44,23 @@ def _flat_case(n=2001, gamma=np.pi / 2, alpha=0.0, alt=0.0):
     )
 
 
+class TestAlphaFlown:
+    """Which logged angles were flown: MECO at 10 s, ignition at 18 s, a coast from 30 s."""
+
+    T = np.array([0.0, 5.0, 10.0, 14.0, 18.0, 25.0, 30.0, 40.0, 50.0])
+    F = np.array([1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])
+    A = np.arange(1.0, 10.0)
+
+    def test_the_coasts_fly_at_zero(self):
+        for arch in ("pso_coast", "direct", "segmented", "apogee_check"):
+            np.testing.assert_array_equal(loss_mod.alpha_flown(self.T, self.A, self.F, arch, 10.0),
+                                          self.A * self.F)
+
+    def test_the_pmp_flies_its_main_coast_at_the_costate_angle(self):
+        out = loss_mod.alpha_flown(self.T, self.A, self.F, "indirect_pmp", 10.0)
+        np.testing.assert_array_equal(out, [1, 2, 0, 0, 5, 6, 7, 8, 9])
+
+
 class TestLossHistories:
     """The four loss integrals against their closed forms."""
 

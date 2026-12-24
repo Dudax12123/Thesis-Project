@@ -141,6 +141,12 @@ class Case:
                                                         self.time, self.thrust))
 
     @property
+    def alpha_flown(self):
+        """Steering angle [rad] the aerodynamic forces saw, coasts included
+        (losses.alpha_flown): alpha_deg, but for the main coast of indirect_pmp."""
+        return loss_mod.alpha_flown(self.time, self.alpha, self.thrust, self.architecture, self.t_meco)
+
+    @property
     def theta_deg(self):
         """Pitch, not stored: it is alpha + gamma by definition -- the flight-path
         angle wherever the engine is off."""
@@ -383,7 +389,7 @@ class Case:
         alt = self.data[1, :idx] - c.R_EARTH
         return loss_mod.loss_histories(
             self.time[:idx], alt, self.data[2, :idx], self.data[3, :idx],
-            self.data[4, :idx], self.thrust[:idx], self.alpha[:idx],
+            self.data[4, :idx], self.thrust[:idx], self.alpha_flown[:idx],
             t_meco=self.t_meco,
             include_drag=bool(self.row.get("include_drag", True)),
             thrust_mode=self.row.get("thrust_1_mode"),
@@ -406,10 +412,24 @@ class Case:
         return {"C_D0": float(vehicle.get("C_D", 0.3)), "C_L_ALPHA": 0.0, "K_D": 0.0, "A": A}
 
     def budget(self):
-        """The scalar delta-v budget, read from the row rather than recomputed."""
+        """The scalar delta-v budget: the row's, with the drag loss recomputed.
+
+        Rows archived before 2026-12-24 took the drag of every coast at the logged
+        steering angle, also where the coast flies at zero (losses.alpha_flown): up
+        to 0.7 m/s too much. Archives are never edited, so the drag is integrated
+        again here, and the total and the residual move with it."""
         keys = ("dv_ideal", "dv_gravity", "dv_drag", "dv_steering", "dv_pressure",
                 "dv_losses", "dv_gain", "dv_achieved", "residual")
-        return {k: self.row.get(k) for k in keys}
+        out = {k: self.row.get(k) for k in keys}
+        if out["dv_drag"]:
+            drag = float(self.loss_histories()["drag"][-1])
+            excess = out["dv_drag"] - drag
+            out["dv_drag"] = drag
+            if out["dv_losses"] is not None:
+                out["dv_losses"] -= excess
+            if out["residual"] is not None:
+                out["residual"] += excess
+        return out
 
     def __repr__(self):
         return "<Case %s (%s / %s)>" % (self.name, self.law, self.architecture)

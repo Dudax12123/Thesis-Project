@@ -633,9 +633,11 @@ def collect_row(name, sim_params, time_a, data, thrust, alpha, result, J,
     if i_apo is not None:
         idx = i_apo + 1
     alt = data[1, :idx] - c.R_EARTH
+    thrust_w = np.asarray(thrust, dtype=float)[:idx]
     budget = loss_mod.delta_v_budget(
-        time_a[:idx], alt, data[2, :idx], data[3, :idx], data[4, :idx],
-        np.asarray(thrust, dtype=float)[:idx], np.asarray(alpha, dtype=float)[:idx],
+        time_a[:idx], alt, data[2, :idx], data[3, :idx], data[4, :idx], thrust_w,
+        loss_mod.alpha_flown(time_a[:idx], np.asarray(alpha, dtype=float)[:idx], thrust_w,
+                             row['architecture'], ra.time_main_engine_cutoff),
         t_meco=ra.time_main_engine_cutoff,
         include_drag=sim_params.INCLUDE_DRAG,
         thrust_mode=sim_params.THRUST_1_MODE,

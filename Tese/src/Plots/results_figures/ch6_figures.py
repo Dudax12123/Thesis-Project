@@ -128,8 +128,9 @@ def _aero_forces(c, q, alpha):
 def channels(name):
     """(Case, dict of its channels up to insertion). The steering angle is NaN with the engine off.
 
-    The pitch runs to insertion. With the engine off it is the flight-path angle, since the simulator flies the
-    coasts at alpha = 0; the record's jump to it on the last sample, at SECO itself, is left out.
+    The pitch runs to insertion. With the engine off it is the flight-path angle, since the coasts are flown at
+    alpha = 0, except the main coast of optimal control, flown at the angle of the costates (Case.alpha_flown).
+    The record's jump to alpha = 0 on the last sample, at SECO itself, is left out.
 
     Keys: t [s], h [km], v [km/s], g, th, al [deg], q [kPa], qa = q|alpha| [kPa deg], drag and lift [kN], from the
     polar the case was flown with (lift signed with alpha: positive pushes the velocity up), interstage, the coast
@@ -139,7 +140,8 @@ def channels(name):
     c = load(name)
     t, th1, al1 = first_stage_angles(name)
     first = t <= c.t_meco
-    th, al = np.where(first, th1, c.theta_deg), np.where(first, al1, c.alpha_deg)
+    flown = np.degrees(c.alpha_flown)
+    th, al = np.where(first, th1, c.gamma_deg + flown), np.where(first, al1, c.alpha_deg)
     e = c.insertion_index()
     on = c.thrust[:e] > 0
     th = np.array(th[:e], float)
@@ -147,7 +149,7 @@ def channels(name):
     d = {"t": t[:e], "h": c.alt_km[:e], "v": c.v[:e] / 1e3, "g": c.gamma_deg[:e],
          "th": th, "al": np.where(on, al[:e], np.nan), "q": c.q[:e] / 1e3}
     d["qa"] = np.where(on, d["q"] * np.abs(al[:e]), 0.0)
-    d["drag"], d["lift"] = _aero_forces(c, d["q"], np.where(on, al[:e], 0.0))
+    d["drag"], d["lift"] = _aero_forces(c, d["q"], np.where(on, al[:e], flown[:e]))
     d["interstage"] = (c.t_meco, float(d["t"][on & (d["t"] > c.t_meco + 0.5)][0]))
     coasts = c.coast_intervals()
     d["last"] = (coasts[-1][1], float(d["t"][-1])) if coasts and d["t"][-1] - coasts[-1][1] < 10 else None
@@ -257,7 +259,7 @@ def flight(name):
     ax.axvspan(*d["interstage"], color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)   # too short to be named
     for t0, t1 in c.coast_intervals():
         ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
-        ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else -0.5, "Coast", ha="center", va="center", fontsize=10)
+        ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else 0.42, "Coast", ha="center", va="center", fontsize=10)
     for _, x in ev:
         ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
     for y in (1, 2, 3):
