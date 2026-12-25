@@ -268,14 +268,14 @@ def event_rows(fig, rows, ys, x_lo, x_hi=0.995, gap_max=0.05, pad=0.011):
         x += total + gap
 
 
-def bracket(fig, ax, t0, t1, y, text, end, colour):
+def bracket(fig, ax, t0, t1, y, text, end):
     """A dashed line from t0 to t1 with closed ends, of half height `end`, broken in the middle by its name."""
     s = ax.text((t0 + t1) / 2, y, text, ha="center", va="center", fontsize=10)
     e = s.get_window_extent(fig.canvas.get_renderer()).transformed(ax.transData.inverted())
     clear = 0.12 * (e.x1 - e.x0)
     for p, q in ((t0, e.x0 - clear), (t1, e.x1 + clear)):  # drawn from the ends, so that both begin with a dash
-        ax.plot([p, q], [y, y], color=colour, linewidth=0.8, linestyle="--", zorder=2)
-        ax.plot([p, p], [y - end, y + end], color=colour, linewidth=0.8, zorder=2)
+        ax.plot([p, q], [y, y], color=st.INK, linewidth=0.8, linestyle="--", zorder=2)
+        ax.plot([p, p], [y - end, y + end], color=st.INK, linewidth=0.8, zorder=2)
 
 
 def event_marks(ev, ev_b, same):
@@ -434,7 +434,7 @@ def variant(name):
     for ax, (k, _) in zip(axs, PANELS):               # the coast of the dashed flight, where the curves of a coast are not
         y = {"h": 338, "v": 4.0, "g": 50, "th": 50, "al": lims["al"][0][1] - 0.17 * np.ptp(lims["al"][0])}[k]
         for t0, t1 in cb.coast_intervals():
-            bracket(fig, ax, t0, t1, y, "Coast\u2032", 0.06 * np.ptp(ax.get_ylim()), CHANGED["color"])
+            bracket(fig, ax, t0, t1, y, "Coast\u2032", 0.06 * np.ptp(ax.get_ylim()))
     event_numbers(fig, axs[0], marks, 1 - head / height, 1 / height, left, right)
     event_rows(fig, (ev, ev_b), (1 - 0.12 / height, 1 - 0.34 / height), 0.012 if len(ev) > 4 else left)
     own = tuple(Line2D([], [], color=PANEL_COLOUR[k], linewidth=VARIANT_WIDTH, solid_capstyle="butt") for k, _ in PANELS)
