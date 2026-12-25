@@ -38,6 +38,7 @@ if str(_SRC) not in sys.path:
 
 import matplotlib.pyplot as plt                       # noqa: E402
 from matplotlib.lines import Line2D                   # noqa: E402
+from matplotlib.patches import Patch                  # noqa: E402
 import numpy as np                                    # noqa: E402
 
 from Auxiliary import atmosphere as atm               # noqa: E402
@@ -318,8 +319,10 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
 
     entries: (flight, colour, label). q|alpha| carries the 168 kPa deg rule of thumb, labelled at note on the time
     axis, unless qa_lim ends below it; log makes its axis logarithmic. Four panels put each force under the
-    quantity that sets it; five leave the sixth cell to the legend.
+    quantity that sets it; five leave the sixth cell to the legend. The interstage coast is shaded as in the plots
+    of the flights (user, 2026-12-25); it is the only coast before x_hi, and the same for every entry within 0.2 s.
     """
+    coast = channels(entries[0][0])[1]["interstage"]
     cols = 3 if len(panels) == 5 else 2
     fig, axs = plt.subplots(2, cols, figsize=(W, height))
     axs = axs.ravel()
@@ -330,7 +333,8 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
             y = d[key][k]
             ax.plot(d["t"][k], np.where(y > 1e-2, y, np.nan) if log and key == "qa" else y, color=col, label=lab)
     for ax, key, tag in zip(axs, panels, "abcde"):
-        ax.axvline(load(entries[0][0]).t_meco, color=st.GREY, linestyle=":", linewidth=0.9)
+        ax.axvspan(*coast, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
+        ax.axvline(coast[0], color=st.GREY, linestyle=":", linewidth=0.9)
         ax.set(xlim=(0, x_hi), ylabel=LOAD_LABEL[key])
         if key in ("q", "drag"):
             ax.set_ylim(bottom=0)
@@ -384,30 +388,36 @@ def b_loads():
     loads([("B_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_b_loads.png", qa_lim=(0, 3.2))
 
 
+CASE_COLOUR = {"A": st.THRUST, "B": "#93a8cc"}         # one hue, dark and light, so that it also reads in grey
+COLUMN_NAME = {"gravity_turn": "Gravity\nturn", "cpr": "Constant\npitch rate", "linear_tangent": "Linear\ntangent",
+               "bilinear_tangent": "Bilinear\ntangent", "exp_shooting": "Exponential\npitch", "apollo": "Apollo\nguidance",
+               "peg_new": "Powered\nexplicit\nguidance"}
+
+
 def a_vs_b():
+    """Propellant left by each law with and without the coast, in pairs of columns from zero (user, 2026-12-25).
+
+    The value is on each column, so there is no grid; a hatched column is a flight that misses the orbit.
+    """
     fig, ax = plt.subplots(figsize=(W, 3.6))
-    ys = np.arange(len(LAWS))[::-1]
-    for y, law in zip(ys, LAWS):
-        for grp, mk, off in (("A", "o", 0.12), ("B", "s", -0.12)):
-            name = f"{grp}_{law}"
-            b = runs.best(name)
-            ok = b.orbit_ok
-            ax.plot(b.prop / 1e3, y + off, marker=mk, ms=7, color=LAW_COLOURS[law],
-                    mfc=LAW_COLOURS[law] if grp == "A" else "white", mew=1.6, zorder=3,
-                    label=("With a coast (A)" if grp == "A" else "Without a coast (B)") if law == "cpr" else None)
-            if not ok:
-                ax.annotate("no orbit", (b.prop / 1e3, y + off), xytext=(6, -4), textcoords="offset points",
-                            fontsize=10, color=st.GREY)
-        if runs.best(f"B_{law}").orbit_ok:
-            d = runs.best(f"A_{law}").prop - runs.best(f"B_{law}").prop
-            ax.annotate(f"{d:+,.0f} kg".replace(",", " "), (20.9, y), fontsize=10, va="center",
-                        color=st.INK)
-    ax.set_yticks(ys); ax.set_yticklabels([LAW_NAME[l] for l in LAWS])
-    ax.set_xlim(15.8, 21.6); ax.set_ylim(-0.6, len(LAWS) - 0.1); ax.set_xlabel("Propellant left at insertion [t]")
-    ax.annotate("A \u2212 B", (20.9, len(LAWS) - 0.55), fontsize=10, color=st.GREY, va="bottom")
-    st.tidy(ax, legend=False)
-    ax.legend(loc="upper left", frameon=False)
-    fig.tight_layout()
+    w = 0.36
+    for i, law in enumerate(LAWS):
+        for case, dx in (("A", -w / 2 - 0.015), ("B", w / 2 + 0.015)):
+            b, col = runs.best(f"{case}_{law}"), CASE_COLOUR[case]
+            y = b.prop / 1e3
+            ax.bar(i + dx, y, w, color=col if b.orbit_ok else "white", edgecolor=col, linewidth=0 if b.orbit_ok else 0.8,
+                   hatch=None if b.orbit_ok else "////", zorder=2)
+            ax.text(i + dx, y + 0.3, "%.1f" % y, ha="center", va="bottom", fontsize=10)
+    ax.set_xticks(range(len(LAWS)), [COLUMN_NAME[law] for law in LAWS]); ax.set_xlim(-0.55, len(LAWS) - 0.45)
+    ax.set_ylim(0, 27.5); ax.set_yticks([0, 5, 10, 15, 20, 25]); ax.set_ylabel("Propellant left at insertion [t]")
+    st.tidy(ax, legend=False); ax.grid(False)
+    for s in ax.spines.values():
+        s.set_visible(True); s.set_linewidth(0.8); s.set_color(st.INK)
+    ax.tick_params(labelsize=10, direction="in"); ax.tick_params(axis="x", length=0)
+    ax.legend([Patch(fc=CASE_COLOUR["A"]), Patch(fc=CASE_COLOUR["B"]), Patch(fc="white", ec=CASE_COLOUR["B"], hatch="////")],
+              ["Ascent Case A", "Ascent Case B", "Orbit not reached"], loc="upper right", ncol=3, fontsize=10, frameon=False,
+              handlelength=1.2, columnspacing=1.4, borderaxespad=0.3)
+    fig.tight_layout(pad=0.3)
     st.save(fig, "ch6_a_vs_b.png")
 
 
