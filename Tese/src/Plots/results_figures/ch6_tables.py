@@ -18,7 +18,6 @@ that does not exist for the flight (a difference against a flight that misses th
 Thesis labels follow card X-2 (ch6_runs.THESIS_LABEL). Type stays at body size, 10 pt.
 """
 
-import math
 import os
 import sys
 from pathlib import Path
@@ -194,51 +193,17 @@ def ch6_c_loads():
                    ["", "[kPa]", "[s]", "[km]", KPA_DEG, "", KN, KN], rows)
 
 
-def lateral_force_kn(case):
-    """Peak lateral force over the powered flight [kN]: the cross-heading counter-force the
-    pseudo-forces require (the results page's 'Lateral Forces' plot)."""
-    c = best(case).flight
-    z = c._z
-    t = np.asarray(z["suite_time_thrust"] if "suite_time_thrust" in z.files else z["time"], float)
-    f = np.asarray(z["suite_cross_force"], float)
-    return float(np.max(f[t <= c.t_seco])) / 1e3
-
-
-def fairing_drop(case):
-    """(time [s], altitude [km]) at which the fairing was dropped."""
-    c = best(case).flight
-    t = val.fairing_time(c)
-    return t, float(np.interp(t, c.time, c.alt_km))
-
-
 def ch6_case_d():
-    gp = math.degrees(float(best("D3_stage2_pitchover").x[2]))
-    t_q, h_q = fairing_drop("D6_fairing_q")
-    t_f, h_f = fairing_drop("D6_fairing_flux")
-    t_0, _ = fairing_drop("B_peg_new")
-    key = {
-        "D1_rotation": r"Launch-site gain \qty{%.1f}{\m\per\s}; peak lateral force \qty{%.1f}{\kilo\newton}"
-                       % (b("D1_rotation", "dv_gain"), lateral_force_kn("D1_rotation")),
-        "D2_no_atmosphere": r"Lowest point after MECO \qty{%.0f}{\m}" % (m("D2_no_atmosphere", "h_low_km") * 1e3),
-        "D5_vacuum_floor": r"Lowest point after MECO \qty{%.2f}{\km}" % m("D5_vacuum_floor", "h_low_km"),
-        "D4_load_limit": r"Peak $q|\alpha|$ \qty[inter-unit-product=\ensuremath{{}\cdot{}}]{%.1f}{\kilo\pascal\degree}; "
-                         r"$\theta_i$ at its \ang{89} bound" % m("D4_load_limit", "qa_max"),
-        "D3_stage2_pitchover": r"$\delta_2 = \ang{%.2f}$; reaches the orbit" % gp,
-        "D6_fairing_q": r"Fairing dropped at \qty{%.1f}{\s}, \qty{%.1f}{\km} (\qty{65}{\km}: \qty{%.1f}{\s})"
-                        % (t_q, h_q, t_0),
-        "D6_fairing_flux": r"Fairing dropped at \qty{%.1f}{\s}, \qty{%.1f}{\km}" % (t_f, h_f),
-    }
     rows = []
     for c in runs.CASE_D:
         ref = runs.CHANGES[c]
         r, rr = best(c), best(ref)
         rows.append([runs.THESIS_LABEL[c], runs.VARIANT_CHANGE[c], runs.label(ref), kg(r.prop),
-                     kg(r.prop - rr.prop, signed=True) if rr.orbit_ok else DASH, key[c]])
-    return tabular(r"l >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.4cm} r r "
-                   r">{\raggedright\arraybackslash}p{4.3cm}",
-                   [["Variant", "Change", "Flight changed", "Propellant", "Against the", "Key quantity"],
-                    ["", "", "", "left", "flight changed", ""]],
-                   ["", "", "", "[kg]", "[kg]", ""], rows)
+                     kg(r.prop - rr.prop, signed=True) if rr.orbit_ok else DASH])
+    return tabular("l l l r r",
+                   [["Variant", "Change", "Flight changed", "Propellant", "Against the"],
+                    ["", "", "", "left", "flight changed"]],
+                   ["", "", "", "[kg]", "[kg]"], rows)
 
 
 # --- Section 6.6-6.7 and Appendix B ---------------------------------------------------------
