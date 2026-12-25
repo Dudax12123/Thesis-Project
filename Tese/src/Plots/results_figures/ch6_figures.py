@@ -456,21 +456,23 @@ def c_loads():
 
 
 def c_vs_a():
-    """Second-stage pitch: the optimal-control law against Case A's open-loop laws (same first stage)."""
-    fig, ax = plt.subplots(figsize=(W, 3.3))
-    ref = load("C_gravity_turn")
-    t0 = ref.t_meco + 8.0
-    for law in ["cpr", "linear_tangent", "bilinear_tangent", "exp_shooting", "gravity_turn"]:
-        c = load("A_" + law)
-        tp, th = powered(c, c.theta_deg)
-        k = (tp >= c.t_meco + 8.0) & (tp <= c.t_meco + 8.0 + 330)
-        ax.plot(tp[k] - (c.t_meco + 8.0), th[k], color=LAW_COLOURS[law], label=LAW_NAME[law] + " (A)")
-    tp, th = powered(ref, ref.theta_deg)
-    k = (tp >= t0) & (tp <= t0 + 330)
-    ax.plot(tp[k] - t0, th[k], color=OCP, linestyle="--", linewidth=1.8, label="Optimal control (C, gravity turn)")
+    """Second-stage pitch over the first burn: the optimal-control law against the seven laws of Case A."""
+    fig, ax = plt.subplots(figsize=(W, 3.9))
+
+    def first_burn(case):
+        c = load(case)
+        t0, t_end = c.t_meco + 8.0, c.coast_intervals()[0][0]
+        t, th = powered(c, c.theta_deg)
+        k = (t >= t0) & (t <= t_end)
+        return t[k] - t0, th[k]
+
+    for law in ["cpr", "linear_tangent", "bilinear_tangent", "exp_shooting", "gravity_turn", "apollo", "peg_new"]:
+        ax.plot(*first_burn("A_" + law), color=LAW_COLOURS[law], label=LAW_NAME[law] + " (A)")
+    ax.plot(*first_burn("C_gravity_turn"), color=OCP, linestyle="--", linewidth=1.8,
+            label="Optimal control (C, gravity turn)")
     ax.set(xlabel="Time from second-stage ignition [s]", ylabel=r"Pitch $\theta$ [deg]", xlim=(0, 270))
     st.tidy(ax, legend=False)
-    fig.tight_layout(rect=(0, 0.2, 1, 1))
+    fig.tight_layout(rect=(0, 0.21, 1, 1))
     legend_below(fig, ax, ncol=2)
     st.save(fig, "ch6_c_vs_a.png")
 
