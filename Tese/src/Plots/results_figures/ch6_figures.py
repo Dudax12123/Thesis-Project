@@ -459,11 +459,11 @@ LOAD_LABEL = {"al": r"Steering angle $\alpha$ [deg]", "q": "Dynamic pressure $q$
               "qa": r"$q\,|\alpha|$ [kPa$\cdot$deg]", "drag": "Drag $F_D$ [kN]", "lift": "Lift $F_L$ [kN]"}
 
 
-def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False, qa_lim=None, height=5.6, note=4):
+def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, qa_lim=None, height=5.6, note=4):
     """The aerodynamic loads from lift-off, one panel per channel in panels, in two rows.
 
     entries: (flight, colour, label). q|alpha| carries the 168 kPa deg rule of thumb, labelled at note on the time
-    axis, unless qa_lim ends below it; log makes its axis logarithmic. Four panels put each force under the
+    axis, unless qa_lim ends below it. Four panels put each force under the
     quantity that sets it; five leave the sixth cell to the legend. The interstage coast is shaded as in the plots
     of the flights (user, 2026-12-25); it is the only coast before x_hi, and the same for every entry within 0.2 s.
     """
@@ -475,8 +475,7 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
         _, d = channels(name)
         k = d["t"] <= x_hi
         for ax, key in zip(axs, panels):
-            y = d[key][k]
-            ax.plot(d["t"][k], np.where(y > 1e-2, y, np.nan) if log and key == "qa" else y, color=col, label=lab)
+            ax.plot(d["t"][k], d[key][k], color=col, label=lab)
     for ax, key, tag in zip(axs, panels, "abcde"):
         ax.axvspan(*coast, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
         ax.axvline(coast[0], color=st.GREY, linestyle=":", linewidth=0.9)
@@ -489,8 +488,6 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
             if not qa_lim or qa_lim[1] > 168:
                 ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
                 ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
-            if log:
-                ax.set_yscale("log")
             if qa_lim:
                 ax.set_ylim(*qa_lim)
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
@@ -624,11 +621,13 @@ def c_vs_a():
 
 # ---------------------------------------------------------------- Case D
 def d3_loads():
-    """D3 (archive D4_load_limit) between the two first-stage laws of Case C that it falls between."""
+    """D3 (archive D4_load_limit) between the two first-stage laws of Case C that it falls between.
+
+    q|alpha| is on a linear axis (user, 2026-12-25)."""
     loads([("C_gravity_turn", LAW_COLOURS["gravity_turn"], "C, gravity turn"),
            ("C_bilinear_tangent", LAW_COLOURS["bilinear_tangent"], "C, bilinear tangent"),
            ("D4_load_limit", RED, "D3, bilinear tangent\nwith the load limit")],
-          "ch6_d3_loads.png", panels=("al", "q", "qa", "drag", "lift"), log=True, qa_lim=(1, 3000), height=5.0,
+          "ch6_d3_loads.png", panels=("al", "q", "qa", "drag", "lift"), qa_lim=(0, 1400), height=5.0,
           note=163)
 
 
