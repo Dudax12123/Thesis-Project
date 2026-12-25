@@ -317,7 +317,8 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
     """The aerodynamic loads from lift-off, one panel per channel in panels, two or three to a row.
 
     entries: (flight, colour, label). q|alpha| carries the 168 kPa deg rule of thumb, labelled at note on the time
-    axis; log makes its axis logarithmic. Four panels put each force under the quantity that sets it.
+    axis, unless qa_lim ends below it; log makes its axis logarithmic. Four panels put each force under the
+    quantity that sets it.
     """
     cols = 3 if len(panels) == 3 else 2
     rows = len(panels) // cols
@@ -337,8 +338,9 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
         if key in ("al", "lift"):
             ax.axhline(0, color=st.FAINT, linewidth=0.8, zorder=0)
         if key == "qa":
-            ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
-            ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
+            if not qa_lim or qa_lim[1] > 168:
+                ax.axhline(168, color=st.INK, linestyle="--", linewidth=1.0)
+                ax.annotate("168", (note, 168), xytext=(0, 3), textcoords="offset points", fontsize=10)
             if log:
                 ax.set_yscale("log")
             if qa_lim:
@@ -371,9 +373,8 @@ def a_loads():
 
 
 def b_loads():
-    """Only the forces: q and q|alpha| have the shape of Case A."""
-    loads([("B_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_b_loads.png", panels=("drag", "lift"),
-          height=3.4)
+    """q|alpha| peaks at 2.8 kPa deg here, so its axis stops far below the 168 kPa deg rule of thumb."""
+    loads([("B_" + law, LAW_COLOURS[law], LAW_NAME[law]) for law in LAWS], "ch6_b_loads.png", qa_lim=(0, 3.2))
 
 
 def a_vs_b():
