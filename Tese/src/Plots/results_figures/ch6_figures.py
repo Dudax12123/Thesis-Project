@@ -1,7 +1,8 @@
 """The Chapter 6 figures, as laid out in the Chapter 6 Rewrite Review (2026-12-22).
 
-Every flight has one plot of its own (flights): altitude, speed, flight-path angle, pitch and steering angle
-against time, with its events. The other figures set flights side by side.
+Every flight has a figure of its own (flights): altitude, speed, flight-path angle, pitch and steering angle
+against time, with its events. A flight of Cases A to C has them in one plot (flight), a Case D variant in five
+plots over the flight it changes (variant). The other figures set flights side by side.
 
 Each flight is its best seed (ch6_runs.best); only search and seed_spread, the figures of Section 6.6, show
 the other seeds (user, 2026-12-24). The flights are loaded through the plot library's loader and drawn with
@@ -37,6 +38,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 import matplotlib.pyplot as plt                       # noqa: E402
+from matplotlib.legend_handler import HandlerTuple    # noqa: E402
 from matplotlib.lines import Line2D                   # noqa: E402
 from matplotlib.patches import Patch                  # noqa: E402
 import numpy as np                                    # noqa: E402
@@ -167,7 +169,6 @@ CURVE_COLOUR = {"h": st.INK, "v": st.GREEN, "g": st.THRUST, "th": st.AMBER, "al"
 CURVE_WIDTH = {"h": 1.0, "v": 1.0, "g": 0.7, "th": 1.9, "al": 1.0}
 CURVE_STEP = {"h": 100.0, "v": 3.0, "g": 30.0, "th": 30.0, "al": 30.0}
 CURVE_ORDER = {"h": 3.6, "v": 3.6, "g": 3.4, "al": 3.2, "th": 3.0}
-DASHED = 0.7                                          # line width of the flight that a variant changes
 EVENTS = ("Pitch-over", "Max $q$", "MECO", "Second pitch-over", "SECO")
 
 D_FILE = {"D1_rotation": "d1", "D2_no_atmosphere": "d2", "D5_vacuum_floor": "d2_1", "D4_load_limit": "d3",
@@ -267,33 +268,52 @@ def event_rows(fig, rows, ys, x_lo, x_hi=0.995, gap_max=0.05, pad=0.011):
         x += total + gap
 
 
-def bracket(fig, ax, t0, t1, y, text):
-    """A dashed line from t0 to t1 with closed ends, broken in the middle by its name."""
+def bracket(fig, ax, t0, t1, y, text, end, colour):
+    """A dashed line from t0 to t1 with closed ends, of half height `end`, broken in the middle by its name."""
     s = ax.text((t0 + t1) / 2, y, text, ha="center", va="center", fontsize=10)
     e = s.get_window_extent(fig.canvas.get_renderer()).transformed(ax.transData.inverted())
     clear = 0.12 * (e.x1 - e.x0)
     for p, q in ((t0, e.x0 - clear), (t1, e.x1 + clear)):  # drawn from the ends, so that both begin with a dash
-        ax.plot([p, q], [y, y], color=st.INK, linewidth=DASHED, linestyle="--", zorder=2)
-        ax.plot([p, p], [y - 0.13, y + 0.13], color=st.INK, linewidth=DASHED, zorder=2)
+        ax.plot([p, q], [y, y], color=colour, linewidth=0.8, linestyle="--", zorder=2)
+        ax.plot([p, p], [y - end, y + end], color=colour, linewidth=0.8, zorder=2)
+
+
+def event_marks(ev, ev_b, same):
+    """[time, number] to write above the plot. An event that falls on the same line in both flights (closer than
+    `same` seconds) is written once, "1, 1'"."""
+    marks = [[x, "%d" % n] for n, _, x in ev]
+    for n, _, x in ev_b:
+        own = [m for m, e in zip(marks, ev) if e[0] == n and abs(e[2] - x) < same]
+        if own:
+            own[0][1] += ", %d\u2032" % n
+        else:
+            marks.append([x, "%d\u2032" % n])
+    return sorted(marks)
+
+
+def event_numbers(fig, ax, marks, top, inch, left, right):
+    """The numbers above the plot, moved apart where the events crowd, each with a leader to its instant.
+    top: upper edge of the plot, inch: one inch, both as fractions of the figure height."""
+    inv = fig.transFigure.inverted()
+    x0 = [inv.transform(ax.transData.transform((x, 0)))[0] for x, _ in marks]
+    wide = [0.031 if len(s) < 4 else 0.058 for _, s in marks]
+    y = top + 0.2025 * inch
+    to_x = spread(x0, [(p + q) / 2 for p, q in zip(wide, wide[1:])], left - 0.02, right)
+    for at, to, (_, s) in zip(x0, to_x, marks):
+        fig.add_artist(Line2D([at, to], [top + 0.0108 * inch, y - 0.0648 * inch], color=st.GREY, linewidth=0.5))
+        fig.text(to, y + 0.0162 * inch, s, ha="center", va="center", fontsize=10, fontweight="bold")
 
 
 def flight(name):
-    """The plot of one flight. A Case D variant is drawn with the flight it changes, dashed, whose events are numbered
-    with a prime and whose coast is bracketed as "Coast'" (user, 2026-12-25)."""
-    base = runs.CHANGES.get(name)
+    """The plot of one flight of Ascent Cases A to C: its five quantities on matched scales."""
     c, d = channels(name)
-    (ev, ev_b), t_end = numbered(name), d["t"][-1]
-    lo = -2.5 if name == "B_apollo" else {"A": -0.5, "B": -1.15, "C": -1.35, "D": -1.35}[name[0]]
-    hi, y_coast = 3.12, -0.76
-    coasts_b = load(base).coast_intervals() if ev_b else []
-    room = 0.2 if coasts_b else 0.0                   # one more line below the curves, for the bracket [steps]
-    lo -= room
+    ev, t_end = numbered(name)[0], d["t"][-1]
+    lo = -2.5 if name == "B_apollo" else {"A": -0.5, "B": -1.15, "C": -1.35}[name[0]]
+    hi = 3.12
     x_lim = (450 if t_end < 445 else 510) if t_end < 500 else t_end * 1.025
     ticks = range(0, 501, 100) if t_end < 500 else range(0, 4001, 500)
-    room *= 2.7 * (0.822 - 0.245) / (hi - lo - room)  # the same in inches, at the scale of the other plots
-    height = 2.7 + (0.2 if ev_b else 0.0) + room      # three to a page; one more line for a second row of events
-    u, up = 2.7 / height, room / height
-    left, right, top, bottom = 0.088, 0.822, 0.822 * u + up, 0.245 * u
+    height = 2.7                                      # three to a page
+    left, right, top, bottom = 0.088, 0.822, 0.822, 0.245
     fig = plt.figure(figsize=(W, height))
     box = [left, bottom, right - left, top - bottom]
 
@@ -305,10 +325,6 @@ def flight(name):
     ax = fig.add_axes(box)                            # carries the curves
     ax.set_xlim(0, x_lim); ax.set_xticks([x for x in ticks if x <= x_lim]); ax.set_ylim(lo, hi)
     ax.patch.set_visible(False)
-    if base:
-        b = channels(base)[1]
-        for k, _ in CURVES:
-            ax.plot(b["t"], b[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linestyle="--", linewidth=DASHED, alpha=0.8, zorder=2.5)
     for k, _ in CURVES:
         ax.plot(d["t"], d[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linewidth=CURVE_WIDTH[k], zorder=CURVE_ORDER[k])
         if k == "al" and d["last"]:
@@ -318,18 +334,7 @@ def flight(name):
     for t0, t1 in c.coast_intervals():
         ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
         ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else 0.42, "Coast", ha="center", va="center", fontsize=10)
-    for t0, t1 in coasts_b:
-        ax.set_xlim(0, x_lim); bracket(fig, ax, t0, t1, y_coast, "Coast\u2032")
-    # numbers to write above the plot: an event that falls on the same line in both flights is written once, "1, 1'"
-    marks = [[x, "%d" % n] for n, _, x in ev]
-    same = 1.5 / 72 / (W * (right - left)) * x_lim    # 1.5 pt on the page, in seconds
-    for n, _, x in ev_b:
-        own = [m for m, e in zip(marks, ev) if e[0] == n and abs(e[2] - x) < same]
-        if own:
-            own[0][1] += ", %d\u2032" % n
-        else:
-            marks.append([x, "%d\u2032" % n])
-    marks.sort()
+    marks = event_marks(ev, [], 0)
     for x, s in marks:
         ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
     for y in (1, 2, 3):
@@ -353,35 +358,100 @@ def flight(name):
         r.spines["right"].set_visible(True); r.spines["right"].set_color(col)
         r.tick_params(axis="y", colors=col, labelsize=10)
         r.set_ylabel(title, color=col, fontsize=10); r.yaxis.set_label_coords(pos + off, y_label)
-    fig.text((left + right) / 2, 0.118 * u, "Time [s]", ha="center", va="center", fontsize=10)
+    fig.text((left + right) / 2, 0.118, "Time [s]", ha="center", va="center", fontsize=10)
 
-    # numbers above the plot, moved apart where the events crowd, each with a leader to its instant
-    fig.canvas.draw(); inv = fig.transFigure.inverted()
-    x0 = [inv.transform(ax.transData.transform((x, 0)))[0] for x, _ in marks]
-    wide = [0.031 if len(s) < 4 else 0.058 for _, s in marks]
-    y_num = top + 0.075 * u
-    to_x = spread(x0, [(p + q) / 2 for p, q in zip(wide, wide[1:])], left - 0.02, right)
-    for at, to, (_, s) in zip(x0, to_x, marks):
-        fig.add_artist(Line2D([at, to], [top + 0.004 * u, y_num - 0.024 * u], color=st.GREY, linewidth=0.5))
-        fig.text(to, y_num + 0.006 * u, s, ha="center", va="center", fontsize=10, fontweight="bold")
-    if ev_b:
-        event_rows(fig, (ev, ev_b), (0.965 * u + up + 0.2 / height, 0.965 * u + up), 0.012 if len(ev) > 4 else left)
-    else:
-        text_row(fig, [[(str(n), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for n, lab, x in ev],
-                 0.965, 0.05, 0.012 if len(ev) > 4 else left)
+    fig.canvas.draw()
+    event_numbers(fig, ax, marks, top, 1 / height, left, right)
+    text_row(fig, [[(str(n), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for n, lab, x in ev],
+             0.965, 0.05, 0.012 if len(ev) > 4 else left)
     text_row(fig, [[({"color": CURVE_COLOUR[k], "linewidth": CURVE_WIDTH[k]}, None), (lab, "normal")] for k, lab in CURVES],
-             0.035 * u, 0.03, 0.012)
-    if base:
-        key_x = min(x for n, _, x in ev + ev_b if n == ev[-1][0])   # clear of both SECO lines
-        ax.legend([Line2D([], [], color=st.INK, linewidth=1.0), Line2D([], [], color=st.INK, linewidth=DASHED, linestyle="--")],
-                  [PAIR_LABEL[name], PAIR_LABEL[base]], loc="lower right", bbox_to_anchor=(key_x / x_lim - 0.01, 0.0), ncol=2,
-                  fontsize=10, frameon=False, handlelength=1.6, borderaxespad=0.1, borderpad=0.1, columnspacing=1.2)
+             0.035, 0.03, 0.012)
+    st.save(fig, flight_file(name))
+
+
+# ---------------------------------------------------------------- Case D: five plots per variant
+# One plot for each quantity, on one time axis, in the colour the quantity has in the plots of Cases A to C. The flight
+# that a variant changes is dashed and red in all five, over the variant, so that both show where they coincide (user,
+# 2026-12-25). The steering angle, a dark red in Cases A to C, is violet here, to stand apart from that flight.
+PANELS = [("h", "Altitude\n$h$ [km]"), ("v", "Speed\n$v$ [km/s]"), ("g", "Flight-path\nangle $\\gamma$ [deg]"),
+          ("th", "Pitch\n$\\theta$ [deg]"), ("al", "Steering\nangle $\\alpha$ [deg]")]
+VARIANT_LABEL = {"D6_fairing_q": "D5, fairing on $q$", "D6_fairing_flux": r"D5, fairing on $\frac{1}{2}\rho v^{3}$"}
+PANEL_COLOUR = dict(CURVE_COLOUR, al="#7a5bb5")
+VARIANT_WIDTH = 1.6
+CHANGED = {"color": "#e0202b", "linewidth": 0.9, "linestyle": "--"}
+PANEL_H, PANEL_GAP = 0.88, 0.10                       # [in], low enough to share a page with text
+
+
+def variant(name):
+    """The five plots of a Case D variant against the flight it changes."""
+    base = runs.CHANGES[name]
+    (c, d), (cb, b) = channels(name), channels(base)
+    ev, ev_b = numbered(name)
+    t_end = max(d["t"][-1], b["t"][-1])
+    x_lim = (450 if t_end < 445 else 510) if t_end < 500 else t_end * 1.015
+    ticks = range(0, 501, 100) if t_end < 500 else range(0, 4001, 500)
+    head, foot = 0.77, 0.64                           # the event rows and numbers; the time axis and the key [in]
+    height = head + foot + len(PANELS) * PANEL_H + (len(PANELS) - 1) * PANEL_GAP
+    left, right = 0.128, 0.985
+    fig = plt.figure(figsize=(W, height))
+    axs = [fig.add_axes([left, 1 - (head + i * (PANEL_H + PANEL_GAP) + PANEL_H) / height, right - left, PANEL_H / height])
+           for i in range(len(PANELS))]
+
+    def limits(k, step, pad):
+        v = np.concatenate([d[k], b[k]]); lo, hi = np.nanmin(v), np.nanmax(v)
+        return (min(lo, 0) - pad, hi + pad), np.arange(np.ceil((min(lo, 0) - pad) / step) * step, hi + pad, step)
+
+    angles = [limits(k, 30, 7) for k in ("g", "th")]
+    lims = {"h": ((-16, 390 if cb.coast_intervals() else 312), range(0, 301, 100)),    # 390: room for the bracket
+             "v": ((-0.45, 9), range(0, 10, 3)), "al": limits("al", 10, 2.5),
+            "g": ((min(a[0][0] for a in angles), 97), range(-30, 91, 30))}
+    lims["th"] = lims["g"]
+    for ax, (k, lab) in zip(axs, PANELS):
+        for t0, t1 in [d["interstage"]] + c.coast_intervals():
+            ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
+        ax.axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
+        ax.plot(d["t"], d[k], color=PANEL_COLOUR[k], linewidth=VARIANT_WIDTH, zorder=3)
+        ax.plot(b["t"], b[k], zorder=3.2, **CHANGED)
+        if k == "al":                                 # a last burn of a second or two is a dot
+            for e, col, fill in ((d, PANEL_COLOUR[k], PANEL_COLOUR[k]), (b, CHANGED["color"], "white")):
+                if e["last"]:
+                    q = e["t"] >= e["last"][0]
+                    ax.plot(e["t"][q].mean(), np.nanmean(e[k][q]), "o", ms=3.6, color=fill, mec=col, mew=0.8, zorder=4)
+        (lo, hi), at = lims[k]
+        ax.set(xlim=(0, x_lim), ylim=(lo, hi)); ax.set_xticks([x for x in ticks if x <= x_lim])
+        ax.set_yticks([y for y in at if lo <= y <= hi])
+        st.tidy(ax, legend=False); ax.grid(False); ax.tick_params(labelsize=10)
+        ax.set_ylabel(lab, fontsize=10); ax.yaxis.set_label_coords(-0.076, 0.5)
+        if ax is not axs[-1]:
+            ax.tick_params(labelbottom=False)
+    axs[-1].set_xlabel("Time [s]", fontsize=10)
+
+    marks = event_marks(ev, ev_b, 1.5 / 72 / (W * (right - left)) * x_lim)
+    for x, _ in marks:
+        for ax in axs:
+            ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
+    fig.canvas.draw()
+    for ax, (k, _) in zip(axs, PANELS):               # the coast of the dashed flight, where the curves of a coast are not
+        y = {"h": 338, "v": 4.0, "g": 50, "th": 50, "al": lims["al"][0][1] - 0.17 * np.ptp(lims["al"][0])}[k]
+        for t0, t1 in cb.coast_intervals():
+            bracket(fig, ax, t0, t1, y, "Coast\u2032", 0.06 * np.ptp(ax.get_ylim()), CHANGED["color"])
+    event_numbers(fig, axs[0], marks, 1 - head / height, 1 / height, left, right)
+    event_rows(fig, (ev, ev_b), (1 - 0.12 / height, 1 - 0.34 / height), 0.012 if len(ev) > 4 else left)
+    own = tuple(Line2D([], [], color=PANEL_COLOUR[k], linewidth=VARIANT_WIDTH, solid_capstyle="butt") for k, _ in PANELS)
+    fig.legend([own, Line2D([], [], **CHANGED)], [VARIANT_LABEL.get(name, PAIR_LABEL[name]), PAIR_LABEL[base]],
+               handler_map={tuple: HandlerTuple(ndivide=len(PANELS), pad=0)}, loc="center",
+               bbox_to_anchor=((left + right) / 2, 0.1 / height), ncol=2, fontsize=10, frameon=False, handlelength=3.0,
+               borderaxespad=0, borderpad=0, columnspacing=1.8)
     st.save(fig, flight_file(name))
 
 
 def flights():
     for name in runs.FLIGHTS:
-        flight(name)
+        draw(name)
+
+
+def draw(name):
+    (variant if name in runs.CHANGES else flight)(name)
 
 
 # ---------------------------------------------------------------- Loads and first stage, several flights
@@ -712,7 +782,7 @@ def main(names=None):
     style()
     print("Chapter 6 figures -> %s" % st.OUT_DIR)
     for name in names or ALL:
-        ALL[name]() if name in ALL else flight(name)
+        ALL[name]() if name in ALL else draw(name)
         print("  drew %s" % name)
 
 
