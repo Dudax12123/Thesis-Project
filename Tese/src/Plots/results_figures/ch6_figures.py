@@ -168,6 +168,7 @@ CURVE_WIDTH = {"h": 1.0, "v": 1.0, "g": 0.7, "th": 1.9, "al": 1.0}
 CURVE_STEP = {"h": 100.0, "v": 3.0, "g": 30.0, "th": 30.0, "al": 30.0}
 CURVE_ORDER = {"h": 3.6, "v": 3.6, "g": 3.4, "al": 3.2, "th": 3.0}
 DASHED = 0.7                                          # line width of the flight that a variant changes
+EVENTS = ("Pitch-over", "Max $q$", "MECO", "Second pitch-over", "SECO")
 
 D_FILE = {"D1_rotation": "d1", "D2_no_atmosphere": "d2", "D5_vacuum_floor": "d2_1", "D4_load_limit": "d3",
           "D3_stage2_pitchover": "d4", "D6_fairing_q": "d5_q", "D6_fairing_flux": "d5_flux"}
@@ -192,13 +193,28 @@ def events(name):
     return sorted(((lab, float(x)) for lab, x in e), key=lambda p: p[1])
 
 
+def numbered(name):
+    """[(number, label, time)] of the events of the flight, and the same of the flight it changes (empty if none).
+
+    In the plots of Case D a number names the same event in every flight, so D2 and D2.1, without a max q, have no 2.
+    Only D4 has a second pitch-over: SECO is 5 there and 4 elsewhere.
+    """
+    ev = events(name)
+    ev_b = events(runs.CHANGES[name]) if name in runs.CHANGES else []
+    seen = {lab for lab, _ in ev + ev_b}
+    order = [lab for lab in EVENTS if lab in seen or (ev_b and lab == "Max $q$")]
+    return tuple([(order.index(lab) + 1, lab, x) for lab, x in e] for e in (ev, ev_b))
+
+
 def spread(x, gap, lo, hi):
-    """Positions as near x as they can be with at least `gap` between neighbours, inside [lo, hi]."""
+    """Positions as near x as they can be with at least `gap` between neighbours, inside [lo, hi].
+    `gap` is one distance or one for each pair of neighbours."""
     p = np.asarray(x, float).copy()
+    gap = np.broadcast_to(gap, max(len(p) - 1, 0))
     for _ in range(4000):
         moved = False
         for i in range(len(p) - 1):
-            short = gap - (p[i + 1] - p[i])
+            short = gap[i] - (p[i + 1] - p[i])
             if short > 1e-6:
                 p[i] -= short / 2; p[i + 1] += short / 2; moved = True
         p = np.clip(p, lo, hi)
@@ -227,17 +243,58 @@ def text_row(fig, groups, y, gap_max, x_lo, x_hi=0.995, pad=0.011):
         x += gap - pad
 
 
+def event_rows(fig, rows, ys, x_lo, x_hi=0.995, gap_max=0.05, pad=0.011):
+    """The events of two flights in two lines, (number, label, time) each, with one column for each number."""
+    r = fig.canvas.get_renderer()
+    cols = []
+    for n in sorted({i for row in rows for i, _, _ in row}):
+        cells = []
+        for row, y, prime in zip(rows, ys, ("", "\u2032")):
+            for i, lab, s in row:
+                if i == n:
+                    cells.append([fig.text(0, y, x, ha="left", va="center", fontsize=10, fontweight=w) for x, w in
+                                  (("%d%s" % (i, prime), "bold"), (lab, "normal"), ("%.1f s" % s, "normal"))])
+        width = [[q.get_window_extent(r).width / fig.bbox.width for q in c] for c in cells]
+        cols.append((cells, width, max(sum(w) + pad * (len(w) - 1) for w in width)))
+    gap = min(gap_max, (x_hi - x_lo - sum(c[2] for c in cols)) / (len(cols) - 1))
+    assert gap > 0.008, "the event rows do not fit"
+    x = x_lo
+    for cells, width, total in cols:
+        for c, w in zip(cells, width):
+            at = x
+            for q, dx in zip(c, w):
+                q.set_x(at); at += dx + pad
+        x += total + gap
+
+
+def bracket(fig, ax, t0, t1, y, text):
+    """A dashed line from t0 to t1 with closed ends, broken in the middle by its name."""
+    s = ax.text((t0 + t1) / 2, y, text, ha="center", va="center", fontsize=10)
+    e = s.get_window_extent(fig.canvas.get_renderer()).transformed(ax.transData.inverted())
+    clear = 0.12 * (e.x1 - e.x0)
+    for p, q in ((t0, e.x0 - clear), (t1, e.x1 + clear)):  # drawn from the ends, so that both begin with a dash
+        ax.plot([p, q], [y, y], color=st.INK, linewidth=DASHED, linestyle="--", zorder=2)
+        ax.plot([p, p], [y - 0.13, y + 0.13], color=st.INK, linewidth=DASHED, zorder=2)
+
+
 def flight(name):
-    """The plot of one flight. A Case D variant is drawn with the flight it changes, dashed."""
+    """The plot of one flight. A Case D variant is drawn with the flight it changes, dashed, whose events are numbered
+    with a prime and whose coast is bracketed as "Coast'" (user, 2026-12-25)."""
     base = runs.CHANGES.get(name)
     c, d = channels(name)
-    ev, t_end = events(name), d["t"][-1]
+    (ev, ev_b), t_end = numbered(name), d["t"][-1]
     lo = -2.5 if name == "B_apollo" else {"A": -0.5, "B": -1.15, "C": -1.35, "D": -1.35}[name[0]]
-    hi = 3.12
+    hi, y_coast = 3.12, -0.76
+    coasts_b = load(base).coast_intervals() if ev_b else []
+    room = 0.2 if coasts_b else 0.0                   # one more line below the curves, for the bracket [steps]
+    lo -= room
     x_lim = (450 if t_end < 445 else 510) if t_end < 500 else t_end * 1.025
     ticks = range(0, 501, 100) if t_end < 500 else range(0, 4001, 500)
-    left, right, top, bottom = 0.088, 0.822, 0.822, 0.245
-    fig = plt.figure(figsize=(W, 2.7))                # three to a page
+    room *= 2.7 * (0.822 - 0.245) / (hi - lo - room)  # the same in inches, at the scale of the other plots
+    height = 2.7 + (0.2 if ev_b else 0.0) + room      # three to a page; one more line for a second row of events
+    u, up = 2.7 / height, room / height
+    left, right, top, bottom = 0.088, 0.822, 0.822 * u + up, 0.245 * u
+    fig = plt.figure(figsize=(W, height))
     box = [left, bottom, right - left, top - bottom]
 
     host = fig.add_axes(box)                          # carries the altitude axis
@@ -261,7 +318,19 @@ def flight(name):
     for t0, t1 in c.coast_intervals():
         ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
         ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else 0.42, "Coast", ha="center", va="center", fontsize=10)
-    for _, x in ev:
+    for t0, t1 in coasts_b:
+        ax.set_xlim(0, x_lim); bracket(fig, ax, t0, t1, y_coast, "Coast\u2032")
+    # numbers to write above the plot: an event that falls on the same line in both flights is written once, "1, 1'"
+    marks = [[x, "%d" % n] for n, _, x in ev]
+    same = 1.5 / 72 / (W * (right - left)) * x_lim    # 1.5 pt on the page, in seconds
+    for n, _, x in ev_b:
+        own = [m for m, e in zip(marks, ev) if e[0] == n and abs(e[2] - x) < same]
+        if own:
+            own[0][1] += ", %d\u2032" % n
+        else:
+            marks.append([x, "%d\u2032" % n])
+    marks.sort()
+    for x, s in marks:
         ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
     for y in (1, 2, 3):
         ax.axhline(y, color=st.FAINT, linewidth=0.5, zorder=0.5)
@@ -284,22 +353,28 @@ def flight(name):
         r.spines["right"].set_visible(True); r.spines["right"].set_color(col)
         r.tick_params(axis="y", colors=col, labelsize=10)
         r.set_ylabel(title, color=col, fontsize=10); r.yaxis.set_label_coords(pos + off, y_label)
-    fig.text((left + right) / 2, 0.118, "Time [s]", ha="center", va="center", fontsize=10)
+    fig.text((left + right) / 2, 0.118 * u, "Time [s]", ha="center", va="center", fontsize=10)
 
     # numbers above the plot, moved apart where the events crowd, each with a leader to its instant
     fig.canvas.draw(); inv = fig.transFigure.inverted()
-    x0 = [inv.transform(ax.transData.transform((x, 0)))[0] for _, x in ev]
-    y_num = top + 0.075
-    for i, (at, to) in enumerate(zip(x0, spread(x0, 0.031, left - 0.02, right))):
-        fig.add_artist(Line2D([at, to], [top + 0.004, y_num - 0.024], color=st.GREY, linewidth=0.5))
-        fig.text(to, y_num + 0.006, str(i + 1), ha="center", va="center", fontsize=10, fontweight="bold")
-    text_row(fig, [[(str(i + 1), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for i, (lab, x) in enumerate(ev)],
-             0.965, 0.05, 0.012 if len(ev) > 4 else left)
+    x0 = [inv.transform(ax.transData.transform((x, 0)))[0] for x, _ in marks]
+    wide = [0.031 if len(s) < 4 else 0.058 for _, s in marks]
+    y_num = top + 0.075 * u
+    to_x = spread(x0, [(p + q) / 2 for p, q in zip(wide, wide[1:])], left - 0.02, right)
+    for at, to, (_, s) in zip(x0, to_x, marks):
+        fig.add_artist(Line2D([at, to], [top + 0.004 * u, y_num - 0.024 * u], color=st.GREY, linewidth=0.5))
+        fig.text(to, y_num + 0.006 * u, s, ha="center", va="center", fontsize=10, fontweight="bold")
+    if ev_b:
+        event_rows(fig, (ev, ev_b), (0.965 * u + up + 0.2 / height, 0.965 * u + up), 0.012 if len(ev) > 4 else left)
+    else:
+        text_row(fig, [[(str(n), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for n, lab, x in ev],
+                 0.965, 0.05, 0.012 if len(ev) > 4 else left)
     text_row(fig, [[({"color": CURVE_COLOUR[k], "linewidth": CURVE_WIDTH[k]}, None), (lab, "normal")] for k, lab in CURVES],
-             0.035, 0.03, 0.012)
+             0.035 * u, 0.03, 0.012)
     if base:
+        key_x = min(x for n, _, x in ev + ev_b if n == ev[-1][0])   # clear of both SECO lines
         ax.legend([Line2D([], [], color=st.INK, linewidth=1.0), Line2D([], [], color=st.INK, linewidth=DASHED, linestyle="--")],
-                  [PAIR_LABEL[name], PAIR_LABEL[base]], loc="lower right", bbox_to_anchor=(t_end / x_lim - 0.01, 0.0), ncol=2,
+                  [PAIR_LABEL[name], PAIR_LABEL[base]], loc="lower right", bbox_to_anchor=(key_x / x_lim - 0.01, 0.0), ncol=2,
                   fontsize=10, frameon=False, handlelength=1.6, borderaxespad=0.1, borderpad=0.1, columnspacing=1.2)
     st.save(fig, flight_file(name))
 
