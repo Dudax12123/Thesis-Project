@@ -314,15 +314,14 @@ LOAD_LABEL = {"al": r"Steering angle $\alpha$ [deg]", "q": "Dynamic pressure $q$
 
 
 def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False, qa_lim=None, height=5.6, note=4):
-    """The aerodynamic loads from lift-off, one panel per channel in panels, two or three to a row.
+    """The aerodynamic loads from lift-off, one panel per channel in panels, in two rows.
 
     entries: (flight, colour, label). q|alpha| carries the 168 kPa deg rule of thumb, labelled at note on the time
     axis, unless qa_lim ends below it; log makes its axis logarithmic. Four panels put each force under the
-    quantity that sets it.
+    quantity that sets it; five leave the sixth cell to the legend.
     """
-    cols = 3 if len(panels) == 3 else 2
-    rows = len(panels) // cols
-    fig, axs = plt.subplots(rows, cols, figsize=(W, height), squeeze=False)
+    cols = 3 if len(panels) == 5 else 2
+    fig, axs = plt.subplots(2, cols, figsize=(W, height))
     axs = axs.ravel()
     for name, col, lab in entries:
         _, d = channels(name)
@@ -330,7 +329,7 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
         for ax, key in zip(axs, panels):
             y = d[key][k]
             ax.plot(d["t"][k], np.where(y > 1e-2, y, np.nan) if log and key == "qa" else y, color=col, label=lab)
-    for ax, key, tag in zip(axs, panels, "abcd"):
+    for ax, key, tag in zip(axs, panels, "abcde"):
         ax.axvline(load(entries[0][0]).t_meco, color=st.GREY, linestyle=":", linewidth=0.9)
         ax.set(xlim=(0, x_hi), ylabel=LOAD_LABEL[key])
         if key in ("q", "drag"):
@@ -348,6 +347,14 @@ def loads(entries, out, panels=("q", "qa", "drag", "lift"), x_hi=200, log=False,
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
     for ax in axs[-cols:]:
         ax.set_xlabel("Time [s]")
+    if len(panels) == 5:
+        axs[2].set_xlabel("Time [s]")
+        axs[5].axis("off")
+        axs[5].legend(*axs[0].get_legend_handles_labels(), loc="center", frameon=False, handlelength=1.6,
+                      labelspacing=0.9, borderaxespad=0)
+        fig.tight_layout()
+        st.save(fig, out)
+        return
     legend = (0.02 + 0.058 * int(np.ceil(len(entries) / 3))) * min(1.0, 3.5 / height)
     fig.tight_layout(rect=(0, legend, 1, 1))
     legend_below(fig, axs[0])
@@ -453,8 +460,9 @@ def d3_loads():
     """D3 (archive D4_load_limit) between the two first-stage laws of Case C that it falls between."""
     loads([("C_gravity_turn", LAW_COLOURS["gravity_turn"], "C, gravity turn"),
            ("C_bilinear_tangent", LAW_COLOURS["bilinear_tangent"], "C, bilinear tangent"),
-           ("D4_load_limit", RED, "D3, bilinear tangent with the load limit")],
-          "ch6_d3_loads.png", panels=("al", "q", "qa"), log=True, qa_lim=(1, 3000), height=3.2, note=163)
+           ("D4_load_limit", RED, "D3, bilinear tangent\nwith the load limit")],
+          "ch6_d3_loads.png", panels=("al", "q", "qa", "drag", "lift"), log=True, qa_lim=(1, 3000), height=5.0,
+          note=163)
 
 
 # ---------------------------------------------------------------- All flights
