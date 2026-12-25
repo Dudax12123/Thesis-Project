@@ -423,21 +423,31 @@ def a_vs_b():
 
 # ---------------------------------------------------------------- Case C
 def c_first_stage():
-    """Pitch, flight-path angle and steering angle of the first stage, one panel each."""
-    fig, axs = plt.subplots(1, 3, figsize=(W, 3.3))
+    """The first stage from lift-off to MECO: altitude and speed, then pitch, flight-path and steering angle.
+
+    One panel each, in two rows; the third cell of the first row holds the legend.
+    """
+    fig, axs = plt.subplots(2, 3, figsize=(W, 4.7))
+    legend, ax_of = axs[0, 2], dict(zip(("h", "v", "th", "g", "al"), (*axs[0, :2], *axs[1])))
     for law in LAWS[:5]:
         c, d = channels("C_" + law)
         k = d["t"] <= c.t_meco
-        for ax, key in zip(axs, ("th", "g", "al")):
+        for key, ax in ax_of.items():
             ax.plot(d["t"][k], d[key][k], color=LAW_COLOURS[law], label=LAW_NAME[law], linewidth=1.3)
-    for ax, tag, lab in zip(axs, "abc", (r"Pitch $\theta$ [deg]", r"Flight-path angle $\gamma$ [deg]", r"Steering angle $\alpha$ [deg]")):
+    labels = (r"Altitude $h$ [km]", r"Speed $v$ [km/s]", r"Pitch $\theta$ [deg]", r"Flight-path angle $\gamma$ [deg]",
+              r"Steering angle $\alpha$ [deg]")
+    for ax, tag, lab in zip(ax_of.values(), "abcde", labels):
         ax.set(xlabel="Time [s]", ylabel=lab, xlim=(0, 150)); ax.set_xticks([0, 50, 100, 150])
         st.tidy(ax, legend=False); st.panel_tag(ax, tag)
-    for ax in axs[:2]:
-        ax.set_ylim(0, 95); ax.set_yticks([0, 30, 60, 90])
-    axs[2].set_yticks([-30, -15, 0, 15, 30]); axs[2].axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
-    fig.tight_layout(rect=(0, 0.17, 1, 1))
-    legend_below(fig, axs[0])
+    ax_of["h"].set_ylim(0, 60); ax_of["h"].set_yticks([0, 20, 40, 60])
+    ax_of["v"].set_ylim(0, 4); ax_of["v"].set_yticks([0, 1, 2, 3, 4])
+    for key in ("th", "g"):
+        ax_of[key].set_ylim(0, 95); ax_of[key].set_yticks([0, 30, 60, 90])
+    ax_of["al"].set_yticks([-30, -15, 0, 15, 30]); ax_of["al"].axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
+    legend.axis("off")
+    legend.legend(*ax_of["h"].get_legend_handles_labels(), loc="center", frameon=False, handlelength=1.6,
+                  labelspacing=0.9, borderaxespad=0)
+    fig.tight_layout()
     st.save(fig, "ch6_c_first_stage.png")
 
 
