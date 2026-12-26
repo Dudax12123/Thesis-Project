@@ -922,32 +922,30 @@ def cost_sqp():
     st.save(fig, "ch6_cost_sqp.png")
 
 
+NAMED_KG = 100.0                                      # a seed this far below the best of its flight gets its number
+
+
 def seed_spread():
-    """Every seed twice, at the swarm's best point and after the SQP, by its propellant below the best seed of its
-    flight. One axis for the seed spread and the gain of the SQP (user, 2026-12-26, who joined the two figures)."""
+    """Propellant left by every seed, at the swarm's best point and after the SQP: the seed spread and the gain of the
+    SQP in one figure, on the propellant itself (user, 2026-12-26)."""
     fig, ax = plt.subplots(figsize=(W, 0.24 * len(SWARM) + 1.05))
     ys = np.arange(len(SWARM))[::-1]
     for y, name in zip(ys, SWARM):
-        rs, col = runs.seeds_of(name), colour(name)
-        best = max(r.prop for r in rs)
-        for i, r in enumerate(rs):
-            d, yy = max(runs.below_best(r), 0.0), y + (i - 2) * 0.13
-            if r.swarm_prop is not None and not r.swarm_miss:
-                x = max(best - r.swarm_prop, 0.0)
-                ax.plot([d, x], [yy, yy], color=col, alpha=0.45, linewidth=0.9, zorder=1)
-                ax.plot(x, yy, "o", ms=3.5, color=col, mfc="white", zorder=2)
-            ax.plot(d, yy, "o", ms=3.5, color=col, zorder=3)
-            if d > runs.AGREE_KG:
-                ax.annotate(f"{r.seed}", (d, yy), xytext=(0, 3), textcoords="offset points",
-                            fontsize=10, ha="center", va="bottom", color=st.INK)
-    ax.axvspan(-0.5, runs.AGREE_KG, color=st.FAINT, alpha=0.25, zorder=0, linewidth=0)
-    ax.set_xscale("symlog", linthresh=1.0, linscale=0.6)
-    ax.set_xlim(-0.5, 15000)
-    ax.set_xticks([0, 1, 10, 100, 1000, 10000])
-    ax.set_xticklabels(["0", "1", "10", "100", "1000", r"10$\,$000"])
+        col = colour(name)
+        for i, r in enumerate(runs.seeds_of(name)):
+            x, yy = r.prop / 1e3, y + (i - 2) * 0.13
+            drawn = r.swarm_prop is not None and not r.swarm_miss
+            if drawn:
+                ax.plot([r.swarm_prop / 1e3, x], [yy, yy], color=col, alpha=0.45, linewidth=0.9, zorder=1)
+                ax.plot(r.swarm_prop / 1e3, yy, "o", ms=3.5, color=col, mfc="white", zorder=2)
+            ax.plot(x, yy, "o", ms=3.5, color=col, zorder=3)
+            if runs.below_best(r) > NAMED_KG:
+                right = drawn and r.prop - r.swarm_prop > NAMED_KG      # its line runs to the left: number on the right
+                ax.annotate(f"{r.seed}", (x, yy), xytext=(4.5 if right else -4.5, 0), textcoords="offset points",
+                            fontsize=10, ha="left" if right else "right", va="center_baseline", color=st.INK)
     ax.set_yticks(ys); ax.set_yticklabels([label(n) if n[0] == 'D' else f"{n[0]}: {label(n)}" for n in SWARM])
     ax.set_ylim(-0.6, len(SWARM) - 0.2)
-    ax.set_xlabel("Propellant below the best seed of the flight [kg]   (shaded: within 6 kg)")
+    ax.set_xlabel("Propellant left at insertion [t]")
     st.tidy(ax, legend=False)
     fig.tight_layout(rect=(0, 0.19 / fig.get_figheight(), 1, 1))
     marks = [Line2D([], [], ls="none", marker="o", ms=4, color=st.INK, mfc=mfc, label=lab)
