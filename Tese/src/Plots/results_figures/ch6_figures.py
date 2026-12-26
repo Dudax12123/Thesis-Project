@@ -656,14 +656,18 @@ def colour(name):
     return LAW_COLOURS[name.split("_", 1)[1]]
 
 
-def _rows():
+ROW = 0.18                                            # height of a row of ranking and loss_budget [in]
+
+
+def _rows(gap=0.3, head=0.95):
+    """Row positions of the twenty-six flights, with the space above each case's heading and the one below it."""
     y, ys, heads = 0.0, [], []
     last = None
     for grp, name in ORDER:
         if grp != last:
-            y += 0.9 if last else 0.0
+            y += gap if last else 0.0
             heads.append((grp, y))
-            y += 0.8
+            y += head
             last = grp
         ys.append(y)
         y += 1.0
@@ -675,12 +679,13 @@ HEAD = {"A": "Ascent Case A: gravity turn, any law, coast", "B": "Ascent Case B:
 
 
 def ranking():
+    """Propellant left by every flight, one row each; one colour for all of them (user, 2026-12-26)."""
     ys, heads, y_end = _rows()
-    fig, ax = plt.subplots(figsize=(W, 0.24 * y_end + 0.9))
+    fig, ax = plt.subplots(figsize=(W, ROW * y_end + 0.55))
     for (grp, name), y in zip(ORDER, ys):
         b = runs.best(name)
         ok = b.orbit_ok
-        ax.plot(b.prop / 1e3, y, "o", ms=6, color=colour(name), mfc=colour(name) if ok else "white", zorder=3)
+        ax.plot(b.prop / 1e3, y, "o", ms=5.5, color=st.THRUST, mfc=st.THRUST if ok else "white", zorder=3)
         if not ok:
             ax.annotate("no orbit", (b.prop / 1e3, y), xytext=(6, -4), textcoords="offset points",
                         fontsize=10, color=st.GREY)
@@ -702,7 +707,7 @@ LOSS = [("dv_gravity", "Gravity", "#2f4b7c"), ("dv_drag", "Drag", "#c98a12"),
 
 def loss_budget():
     ys, heads, y_end = _rows()
-    fig, ax = plt.subplots(figsize=(W, 0.24 * y_end + 1.1))
+    fig, ax = plt.subplots(figsize=(W, ROW * y_end + 0.72))
     for (grp, name), y in zip(ORDER, ys):
         b = runs.best(name).budget
         x = 0.0
@@ -721,9 +726,9 @@ def loss_budget():
     ax.axvline(0, color=st.INK, linewidth=0.8)
     ax.set_xlabel(r"$\Delta V$ [m/s]")
     st.tidy(ax, legend=False)
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.tight_layout(rect=(0, 0.17 / fig.get_figheight(), 1, 1))
     h, l = ax.get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=5, frameon=False, bbox_to_anchor=(0.5, -0.005),
+    fig.legend(h, l, loc="lower center", ncol=5, frameon=False, bbox_to_anchor=(0.5, 0.0), borderaxespad=0.1,
                handlelength=1.2, columnspacing=1.0)
     st.save(fig, "ch6_loss_budget.png")
 
