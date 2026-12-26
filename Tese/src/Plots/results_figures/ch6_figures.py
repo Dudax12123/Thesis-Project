@@ -4,7 +4,7 @@ Every flight is drawn from lift-off to insertion (flights): altitude, speed, fli
 angle against time, with its events. The flights of Case A, B or C share one figure, a panel each (case_flights); a
 Case D variant has a figure of five plots over the flight it changes (variant). The other figures set flights side by side.
 
-Each flight is its best seed (ch6_runs.best); only search and seed_spread, the figures of Section 6.6, show
+Each flight is its best seed (ch6_runs.best); only the figures of Section 6.6 show
 the other seeds (user, 2026-12-24). The flights are loaded through the plot library's loader and drawn with
 its style (_style) and panels (_panels), 6.3 in wide, the thesis text width, with every label at 10 pt, so
 they print at body size.
@@ -26,7 +26,7 @@ Usage, from Tese/src::
 FIG_OUT=.../Thesis_Overleaf/Figures writes them into the thesis (default: Output_Plots/chapter_figures).
 
 Outputs (.png): ch6_a_flights, ch6_b_flights, ch6_c_flights, ch6_sub_<variant> for Case D, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_b_loads,
-ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_cost_history,
+ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_cost_history,
 ch6_cost_end, ch6_cost_sqp, ch6_seed_spread. The names of the Case D files follow the thesis labels (D_FILE), not the archives.
 """
 import os
@@ -789,24 +789,6 @@ def loss_budget():
 SWARM = [n for _, n in ORDER if runs.is_swarm(n)]
 
 
-def search():
-    fig, ax = plt.subplots(figsize=(W, 0.3 * len(SWARM) + 1.2))
-    ys = np.arange(len(SWARM))[::-1]
-    for y, name in zip(ys, SWARM):
-        for i, r in enumerate(runs.seeds_of(name)):
-            dy = (i - 2) * 0.12
-            sp = r.swarm_prop
-            if sp is not None and not r.swarm_miss:
-                ax.plot([sp / 1e3, r.prop / 1e3], [y + dy, y + dy], color=st.FAINT, linewidth=0.9, zorder=1)
-                ax.plot(sp / 1e3, y + dy, "o", ms=3.5, color=colour(name), mfc="white", zorder=2)
-            ax.plot(r.prop / 1e3, y + dy, "o", ms=3.5, color=colour(name), zorder=3)
-    ax.set_yticks(ys); ax.set_yticklabels([label(n) if n[0] == 'D' else f"{n[0]}: {label(n)}" for n in SWARM])
-    ax.set_xlabel("Propellant left [t]   (open: swarm point; filled: after SQP)")
-    st.tidy(ax, legend=False)
-    fig.tight_layout()
-    st.save(fig, "ch6_search.png")
-
-
 def _cost(run):
     """The swarm's record of one seed: generation, and the lowest cost found up to it."""
     z = run.flight._z
@@ -941,31 +923,44 @@ def cost_sqp():
 
 
 def seed_spread():
-    """Each seed's propellant below the best seed of its flight, after the SQP (Q-1, round 2)."""
-    fig, ax = plt.subplots(figsize=(W, 0.26 * len(SWARM) + 1.0))
+    """Every seed twice, at the swarm's best point and after the SQP, by its propellant below the best seed of its
+    flight. One axis for the seed spread and the gain of the SQP (user, 2026-12-26, who joined the two figures)."""
+    fig, ax = plt.subplots(figsize=(W, 0.24 * len(SWARM) + 1.05))
     ys = np.arange(len(SWARM))[::-1]
     for y, name in zip(ys, SWARM):
-        for i, r in enumerate(runs.seeds_of(name)):
-            d = max(runs.below_best(r), 0.0)
-            ax.plot(d, y + (i - 2) * 0.12, "o", ms=3.5, color=colour(name), zorder=3)
+        rs, col = runs.seeds_of(name), colour(name)
+        best = max(r.prop for r in rs)
+        for i, r in enumerate(rs):
+            d, yy = max(runs.below_best(r), 0.0), y + (i - 2) * 0.13
+            if r.swarm_prop is not None and not r.swarm_miss:
+                x = max(best - r.swarm_prop, 0.0)
+                ax.plot([d, x], [yy, yy], color=col, alpha=0.45, linewidth=0.9, zorder=1)
+                ax.plot(x, yy, "o", ms=3.5, color=col, mfc="white", zorder=2)
+            ax.plot(d, yy, "o", ms=3.5, color=col, zorder=3)
             if d > runs.AGREE_KG:
-                ax.annotate(f"{r.seed}", (d, y + (i - 2) * 0.12), xytext=(0, 3.5), textcoords="offset points",
+                ax.annotate(f"{r.seed}", (d, yy), xytext=(0, 3), textcoords="offset points",
                             fontsize=10, ha="center", va="bottom", color=st.INK)
     ax.axvspan(-0.5, runs.AGREE_KG, color=st.FAINT, alpha=0.25, zorder=0, linewidth=0)
     ax.set_xscale("symlog", linthresh=1.0, linscale=0.6)
-    ax.set_xlim(-0.5, 3000)
-    ax.set_xticks([0, 1, 10, 100, 1000]); ax.set_xticklabels(["0", "1", "10", "100", "1000"])
+    ax.set_xlim(-0.5, 15000)
+    ax.set_xticks([0, 1, 10, 100, 1000, 10000])
+    ax.set_xticklabels(["0", "1", "10", "100", "1000", r"10$\,$000"])
     ax.set_yticks(ys); ax.set_yticklabels([label(n) if n[0] == 'D' else f"{n[0]}: {label(n)}" for n in SWARM])
-    ax.set_xlabel("Propellant below the flight's best seed [kg]   (shaded: within 6 kg)")
+    ax.set_ylim(-0.6, len(SWARM) - 0.2)
+    ax.set_xlabel("Propellant below the best seed of the flight [kg]   (shaded: within 6 kg)")
     st.tidy(ax, legend=False)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.19 / fig.get_figheight(), 1, 1))
+    marks = [Line2D([], [], ls="none", marker="o", ms=4, color=st.INK, mfc=mfc, label=lab)
+             for mfc, lab in (("white", "best point of the swarm"), (st.INK, "after the SQP"))]
+    fig.legend(handles=marks, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.62, 0.0),
+               borderaxespad=0.1, handletextpad=0.2)
     st.save(fig, "ch6_seed_spread.png")
 
 
 ALL = dict(flights=flights, a_overlay=a_overlay, a_loads=a_loads, a_vs_b=a_vs_b, b_loads=b_loads,
            c_first_stage=c_first_stage,
            c_loads=c_loads, c_vs_a=c_vs_a, d3_loads=d3_loads, ranking=ranking, loss_budget=loss_budget,
-           search=search, cost_history=cost_history, cost_end=cost_end, cost_sqp=cost_sqp, seed_spread=seed_spread)
+           cost_history=cost_history, cost_end=cost_end, cost_sqp=cost_sqp, seed_spread=seed_spread)
 
 
 def main(names=None):
