@@ -25,8 +25,8 @@ Usage, from Tese/src::
 FIG_OUT=.../Thesis_Overleaf/Figures writes them into the thesis (default: Output_Plots/chapter_figures).
 
 Outputs (.png): ch6_sub_<flight> for the 26 flights, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_b_loads,
-ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_seed_spread. The names of
-the Case D files follow the thesis labels (D_FILE), not the archives.
+ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_cost_history,
+ch6_cost_end, ch6_cost_sqp, ch6_seed_spread. The names of the Case D files follow the thesis labels (D_FILE), not the archives.
 """
 import os
 import sys
@@ -44,6 +44,7 @@ from matplotlib.patches import Patch                  # noqa: E402
 import numpy as np                                    # noqa: E402
 
 from Auxiliary import atmosphere as atm               # noqa: E402
+from Auxiliary import rocket_specs as specs           # noqa: E402
 from Plots.results_figures import _panels             # noqa: E402
 from Plots.results_figures import _style as st        # noqa: E402
 from Plots.results_figures import ch6_runs as runs    # noqa: E402
@@ -754,6 +755,139 @@ def search():
     st.save(fig, "ch6_search.png")
 
 
+def _cost(run):
+    """The swarm's record of one seed: generation, and the lowest cost found up to it."""
+    z = run.flight._z
+    return np.asarray(z["hybrid_hist_gen"]), np.asarray(z["hybrid_hist_gbest"], float)
+
+
+COST_GROUPS = [("Ascent Case A", runs.CASE_A), ("Ascent Case B and D4", runs.CASE_B + ["D3_stage2_pitchover"]),
+               ("Ascent Case C, D1, D2 and D3", runs.CASE_C + ["D1_rotation", "D2_no_atmosphere", "D4_load_limit"]),
+               ("D2.1", ["D5_vacuum_floor"])]
+
+
+def cost_history():
+    """The cost of all 105 swarms against their generations, one panel per kind of problem."""
+    fig, axes = plt.subplots(2, 2, figsize=(W, 4.7), sharex=True, sharey=True)
+    for ax, (title, cases) in zip(axes.flat, COST_GROUPS):
+        for r in (r for c in cases if runs.is_swarm(c) for r in runs.seeds_of(c)):
+            ax.plot(*_cost(r), color=RED if r.swarm_miss else st.THRUST, linewidth=0.6,
+                    zorder=3 if r.swarm_miss else 2)
+        ax.axhline(1.0, color=st.INK, linewidth=0.8, linestyle=(0, (4, 3)), zorder=4)
+        ax.set_yscale("log"); ax.set_ylim(0.5, 600); ax.set_xlim(0, 1500)
+        ax.set_xticks([0, 500, 1000, 1500])
+        ax.set_yticks([1, 10, 100]); ax.set_yticklabels(["1", "10", "100"])
+        ax.set_title(title, loc="left")
+        st.tidy(ax, legend=False)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Lowest cost found")
+    for ax in axes[1]:
+        ax.set_xlabel("Generation")
+    fig.tight_layout(h_pad=1.2, w_pad=1.2, rect=(0, 0.1, 1, 1))
+    fig.legend(handles=[Line2D([], [], color=st.THRUST, linewidth=1.2, label="Meets the orbit"),
+                        Line2D([], [], color=RED, linewidth=1.2, label="Misses the orbit"),
+                        Line2D([], [], color=st.INK, linewidth=0.8, linestyle=(0, (4, 3)), label="Cost of 1")],
+               loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 0.035))
+    fig.text(0.5, 0.022, SWARM_EXIT + " (1000 or 1500)", ha="center", va="center", fontsize=10)
+    st.save(fig, "ch6_cost_history.png")
+
+
+COST_END = ["B_linear_tangent", "A_cpr", "C_bilinear_tangent", "A_exp_shooting"]
+SWARM_EXIT = "Swarm exit flag: maximum number of generations"
+
+
+def _cost_axes(ax, name, rs):
+    n = int(_cost(rs[0])[0][-1])
+    ax.set_xlim(0, n); ax.set_ylim(0.76, 0.88)
+    ax.set_xticks(np.arange(0, n + 1, n // 2 if n == 1000 else 500)); ax.set_yticks([0.76, 0.80, 0.84, 0.88])
+    ax.set_title(label(name) if name[0] == "D" else f"{name[0]}: {label(name)}", loc="left")
+    return n
+
+
+def cost_end():
+    """The end of the cost of four flights, each seed, up to the exit of the swarm."""
+    fig, axes = plt.subplots(2, 2, figsize=(W, 4.7), sharey=True)
+    for ax, name in zip(axes.flat, COST_END):
+        rs = runs.seeds_of(name)
+        n = _cost_axes(ax, name, rs)
+        for r in rs:
+            g, cost = _cost(r)
+            ax.plot(g, cost, color=st.THRUST, linewidth=0.8, zorder=2)
+            ax.plot(n, cost[-1], "o", ms=4.5, color=st.THRUST, mfc="white", zorder=4, clip_on=False)
+        st.tidy(ax, legend=False)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Lowest cost found")
+    for ax in axes[1]:
+        ax.set_xlabel("Generation")
+    fig.tight_layout(h_pad=1.2, w_pad=1.6, rect=(0, 0.06, 1, 1))
+    fig.legend(handles=[Line2D([], [], color=st.THRUST, marker="o", ms=4.5, mfc="white", linewidth=0.8, label=SWARM_EXIT)],
+               loc="lower center", frameon=False)
+    st.save(fig, "ch6_cost_end.png")
+
+
+# The exit flag of an SQP solve: its marker and its name in the figure.
+SQP_EXIT = {"CONVERGED": ("o", "SQP exit flag: converged"), "ON_BOUND": ("^", "SQP exit flag: converged on a bound"),
+            "NOT_KEPT": ("s", "SQP exit flag: converged, not kept")}
+
+
+def _sqp_exit(run):
+    flag = run.row["search_local_exit"]
+    if flag.startswith("NOT_KEPT (mode 0"):
+        return "NOT_KEPT"
+    assert flag.startswith("CONVERGED"), (run, flag)
+    return "ON_BOUND" if "ON_BOUND" in flag else "CONVERGED"
+
+
+def _sqp_cost(run):
+    """The accepted iterates of one SQP solve: iteration, and the lowest cost up to it, from the cost of
+    the swarm's best point. The cost is that of the swarm without the transversality term, which the SQP
+    does not use."""
+    z = run.flight._z
+    prop, dh, dv, dg = (np.asarray(z["hybrid_polish_hist_" + k], float) for k in ("prop", "dh", "dv", "dg"))
+    v = 7737.43                                            # speed of the 280 km circular orbit [m/s]
+    cost = (1.0 - prop / specs.M_PROP_2 + 100.0 * abs(dh) / 280e3 + 100.0 * abs(dv) / v
+            + (3.0 if run.case[0] == "B" else 10.0) * abs(dg))
+    return np.asarray(z["hybrid_polish_hist_iter"], int), np.minimum.accumulate(cost)
+
+
+def cost_sqp():
+    """The same four flights through the SQP: the swarm on the left, the solve in the shaded part."""
+    fig = plt.figure(figsize=(W, 5.0))
+    outer = fig.add_gridspec(2, 2, hspace=0.42, wspace=0.22, left=0.105, right=0.985, top=0.945, bottom=0.205)
+    seen = set()
+    for k, name in enumerate(COST_END):
+        inner = outer[k // 2, k % 2].subgridspec(1, 2, wspace=0.0)
+        ax = fig.add_subplot(inner[0]); bx = fig.add_subplot(inner[1], sharey=ax)
+        rs = runs.seeds_of(name)
+        n = _cost_axes(ax, name, rs)
+        ax.set_xticks([0, n // 2]); bx.set_facecolor("#ececec")
+        for r in rs:
+            g, cost = _cost(r)
+            it, low = _sqp_cost(r)
+            end, flag = 1.0 - r.prop / specs.M_PROP_2, _sqp_exit(r)
+            seen.add(flag)
+            ax.plot(g, cost, color=st.THRUST, linewidth=0.8, zorder=2)
+            bx.plot(np.r_[0, it], np.r_[cost[-1], low], color=st.THRUST, linewidth=0.8, zorder=2, drawstyle="steps-post")
+            bx.plot(0, cost[-1], "o", ms=4.5, color=st.THRUST, mfc="white", zorder=4, clip_on=False)
+            bx.plot(it[-1], end, SQP_EXIT[flag][0], ms=4.5, color=st.THRUST, zorder=4)
+            if flag != "CONVERGED":
+                bx.annotate(f"{r.seed}", (it[-1], end), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom")
+        bx.set_xlim(0, 125); bx.set_xticks([0, 50, 100])
+        st.tidy(ax, legend=False); st.tidy(bx, legend=False)
+        bx.tick_params(labelleft=False, left=False)
+        if k % 2 == 0:
+            ax.set_ylabel("Lowest cost found")
+        else:
+            ax.tick_params(labelleft=False)
+        if k // 2:
+            ax.set_xlabel("Generation"); bx.set_xlabel("SQP iteration")
+    h = [Line2D([], [], color=st.THRUST, marker="o", ms=4.5, mfc="white", linestyle="none", label=SWARM_EXIT)]
+    h += [Line2D([], [], color=st.THRUST, marker=m, ms=4.5, linestyle="none", label=t)
+          for f, (m, t) in SQP_EXIT.items() if f in seen]
+    fig.legend(handles=h, loc="lower center", ncol=2, frameon=False, columnspacing=1.5, handletextpad=0.4)
+    st.save(fig, "ch6_cost_sqp.png")
+
+
 def seed_spread():
     """Each seed's propellant below the best seed of its flight, after the SQP (Q-1, round 2)."""
     fig, ax = plt.subplots(figsize=(W, 0.26 * len(SWARM) + 1.0))
@@ -779,7 +913,7 @@ def seed_spread():
 ALL = dict(flights=flights, a_overlay=a_overlay, a_loads=a_loads, a_vs_b=a_vs_b, b_loads=b_loads,
            c_first_stage=c_first_stage,
            c_loads=c_loads, c_vs_a=c_vs_a, d3_loads=d3_loads, ranking=ranking, loss_budget=loss_budget,
-           search=search, seed_spread=seed_spread)
+           search=search, cost_history=cost_history, cost_end=cost_end, cost_sqp=cost_sqp, seed_spread=seed_spread)
 
 
 def main(names=None):

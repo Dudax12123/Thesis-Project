@@ -18,6 +18,7 @@ that does not exist for the flight (a difference against a flight that misses th
 Thesis labels follow card X-2 (ch6_runs.THESIS_LABEL). Type stays at body size, 10 pt.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -222,25 +223,99 @@ def _grouped(cases):
     return out
 
 
+def _hours(lo, hi):
+    """Hours to one decimal; a search shorter than that prints as <0.1, not as 0.0."""
+    return r"\num{<0.1}" if hi < 0.05 else num_range(lo, hi, 1)
+
+
 def ch6_search():
+    """Every flight: the swarm's best point and what the SQP adds to it, or the grid with Brent's method."""
     rows = []
-    for c in _grouped([c for c in runs.FLIGHTS if runs.is_swarm(c)]):
+    for c in _grouped(runs.FLIGHTS):
         if c is None:
             rows.append(None)
             continue
         rs = runs.seeds_of(c)
-        sw = [r for r in rs if r.swarm_prop is not None and not r.swarm_miss]
-        gain = [r.prop - r.swarm_prop for r in sw]
         wall = [r.wall_h for r in rs]
         ev = [r.n_eval / 1e6 for r in rs]
-        rows.append([runs.label(c), num_range(min(r.swarm_prop for r in sw), max(r.swarm_prop for r in sw), 0)
-                     if sw else DASH, kg(best(c).prop), spread_cell(c),
-                     num_range(min(gain), max(gain), 0) if gain else DASH, num_range(min(wall), max(wall), 1),
-                     num_range(min(ev), max(ev), 2)])
+        cost = [_hours(min(wall), max(wall)), num_range(min(ev), max(ev), 2 if min(ev) >= 0.1 else 3 if min(ev) >= 0.01 else 4)]
+        name = runs.label(c) + ("" if best(c).orbit_ok else r"\textsuperscript{\dag}")
+        if not runs.is_swarm(c):
+            rows.append([name, "Grid + Brent", kg(best(c).prop), DASH, DASH] + cost)
+            continue
+        sw = [r for r in rs if r.swarm_prop is not None and not r.swarm_miss]
+        gain = [r.prop - r.swarm_prop for r in sw]
+        rows.append([name, num_range(min(r.swarm_prop for r in sw), max(r.swarm_prop for r in sw), 0) if sw else DASH,
+                     kg(best(c).prop), spread_cell(c), num_range(min(gain), max(gain), 0) if gain else DASH] + cost)
     return tabular(LAW_COL % "2.8cm" + " r r r r r r",
-                   [["Flight", "Swarm's", "After SQP,", "Spread of", "Gain of", "Wall clock", "Evaluations"],
-                    ["", "best point", "best seed", "five seeds", "the SQP", "", ""]],
+                   [["Flight", "PSO,", "Propellant", "Spread of", "Gain of", "Wall clock", "Evaluations"],
+                    ["", "best point", "left", "five seeds", "the SQP", "", ""]],
                    ["", "[kg]", "[kg]", "[kg]", "[kg]", "[h]", r"[$10^{6}$]"], rows)
+
+
+# The trials of 2026-10-28/29 on the swarm alone, seed 3 unless several runs are named: optimal control in
+# the second stage, 500 km orbit, rotating Earth, coast up to 2000 s. (label, folders under Output/); None
+# is an \\addlinespace. The mark a: with the narrower costate ranges of the fifth row.
+_T = "pso_theories_20261028/"
+NARROW = r"\textsuperscript{a}"
+TRIALS = [
+    ("None", [_T + "topo_pmp/ring"]), None,
+    ("Larger swarm", ["pmp_budget_750x1500/pmp_baseline"]),
+    ("Best point of the whole swarm instead of the neighbors", [_T + "topo_pmp/gbest"]),
+    ("Restarts around the best point" + NARROW, [_T + "restart/rv_*"]), None,
+    ("Costates as two angles", [_T + "costate_angles"]),
+    ("Narrower costate ranges", [_T + "costate_rescale/uniform_rv_100x500"]), None,
+    ("Quadratic penalties" + NARROW, [_T + "penalty/pmp_quad"]),
+    ("Penalty weights that rise during the search" + NARROW, [_T + "penalty/pmp_sched"]),
+    ("Self-adaptive penalties", [_T + "self_adaptive/sa_*2000_*"]), None,
+    (r"Coast of at least \qty{1500}{\s}" + NARROW, [_T + "coast_lb_1500_250x1000/pmp_rv_wJ1"]),
+    ("The same, with the propellant weighted ten times" + NARROW, [_T + "coast_lb_1500_250x1000/pmp_rv_wJ10"]),
+    (r"Coast held at \qty{2000}{\s}, only the miss in the cost" + NARROW, [_T + "cap_swarm/C_si_residuals"]), None,
+    ("Start around optimized flights", [_T + "ridge_seeded/seeded_wJ1", _T + "ridge_seeded/seeded_wJ1_*"]), None,
+    ("Larger swarm, followed by the SQP", [_T + "refine_pmp/c2000"]),      # started from seed 3 of the larger swarm
+]
+TRIAL_ORBIT = (500e3, 7171.9117)                                      # altitude [m]; speed, rotating frame [m/s]
+
+
+def trial_runs(patterns):
+    """(particles, generations, coast [s], propellant [kg], misses dv, dh, dg) of every run of one trial."""
+    out = []
+    for pattern in patterns:
+        for man in sorted(p for d in runs.OUTPUT.glob(pattern) for p in d.rglob("*.manifest.json")):
+            stem = str(man)[:-len(".manifest.json")]
+            cfg = json.loads(man.read_text(encoding="utf-8"))["config"]
+            row = json.loads(Path(stem + ".json").read_text(encoding="utf-8"))
+            assert cfg["GUIDANCE_MODE"] == "indirect_pmp" and cfg["TARGET_ORBITAL_ALTITUDE"] == TRIAL_ORBIT[0], man
+            coast = float(np.load(stem + ".npz", allow_pickle=True)["decision_vector"][3])
+            out.append((cfg["PSO_N_PARTICLES"], cfg["PSO_MAX_GENERATIONS"], coast, row["prop_remaining_kg"],
+                        row["insertion_v_ms"] - TRIAL_ORBIT[1], 1e3 * row["insertion_alt_km"] - TRIAL_ORBIT[0],
+                        row["insertion_fpa_deg"]))
+    return out
+
+
+def in_orbit(trial):
+    """The tolerance of a swarm point everywhere else in this section."""
+    return all(abs(m) <= runs.SWARM_MISS[k] for m, k in zip(trial[4:], ("dv", "dh", "dg")))
+
+
+def ch6_swarm_trials():
+    """What was tried so that the swarm finds the long coast without the SQP."""
+    rows = []
+    for t in TRIALS:
+        if t is None:
+            rows.append(None)
+            continue
+        rs = trial_runs(t[1])
+        assert rs and len({r[:2] for r in rs}) == 1, (t[0], [r[:2] for r in rs])
+        ok = [r[3] for r in rs if in_orbit(r)]
+        budget = (750, 1500) if "SQP" in t[0] else rs[0][:2]        # that manifest holds the settings of the solve only
+        rows.append([t[0], r"$%d \times %d$" % budget, "%d of %d" % (len(ok), len(rs)),
+                     num_range(min(r[2] for r in rs), max(r[2] for r in rs), 0),
+                     num_range(min(ok), max(ok), 0) if ok else DASH])
+    return "% The trials: Output/pso_theories_20261028 and Output/pmp_budget_750x1500.\n" + tabular(LAW_COL % "5.9cm" + " c c r r",
+                   [["Change", "Particles", "Runs that", "Coast", "Propellant"],
+                    ["", r"$\times$ generations", "reach the orbit", "", "left"]],
+                   ["", "", "", "[s]", "[kg]"], rows)
 
 
 def ch6_loss_budget():
@@ -345,6 +420,7 @@ def ch6_validation_missions():
 
 
 TABLES = [ch6_case_a, ch6_a_loads, ch6_case_b, ch6_b_loads, ch6_case_c, ch6_c_loads, ch6_case_d, ch6_search,
+          ch6_swarm_trials,
           ch6_loss_budget, ch6_seeds, ch6_validation_missions, ch6_validation_timeline]
 
 _HEADER = ("% Generated by Tese/src/Plots/results_figures/ch6_tables.py from the final archives that\n"
