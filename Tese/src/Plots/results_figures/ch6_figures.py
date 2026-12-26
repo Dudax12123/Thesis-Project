@@ -1,8 +1,8 @@
 """The Chapter 6 figures, as laid out in the Chapter 6 Rewrite Review (2026-12-22).
 
-Every flight has a figure of its own (flights): altitude, speed, flight-path angle, pitch and steering angle
-against time, with its events. A flight of Cases A to C has them in one plot (flight), a Case D variant in five
-plots over the flight it changes (variant). The other figures set flights side by side.
+Every flight is drawn from lift-off to insertion (flights): altitude, speed, flight-path angle, pitch and steering
+angle against time, with its events. The flights of Case A, B or C share one figure, a panel each (case_flights); a
+Case D variant has a figure of five plots over the flight it changes (variant). The other figures set flights side by side.
 
 Each flight is its best seed (ch6_runs.best); only search and seed_spread, the figures of Section 6.6, show
 the other seeds (user, 2026-12-24). The flights are loaded through the plot library's loader and drawn with
@@ -20,11 +20,12 @@ Usage, from Tese/src::
 
     python -m Plots.results_figures.ch6_figures            # every figure, to FIG_OUT
     python -m Plots.results_figures.ch6_figures ranking    # the named ones
-    python -m Plots.results_figures.ch6_figures D1_rotation    # one flight, by its archive name
+    python -m Plots.results_figures.ch6_figures A          # the flights of one case
+    python -m Plots.results_figures.ch6_figures D1_rotation    # one variant, by its archive name
 
 FIG_OUT=.../Thesis_Overleaf/Figures writes them into the thesis (default: Output_Plots/chapter_figures).
 
-Outputs (.png): ch6_sub_<flight> for the 26 flights, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_b_loads,
+Outputs (.png): ch6_a_flights, ch6_b_flights, ch6_c_flights, ch6_sub_<variant> for Case D, ch6_a_overlay, ch6_a_loads, ch6_a_vs_b, ch6_b_loads,
 ch6_c_first_stage, ch6_c_loads, ch6_c_vs_a, ch6_d3_loads, ch6_ranking, ch6_loss_budget, ch6_search, ch6_cost_history,
 ch6_cost_end, ch6_cost_sqp, ch6_seed_spread. The names of the Case D files follow the thesis labels (D_FILE), not the archives.
 """
@@ -160,7 +161,7 @@ def channels(name):
     return c, d
 
 
-# ---------------------------------------------------------------- One plot per flight
+# ---------------------------------------------------------------- Cases A to C: one panel per flight
 # Altitude, speed and the angles each keep an axis. The scales are matched, so that zero and every grid line
 # coincide: one step is 100 km, 3 km/s or 30 deg. The pitch is wide under a thin flight-path angle, so that
 # both can be seen where they coincide. The time axis is never cut (user, 2026-12-22).
@@ -305,69 +306,122 @@ def event_numbers(fig, ax, marks, top, inch, left, right):
         fig.text(to, y + 0.0162 * inch, s, ha="center", va="center", fontsize=10, fontweight="bold")
 
 
-def flight(name):
-    """The plot of one flight of Ascent Cases A to C: its five quantities on matched scales."""
-    c, d = channels(name)
-    ev, t_end = numbered(name)[0], d["t"][-1]
-    lo = -2.5 if name == "B_apollo" else {"A": -0.5, "B": -1.15, "C": -1.35}[name[0]]
-    hi = 3.12
-    x_lim = (450 if t_end < 445 else 510) if t_end < 500 else t_end * 1.025
-    ticks = range(0, 501, 100) if t_end < 500 else range(0, 4001, 500)
-    height = 2.7                                      # three to a page
-    left, right, top, bottom = 0.088, 0.822, 0.822, 0.245
+# One panel per flight of the case, all on the same vertical scale (UNIT, the height of one step), so a panel that
+# reaches further below zero is taller. Neighbouring flights of similar length share a time scale, drawn as a ruler
+# under the last of them. The times of the events are the labels of each panel's own time axis (user, 2026-12-26).
+CASE_LAWS = {"A": LAWS, "B": LAWS, "C": LAWS[:5]}
+UNIT = {"A": 0.200, "B": 0.185, "C": 0.177}           # one step of the scales [in]
+LOWEST = {"A": -0.5, "B": -0.6, "C": -1.35, "B_exp_shooting": -1.12, "B_apollo": -2.5}    # [steps]
+TOP_STEP = 3.12
+EVENT_ROW, RULER, BETWEEN, KEY = 0.33, 0.25, 0.14, 0.44    # the event times; a time scale; the gap after it; the legend [in]
+
+
+def time_scale(ends):
+    """(upper limit, ticks) of a time axis that holds flights of these lengths [s]."""
+    t = max(ends)
+    if t < 510:
+        return (450 if t < 445 else 510), range(0, 501, 100)
+    return t * 1.02, range(0, 4001, 500)
+
+
+def case_flights(case):
+    """Every flight of an Ascent Case in one figure, one panel per law, with one legend."""
+    names = ["%s_%s" % (case, law) for law in CASE_LAWS[case]]
+    data = {n: channels(n) for n in names}
+    ends = {n: data[n][1]["t"][-1] for n in names}
+    groups = []                                       # neighbours on one time scale
+    for n in names:
+        if groups and (ends[n] < 510) == (ends[groups[-1][-1]] < 510):
+            groups[-1].append(n)
+        else:
+            groups.append([n])
+    low = {n: LOWEST.get(n, LOWEST[case]) for n in names}
+    tall = {n: (TOP_STEP - low[n]) * UNIT[case] for n in names}
+    height = 0.05 + sum(tall.values()) + EVENT_ROW * len(names) + RULER * len(groups) + BETWEEN * (len(groups) - 1) + KEY
+    left, right = 0.088, 0.872
     fig = plt.figure(figsize=(W, height))
-    box = [left, bottom, right - left, top - bottom]
+    y, beside = height - 0.05, None                   # [in], from the bottom of the figure
+    later = []
+    for group in groups:
+        x_lim, ticks = time_scale([ends[n] for n in group])
+        for n in group:
+            y -= tall[n]
+            if n == names[len(names) // 2]:           # the axis names stand between two rows of event times
+                beside = (y + tall[n] / 2 - 0.05) / height
+            later.append((flight_panel(fig, n, data[n], [left, y / height, right - left, tall[n] / height], low[n], x_lim),
+                          n, y / height))
+            y -= EVENT_ROW
+        ruler = fig.add_axes([left, y / height, right - left, 1e-4])
+        ruler.set_xlim(0, x_lim); ruler.set_xticks([x for x in ticks if x <= x_lim]); ruler.set_yticks([])
+        for side in ("top", "left", "right"):
+            ruler.spines[side].set_visible(False)
+        ruler.grid(False); ruler.tick_params(labelsize=10, pad=2); ruler.patch.set_visible(False)
+        fig.text(right + 0.012, (y - 0.115) / height, "Time [s]", ha="left", va="center", fontsize=10)
+        y -= RULER + BETWEEN
+    for x, text, col in ((0.012, "Altitude $h$ [km]", CURVE_COLOUR["h"]), (0.918, "Speed $v$ [km/s]", CURVE_COLOUR["v"]),
+                         (0.989, "Angles [deg]", st.INK)):
+        fig.text(x, beside, text, color=col, rotation=90, ha="center", va="center", fontsize=10)
 
-    host = fig.add_axes(box)                          # carries the altitude axis
-    host.set_xlim(0, 1); host.set_xticks([]); host.set_ylim(lo, hi)
-    st.tidy(host, legend=False); host.tick_params(labelsize=10); host.grid(False)
-    host.spines["bottom"].set_visible(False)
+    fig.canvas.draw()
+    for (ax, n, at), letter in zip(later, "abcdefg"):
+        event_times(fig, ax, n, at, 1 / height, left, right, "(%s) %s" % (letter, LAW_NAME[n[2:]]))
+    ev = numbered(names[0])[0]
+    text_row(fig, [[(str(i), "bold"), (lab, "normal")] for i, lab, _ in ev]
+             + [[({"color": st.FAINT, "alpha": 0.32, "linewidth": 9, "solid_capstyle": "butt"}, None), ("Coast", "normal")]],
+             0.29 / height, 0.05, 0.13)
+    text_row(fig, [[({"color": CURVE_COLOUR[k], "linewidth": CURVE_WIDTH[k]}, None), (lab, "normal")] for k, lab in CURVES],
+             0.09 / height, 0.03, 0.012)
+    st.save(fig, "ch6_%s_flights.png" % case.lower())
 
-    ax = fig.add_axes(box)                            # carries the curves
-    ax.set_xlim(0, x_lim); ax.set_xticks([x for x in ticks if x <= x_lim]); ax.set_ylim(lo, hi)
-    ax.patch.set_visible(False)
+
+def flight_panel(fig, name, flight, box, lo, x_lim):
+    """One flight: its five quantities on matched scales. Returns the axes that carry the curves."""
+    c, d = flight
+    ax = fig.add_axes(box); ax.set_xlim(0, x_lim); ax.set_ylim(lo, TOP_STEP)
     for k, _ in CURVES:
         ax.plot(d["t"], d[k] / CURVE_STEP[k], color=CURVE_COLOUR[k], linewidth=CURVE_WIDTH[k], zorder=CURVE_ORDER[k])
         if k == "al" and d["last"]:
             q = d["t"] >= d["last"][0]
             ax.plot(d["t"][q].mean(), np.nanmean(d[k][q]) / CURVE_STEP[k], "o", ms=3.2, color=CURVE_COLOUR[k], mec="white", mew=0.5, zorder=4)
-    ax.axvspan(*d["interstage"], color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)   # too short to be named
-    for t0, t1 in c.coast_intervals():
+    for t0, t1 in [d["interstage"]] + c.coast_intervals():
         ax.axvspan(t0, t1, color=st.FAINT, alpha=0.32, linewidth=0, zorder=0)
-        ax.text((t0 + t1) / 2, 0.55 if name[0] == "A" else 0.42, "Coast", ha="center", va="center", fontsize=10)
-    marks = event_marks(ev, [], 0)
-    for x, s in marks:
+    for _, x in events(name):
         ax.axvline(x, color=st.GREY, linewidth=0.5, linestyle=(0, (4, 2)), zorder=1)
     for y in (1, 2, 3):
         ax.axhline(y, color=st.FAINT, linewidth=0.5, zorder=0.5)
     ax.axhline(0, color=st.GREY, linewidth=0.6, zorder=1)
-    st.tidy(ax, legend=False); ax.grid(False)
-    ax.spines["left"].set_visible(False); ax.tick_params(axis="y", left=False, labelleft=False); ax.tick_params(labelsize=10)
-    ax.set_xlim(0, x_lim)
-
-    y_label = (0 - lo + 1.5) / (hi - lo)              # the axis names sit beside the range 0 to 3 steps
-    host.set_yticks(range(4), ["%d" % (100 * i) for i in range(4)])
-    host.set_ylabel("Altitude $h$ [km]", color=CURVE_COLOUR["h"]); host.yaxis.set_label_coords(-0.082, y_label)
+    st.tidy(ax, legend=False); ax.grid(False); ax.set_xlim(0, x_lim)
+    ax.set_xticks([x for _, x in events(name)], []); ax.tick_params(axis="x", length=3)
+    ax.set_yticks(range(4), ["%d" % (100 * i) for i in range(4)]); ax.tick_params(labelsize=10)
     steps = list(range(int(np.ceil(lo)), 4))
-    for pos, off, tick, labels, title, col in (
-            (1.0, 0.062, range(4), ["%d" % (3 * i) for i in range(4)], "Speed $v$ [km/s]", CURVE_COLOUR["v"]),
-            (1.115, 0.092, steps, [("%d" % (30 * i)).replace("-", "\u2212") for i in steps], "Angles [deg]", st.INK)):
-        r = host.twinx(); r.set_ylim(lo, hi); r.set_yticks(list(tick), labels); r.grid(False); r.patch.set_visible(False)
+    for pos, tick, labels, col in ((1.0, range(4), ["%d" % (3 * i) for i in range(4)], CURVE_COLOUR["v"]),
+                                   (1.080, steps, [("%d" % (30 * i)).replace("-", "\u2212") for i in steps], st.INK)):
+        r = ax.twinx(); r.set_ylim(lo, TOP_STEP); r.set_yticks(list(tick), labels); r.grid(False); r.patch.set_visible(False)
         r.spines["right"].set_position(("axes", pos))
         for side in ("top", "left", "bottom"):
             r.spines[side].set_visible(False)
         r.spines["right"].set_visible(True); r.spines["right"].set_color(col)
         r.tick_params(axis="y", colors=col, labelsize=10)
-        r.set_ylabel(title, color=col, fontsize=10); r.yaxis.set_label_coords(pos + off, y_label)
-    fig.text((left + right) / 2, 0.118, "Time [s]", ha="center", va="center", fontsize=10)
+    return ax
 
-    fig.canvas.draw()
-    event_numbers(fig, ax, marks, top, 1 / height, left, right)
-    text_row(fig, [[(str(n), "bold"), (lab, "normal"), ("%.1f s" % x, "normal")] for n, lab, x in ev],
-             0.965, 0.05, 0.012 if len(ev) > 4 else left)
-    text_row(fig, [[({"color": CURVE_COLOUR[k], "linewidth": CURVE_WIDTH[k]}, None), (lab, "normal")] for k, lab in CURVES],
-             0.035, 0.03, 0.012)
-    st.save(fig, flight_file(name))
+
+def event_times(fig, ax, name, at, inch, left, right, title):
+    """The number and the time of each event under its tick, moved apart where they crowd, and the name of the law."""
+    inv, r = fig.transFigure.inverted(), fig.canvas.get_renderer()
+    y = at - 0.215 * inch
+    x0, cells = [], []
+    for i, _, x in numbered(name)[0]:
+        x0.append(inv.transform(ax.transData.transform((x, 0)))[0])
+        pair = [fig.text(0, y, s, ha="left", va="center", fontsize=10, fontweight=w) for s, w in ((str(i), "bold"), ("%.1f s" % x, "normal"))]
+        cells.append((pair, [t.get_window_extent(r).width / fig.bbox.width for t in pair]))
+    pad = 0.013                                       # wide enough that "1  7.5 s" is not read as 17.5 s
+    wide = [sum(w) + pad for _, w in cells]
+    to_x = spread(x0, [(p + q) / 2 + 0.018 for p, q in zip(wide, wide[1:])], wide[0] / 2 + 0.030, right)
+    for p, x, (pair, w), total in zip(x0, to_x, cells, wide):
+        fig.add_artist(Line2D([p, x], [at - 0.045 * inch, at - 0.125 * inch], color=st.GREY, linewidth=0.5))
+        pair[0].set_x(x - total / 2); pair[1].set_x(x - total / 2 + w[0] + pad)
+    a, b = to_x[-2] + wide[-2] / 2, to_x[-1] - wide[-1] / 2
+    fig.text((a + b) / 2, y, title, ha="center", va="center", fontsize=10)
 
 
 # ---------------------------------------------------------------- Case D: five plots per variant
@@ -447,12 +501,10 @@ def variant(name):
 
 
 def flights():
-    for name in runs.FLIGHTS:
-        draw(name)
-
-
-def draw(name):
-    (variant if name in runs.CHANGES else flight)(name)
+    for case in CASE_LAWS:
+        case_flights(case)
+    for name in runs.CHANGES:
+        variant(name)
 
 
 # ---------------------------------------------------------------- Loads and first stage, several flights
@@ -920,7 +972,7 @@ def main(names=None):
     style()
     print("Chapter 6 figures -> %s" % st.OUT_DIR)
     for name in names or ALL:
-        ALL[name]() if name in ALL else draw(name)
+        ALL[name]() if name in ALL else case_flights(name) if name in CASE_LAWS else variant(name)
         print("  drew %s" % name)
 
 
