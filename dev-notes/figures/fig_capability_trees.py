@@ -77,14 +77,16 @@ LAUNCHER = [
                 N("First-stage engine model", "I", "sea level, vacuum, mean, ramp, or ambient pressure", kids=[
                     G("Ambient pressure", [N("Nozzle exit area", "F", "6.12 m$^2$, from the two thrusts",
                                              r"$A_e$")])]),
-                N("Second-stage engine model", "F", "vacuum")]),
+                N("Second-stage engine model", "I", "vacuum or ambient pressure", kids=[
+                    G("Ambient pressure", [N("Nozzle exit area", "F", "8.55 m$^2$, assumed", r"$A_e$")])])]),
             N("Staging delays", "F", "separation 3 s, ignition 8 s")])])]),
     ("Fairing", [N("Fairing mass", "F", "1900 kg", r"$m_F$", kids=[
-        N("Fairing jettison", "F", "at 65 km")])]),
+        N("Fairing jettison", "I", r"at 65 km, or when $q$ or $\rho v^3/2$ falls below its threshold")])]),
     ("Aerodynamics", [N("Diameter", "F", "3.7 m", kids=[
         N("Aerodynamic data", "F", r"10.52 m$^2$, 0.2, 2 rad$^{-1}$", r"$A_r,\,C_{D0},\,C_{N\alpha}$")])]),
     ("Engine operation", [N("Throttling", "F", "none", kids=[
         N("Ignition and shut-down", "F", "instantaneous")])]),
+    ("Path constraints", [N("Path limit", "I", r"none, a $q\alpha$ limit or an altitude floor, as constraints of the search")]),
 ]
 
 GUIDANCE = [
@@ -94,14 +96,15 @@ GUIDANCE = [
                         N("Target inclination", "I", "any", r"$i$", kids=[
                             N("Launch azimuth", "F", r"$\sin\beta=\cos i/\cos\phi_0$", r"$\beta$")])]),
     ("Lift-off and kick", [N("Vertical rise", "I", "a duration", r"$T_k$"),
-                           N("Kick profile", "I", r"pitch held until $\gamma$ reaches it, instantaneous jump of $\gamma$, or triangular $\alpha$ ramp", kids=[
+                           N("Kick profile", "I", r"pitch held until $\gamma$ reaches it, instantaneous jump of $\gamma$, triangular $\alpha$ ramp, or none for a law that steers the first stage", kids=[
                                G("Pitch and hold", [N("Pitch-over angle", "I", "any", r"$\gamma_p$")])])]),
     ("Steering", [N("Guidance law", "I", "eight laws", kids=[
+        G("Gravity turn", [N("Second-stage pitch-over", "I", r"none, or a pitch held at $\gamma_{\mathrm{ign}}+\delta_2$", r"$\delta_2$")]),
         G("Closed-loop laws", [N("Update period", "I", "any"),
                                N("Time-to-go estimator", "I",
                                  "the law's own $t_{go}$,\nor the burn fraction $\\Delta t_r\\%$", r"$t_{go}$"),
                                N("Coefficient freeze", "I", "any")]),
-        G("Open-loop laws", [N("Pitch rate", "I", "any", r"$\dot\theta$"),
+        G("Open-loop laws", [N("Pitch rate and initial pitch", "I", "any", r"$\dot\theta,\,\theta_{\mathrm{init}}$"),
                              N("Tangent pitch, start and end", "I", "any", r"$\theta_i,\,\theta_f$"),
                              N("Bilinear mid-span fraction", "I", "any", r"$\eta$"),
                              N("Exponential constants", "I", "any", r"$a,\,b$")]),
